@@ -1,17 +1,16 @@
 import { useState } from 'react';
+import Home from './screens/Home.jsx';
 import GpsTest from './screens/GpsTest.jsx';
+import TrailDetails from './screens/TrailDetails.jsx';
 
-// Start screen. Other screens are added here as they are built (see ARCHITECTURE.md, "Screens").
+// One screen at a time. `go(name, id)` opens a screen, `home()` returns to the trail list.
 export default function App() {
-  const [screen, setScreen] = useState('home');
-  if (screen === 'gps') return <GpsTest onBack={() => setScreen('home')} />;
-  return (
-    <main className="start">
-      <img src="./icon.svg" alt="" width="72" />
-      <h1>TRAILMARK</h1>
-      <p>Only the first rider should ever get lost.</p>
-      <button className="big go" onClick={() => setScreen('gps')}>GPS test</button>
-      <p className="muted small">Walk one route 5 times to see how well GPS works there.</p>
-    </main>
-  );
+  const [at, setAt] = useState({ name: 'home' });
+  const go = (name, id) => setAt({ name, id });
+  const home = () => setAt({ name: 'home' });
+  switch (at.name) {
+    case 'gps': return <GpsTest onBack={home} />;
+    case 'trail': return <TrailDetails key={at.id} id={at.id} go={go} back={home} />;
+    default: return <Home go={go} />;
+  }
 }
