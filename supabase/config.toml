@@ -25,3 +25,7 @@ verify_jwt = true
 [functions.gate-verify]
 entrypoint = "./functions/gate-verify/index.js"
 verify_jwt = true
+
+[functions.clip-check]
+entrypoint = "./functions/clip-check/index.js"
+verify_jwt = true

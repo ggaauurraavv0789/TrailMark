@@ -10,6 +10,7 @@ export function makeStore(admin) {
     gatesFor: (place, gate) => one(admin.from('gates').select('id, place, gate, secret').ilike('place', place).ilike('gate', gate)),
     insertGate: (g) => one(admin.from('gates').insert(g).select('id').single()),
     setGateResult: (trailId, ok) => one(admin.rpc('set_gate_result', { p_trail: trailId, p_ok: ok })),
+    countClipChecks: async (userId, sinceMs) => { const { count, error } = await admin.from('clip_checks').select('id', { count: 'exact', head: true }).eq('asked_by', userId).gte('created_at', new Date(sinceMs).toISOString()); if (error) throw error; return count ?? 0; },
     insertClipCheck: (row) => one(admin.from('clip_checks').insert(row).select('id').single()),
     download: async (bucket, path) => { const { data, error } = await admin.storage.from(bucket).download(path); if (error) throw error; return data; },
   };
