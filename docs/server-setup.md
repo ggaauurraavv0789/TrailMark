@@ -56,6 +56,12 @@ Optional secrets, only if the clip check reports an error:
 - `GEMINI_THINKING_LEVEL` = `LOW` (the code sends `low`; some Google pages write it in capitals).
 - `GEMINI_MODEL` = another model name, if Google renames the model.
 
+If your key comes from another provider instead of Google AI Studio, add these secrets too (the provider must accept Gemini's own request format, `generateContent`):
+- `GEMINI_BASE_URL` = the provider's address up to `/models`, for example `https://provider.example/v1beta`. If their address has the model name in the middle, write the whole address with `{model}` where the name goes. It must start with `https://`.
+- `GEMINI_AUTH` = `bearer` if the provider wants the key as `Authorization: Bearer`. Leave it out for the Google style (`x-goog-api-key`).
+
+If these settings are wrong, the app says the AI check settings are not valid, and the key is not sent anywhere.
+
 Each person can ask for at most 20 clip checks a day. The answer is advice only (yes, no or not sure).
 
 ## 5. Tell the app where the server is

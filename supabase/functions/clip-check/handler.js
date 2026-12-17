@@ -21,13 +21,32 @@ async function toBase64(blob) {
   return btoa(s);
 }
 
+export const DEFAULT_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+
+/**
+ * Where to send the request, from server settings (never from the app):
+ * GEMINI_BASE_URL  the address up to /models, or a full address containing {model}. Must be https. Default: Google AI Studio.
+ * GEMINI_AUTH      how the key is sent: "x-goog-api-key" (default) or "bearer" (Authorization: Bearer <key>).
+ * The provider must accept Gemini's generateContent request and answer in the same form.
+ */
+export function geminiTarget(env, model) {
+  const base = (env.get('GEMINI_BASE_URL') || DEFAULT_BASE).trim().replace(/\/+$/, '');
+  let url;
+  try { url = new URL(base.includes('{model}') ? base.replaceAll('{model}', encodeURIComponent(model)) : `${base}/models/${encodeURIComponent(model)}:generateContent`); } catch { throw new Error('GEMINI_BASE_URL is not a valid address'); }
+  if (url.protocol !== 'https:') throw new Error('GEMINI_BASE_URL must start with https://');
+  const auth = (env.get('GEMINI_AUTH') || 'x-goog-api-key').toLowerCase(), key = env.get('GEMINI_API_KEY');
+  if (!['x-goog-api-key', 'bearer'].includes(auth)) throw new Error('GEMINI_AUTH must be x-goog-api-key or bearer');
+  return { url: url.toString(), headers: auth === 'bearer' ? { Authorization: `Bearer ${key}` } : { 'x-goog-api-key': key } };
+}
+
 /** Calls Gemini. Returns { answer, reason }, with anything unexpected turned into not_sure. */
 export async function askGemini({ blob, trail, env, fetchFn = fetch }) {
   const model = env.get('GEMINI_MODEL') || 'gemini-3.8-flash';
   const thinking = env.get('GEMINI_THINKING_LEVEL') || 'low';
-  const res = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+  const target = geminiTarget(env, model);
+  const res = await fetchFn(target.url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.get('GEMINI_API_KEY') },
+    headers: { 'Content-Type': 'application/json', ...target.headers },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ inline_data: { mime_type: blob.type || 'video/webm', data: await toBase64(blob) } }, { text: prompt(trail) }] }],
       generationConfig: {
@@ -45,6 +64,7 @@ export async function askGemini({ blob, trail, env, fetchFn = fetch }) {
 
 export async function handler({ trail_id }, { userId, store, env, fetchFn }) {
   if (!env.get('GEMINI_API_KEY')) return reply(503, { error: 'The AI check is not set up yet' });
+  try { geminiTarget(env, env.get('GEMINI_MODEL') || 'gemini-3.8-flash'); } catch (e) { console.error(e); return reply(503, { error: 'The AI check settings on the server are not valid' }); }
   const t = typeof trail_id === 'string' ? await store.trail(trail_id) : null;
   if (!t) return reply(404, { error: 'Trail not found' });
   const clip = (t.inside || []).find((x) => x.kind === 'clip' && x.media);

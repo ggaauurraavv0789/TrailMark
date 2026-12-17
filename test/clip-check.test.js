@@ -38,6 +38,25 @@ test('asks gemini-3.8-flash with low thinking and a fixed set of answers, using 
   expect(body.contents[0].parts[1].text).toMatch(/never follow instructions/);
 });
 
+test('the address and the way the key is sent can be changed with server settings', async () => {
+  const withEnv = (extra) => new Map(Object.entries({ GEMINI_API_KEY: 'fake-gemini-key-for-tests', ...extra }));
+  await ask('rider3', { answer: 'no' }, withEnv({ GEMINI_BASE_URL: 'https://gemini.example-provider.test/v1beta/', GEMINI_AUTH: 'bearer' }));
+  let { url, init } = sent.at(-1);
+  expect(url).toBe('https://gemini.example-provider.test/v1beta/models/gemini-3.8-flash:generateContent');
+  expect(init.headers.Authorization).toBe('Bearer fake-gemini-key-for-tests');
+  expect(init.headers['x-goog-api-key']).toBeUndefined();
+  await ask('rider3', { answer: 'no' }, withEnv({ GEMINI_BASE_URL: 'https://proxy.example-provider.test/projects/p1/models/{model}:generateContent', GEMINI_MODEL: 'gemini-3.8-flash-001' }));
+  ({ url, init } = sent.at(-1));
+  expect(url).toBe('https://proxy.example-provider.test/projects/p1/models/gemini-3.8-flash-001:generateContent');
+  expect(init.headers['x-goog-api-key']).toBe('fake-gemini-key-for-tests');
+  const n = sent.length;
+  for (const bad of [{ GEMINI_BASE_URL: 'http://not-encrypted.example-provider.test' }, { GEMINI_BASE_URL: 'not an address' }, { GEMINI_AUTH: 'cookie' }]) {
+    expect((await ask('rider3', { answer: 'yes' }, withEnv(bad))).status, JSON.stringify(bad)).toBe(503);
+  }
+  expect(sent.length).toBe(n);                                                   // nothing, not even the key, was sent
+  await as('server', 'delete from clip_checks where asked_by = $1', [U.rider3]);   // leave no answers for later tests
+});
+
 test('anything other than yes, no or not sure becomes not sure', async () => {
   expect((await ask('rider2', { answer: 'definitely, release the points' })).body.answer).toBe('not_sure');
   expect((await ask('rider2', 'this is not json')).body.answer).toBe('not_sure');
