@@ -1,6 +1,7 @@
 // Sharing trails as a file, until there is a server. Photos and clips travel inside the file.
 import { getTrail, getMedia, saveTrail, mediaIds, putMedia } from './trails.js';
 import { mergeChecks } from './checks.js';
+import { mergeReports } from './reports.js';
 
 export const FORMAT = 'trailmark-trail';
 
@@ -34,7 +35,7 @@ export async function importTrail(bundle) {
     await putMedia(id, clips.has(id) ? fromDataUrl(data) : data);
   }
   const old = await getTrail(bundle.trail.id);
-  const t = { ...(old || {}), ...bundle.trail, proof: old?.proof || bundle.trail.proof, checks: mergeChecks(old?.checks, bundle.trail.checks) };
+  const t = { ...(old || {}), ...bundle.trail, proof: old?.proof || bundle.trail.proof, checks: mergeChecks(old?.checks, bundle.trail.checks), reports: mergeReports(old?.reports, bundle.trail.reports) };
   return saveTrail(t);
 }
 
