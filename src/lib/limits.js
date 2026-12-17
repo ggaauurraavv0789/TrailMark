@@ -55,6 +55,11 @@ export const LIMITS = {
   closedHours: 24,       // a closed path report expires after this, unless confirmed again
   hazardHours: 72,       // a hazard report expires after this
 
+  // Rerouting over saved trails
+  routeStep: 5,          // m: spacing of points along each trail
+  joinGap: 8,            // m: two trails are joined only where their recorded paths come this close
+  blockRadius: 12,       // m: path within this of a closed report cannot be used
+
   // Recording
   stopNear: 8,           // m: two stops closer than this along the path are merged in the list
 };
