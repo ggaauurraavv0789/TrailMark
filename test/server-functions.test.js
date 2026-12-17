@@ -8,6 +8,9 @@ import { handler as assign } from '../supabase/functions/assign-checker/handler.
 import { handler as submit } from '../supabase/functions/submit-check/handler.js';
 import { handler as registerGate } from '../supabase/functions/gate-register/handler.js';
 import { handler as verifyGate } from '../supabase/functions/gate-verify/handler.js';
+import { handler as addReport } from '../supabase/functions/report-add/handler.js';
+import { handler as answerReport } from '../supabase/functions/report-answer/handler.js';
+import { Line } from '../src/lib/geo.js';
 import { codeAt } from '../src/lib/gatecode.js';
 import { fakeWalk, demoLine } from '../src/lib/sim.js';
 
@@ -25,6 +28,11 @@ const store = () => ({
   gatesFor: (place, gate) => as('server', 'select id, owner, place, gate, secret from gates where place ilike $1 and gate ilike $2', [place, gate]),
   insertGate: async (g) => (await as('server', 'insert into gates (owner, place, gate, secret) values ($1, $2, $3, $4) returning id', [g.owner, g.place, g.gate, g.secret]))[0],
   setGateResult: (id, ok) => as('server', 'select set_gate_result($1, $2)', [id, ok]),
+  report: async (id) => (await as('server', 'select * from reports where id = $1', [id]))[0] ?? null,
+  countReports: async (u, since) => (await as('server', 'select count(*)::int as n from reports where by = $1 and created_at >= $2', [u, new Date(since).toISOString()]))[0].n,
+  insertReport: async (r) => (await as('server', 'insert into reports (id, trail_id, kind, what, at_m, pos, by) values ($1, $2, $3, $4, $5, $6, $7) returning id', [r.id, r.trail_id, r.kind, r.what, r.at_m, JSON.stringify(r.pos), r.by]))[0],
+  answersFor: (id) => as('server', 'select by, yes, at from report_answers where report_id = $1', [id]),
+  saveAnswer: async (a) => (await as('server', 'insert into report_answers (report_id, by, yes, at, dist_m) values ($1, $2, $3, $4, $5) on conflict (report_id, by) do update set yes = excluded.yes, at = excluded.at, dist_m = excluded.dist_m returning report_id', [a.report_id, a.by, a.yes, a.at, a.dist_m]))[0],
 });
 const deps = (who) => ({ userId: U[who], store: store() });
 const moved = (dLat, line = demoLine) => line.map((p) => ({ lat: p.lat + dLat, lng: p.lng }));   // the same shape somewhere else
@@ -156,6 +164,41 @@ test("gate-verify: a code does not count from the maker's own gate, outside the 
     expect((await verifyGate({ trail_id: id }, deps('maker'))).body.result, id).toBe(result);
     expect((await as('maker', 'select gate_code_ok from trails where id = $1', [id]))[0].gate_code_ok, id).toBe(false);
   }
+});
+
+const at = (p, { n = 4, age = 0, mock = false } = {}) => Array.from({ length: n }, (_, i) => ({ lat: p.lat, lng: p.lng, acc: 6, mock, t: Date.now() - age * 1000 - (n - i) * 1000 }));
+const north = (p, m) => ({ lat: p.lat + m / 111_320, lng: p.lng });
+
+test('report-add: fixed choices, sent from the path, the server works out the place', async () => {
+  const line = new Line(demoLine), on = line.at(30);
+  const send = (who, body) => addReport({ trail_id: 'trail-f001', id: 'report-s001', kind: 'closed', what: 'construction', at_m: 30, fixes: at(on), ...body }, deps(who));
+  expect((await send('rider2', { what: 'Flat 402' })).status).toBe(400);
+  expect((await send('rider2', { at_m: 99999 })).status).toBe(400);
+  expect((await send('rider2', { fixes: at(north(on, 500)) })).body.error).toMatch(/only from the path/);
+  expect((await send('rider2', { fixes: at(on, { mock: true }) })).status).toBe(403);
+  expect((await send('rider2', { fixes: at(on, { age: 3600 }) })).status).toBe(403);
+  expect((await send('rider2', { trail_id: 'nope-nope' })).status).toBe(404);
+  const r = await send('rider2', { pos: { lat: 0, lng: 0 } });                 // a position sent by the phone is ignored
+  expect(r.status).toBe(200);
+  expect((await as('rider3', "select pos, by from reports where id = 'report-s001'"))[0]).toEqual({ pos: { lat: on.lat, lng: on.lng }, by: U.rider2 });
+  expect((await send('rider2')).status).toBe(409);
+});
+
+test('report-answer: only someone else, near the place now, by their recent GPS', async () => {
+  const pos = (await as('server', "select pos from reports where id = 'report-s001'"))[0].pos;
+  const answer = (who, body) => answerReport({ report_id: 'report-s001', yes: true, fixes: at(north(pos, 8)), ...body }, deps(who));
+  expect((await answer('rider2')).status).toBe(403);                            // their own report
+  expect((await answer('maker', { fixes: at(north(pos, 60)) })).body.error).toMatch(/within 25 m/);
+  expect((await answer('maker', { fixes: at(north(pos, 8), { age: 600 }) })).status).toBe(403);
+  expect((await answer('maker', { fixes: at(north(pos, 8), { mock: true }) })).status).toBe(403);
+  expect((await answer('maker', { yes: 'maybe' })).status).toBe(400);
+  expect((await answer('maker')).status).toBe(200);
+  expect((await answer('maker', { yes: false })).status).toBe(200);             // changing your answer replaces it
+  expect(await as('server', "select by, yes, dist_m from report_answers where report_id = 'report-s001'")).toEqual([{ by: U.maker, yes: false, dist_m: 8 }]);
+  expect((await answer('rider3')).body.error).toMatch(/ended/);                 // marked gone, so it has ended
+  await as('server', "update reports set created_at = now() - interval '30 hours' where id = 'report-s001'");
+  await as('server', "delete from report_answers where report_id = 'report-s001'");
+  expect((await answer('rider3')).body.error).toMatch(/ended/);                 // a closed path report ends after 24 hours
 });
 
 test('serve(): signed-out callers and bad requests are turned away', async () => {

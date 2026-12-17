@@ -29,3 +29,11 @@ verify_jwt = true
 [functions.clip-check]
 entrypoint = "./functions/clip-check/index.js"
 verify_jwt = true
+
+[functions.report-add]
+entrypoint = "./functions/report-add/index.js"
+verify_jwt = true
+
+[functions.report-answer]
+entrypoint = "./functions/report-answer/index.js"
+verify_jwt = true

@@ -2,31 +2,16 @@
 import { metres } from './geo.js';
 import { LIMITS } from './limits.js';
 import { uid } from './db.js';
+import { CHOICES, validChoice, isActive } from './reportrules.js';
+export { CHOICES, expiresAt, status, isActive } from './reportrules.js';
 
-export const CHOICES = {
-  closed: [['gate-locked', 'Gate locked'], ['construction', 'Construction work'], ['blocked', 'Blocked by vehicles'], ['no-entry', 'No entry for riders']],
-  hazard: [['pit', 'Open pit'], ['dog', 'Dog'], ['dark', 'No light'], ['slippery', 'Slippery'], ['steps', 'Steps, no ramp']],
-};
 export const label = (r) => (CHOICES[r.kind] || []).find(([k]) => k === r.what)?.[1] || 'Problem';
-const hours = (kind) => (kind === 'closed' ? LIMITS.closedHours : LIMITS.hazardHours) * 3600e3;
-
 export function makeReport({ kind, what, at, pos, by, now = Date.now(), pretend = false }) {
-  if (!CHOICES[kind]?.some(([k]) => k === what)) throw new Error('Pick one of the choices');
+  if (!validChoice(kind, what)) throw new Error('Pick one of the choices');
   if (!pos || !by) throw new Error('A report needs your position');
   return { id: uid(), kind, what, at: Math.round(at), pos: { lat: pos.lat, lng: pos.lng }, by, createdAt: now, confirms: [], clears: [], pretend };
 }
 
-/** When it stops counting: hours after the newest report or confirmation. */
-export const expiresAt = (r) => Math.max(r.createdAt, ...r.confirms.map((c) => c.at)) + hours(r.kind);
-
-/** 'cleared', 'expired', 'confirmed' (a second person saw it) or 'reported' (only one person so far). */
-export function status(r, now = Date.now()) {
-  const lastConfirm = Math.max(r.createdAt, ...r.confirms.map((c) => c.at));
-  if (r.clears.some((c) => c.at > lastConfirm)) return 'cleared';
-  if (now > expiresAt(r)) return 'expired';
-  return r.confirms.length ? 'confirmed' : 'reported';
-}
-export const isActive = (r, now) => ['reported', 'confirmed'].includes(status(r, now));
 
 /**
  * A second person says it is still there (yes) or gone (no). Returns the new report, or { error }.

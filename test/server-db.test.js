@@ -92,12 +92,14 @@ test('gate secrets cannot be read by riders', async () => {
   await expect(as('maker', 'select * from gates')).rejects.toThrow(/permission denied/);
 });
 
-test('reports: fixed choices only, and nobody confirms their own', async () => {
+test('reports: fixed choices only, and only server functions write reports and answers', async () => {
   const pos = '{"lat":23.03,"lng":72.52}';
-  await expect(as('rider2', "insert into reports (id, trail_id, kind, what, at_m, pos) values ('report-0001', 'trail-0001', 'hazard', 'Flat 402 man', 5, $1)", [pos])).rejects.toThrow(/check constraint/);
-  await as('rider2', "insert into reports (id, trail_id, kind, what, at_m, pos) values ('report-0002', 'trail-0001', 'hazard', 'dog', 5, $1)", [pos]);
-  await expect(as('rider2', "insert into report_answers (report_id, yes) values ('report-0002', true)")).rejects.toThrow(/row-level security/);
-  await as('rider3', "insert into report_answers (report_id, yes) values ('report-0002', true)");
+  await expect(as('server', "insert into reports (id, trail_id, kind, what, at_m, pos, by) values ('report-0001', 'trail-0001', 'hazard', 'Flat 402 man', 5, $1, $2)", [pos, U.rider2])).rejects.toThrow(/check constraint/);
+  await as('server', "insert into reports (id, trail_id, kind, what, at_m, pos, by) values ('report-0002', 'trail-0001', 'hazard', 'dog', 5, $1, $2)", [pos, U.rider2]);
+  expect((await as('rider3', "select what from reports where id = 'report-0002'"))[0].what).toBe('dog');   // everyone signed in can read
+  await expect(as('rider2', "insert into reports (id, trail_id, kind, what, at_m, pos) values ('report-0003', 'trail-0001', 'hazard', 'dog', 5, $1)", [pos])).rejects.toThrow(/permission denied/);
+  await expect(as('rider3', "insert into report_answers (report_id, yes) values ('report-0002', true)")).rejects.toThrow(/permission denied/);
+  await expect(as('rider2', "delete from reports where id = 'report-0002'")).rejects.toThrow(/permission denied/);
 });
 
 test('only the owner of a trail can upload its photos', async () => {

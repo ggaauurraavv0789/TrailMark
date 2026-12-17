@@ -62,6 +62,12 @@ export const LIMITS = {
 
   // Reports of closed paths and hazards
   reportNear: 25,        // m: a confirming rider must be this close to the report
+  reportOnPath: 40,      // m: a reporter must be this close to the trail's path (anywhere along it)
+  nearFixes: 3,          // GPS readings that must all be near the place
+  nearAcc: 20,           // m: readings less accurate than this are not used
+  nearFresh: 120,        // s: readings older than this are too old to answer a report
+  reportFresh: 900,      // s: a report may be sent up to this long after the last reading on the path
+  nearKeep: 20,          // readings sent with a report or answer
   closedHours: 24,       // a closed path report expires after this, unless confirmed again
   hazardHours: 72,       // a hazard report expires after this
 

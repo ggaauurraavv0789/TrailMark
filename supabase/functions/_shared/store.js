@@ -19,6 +19,11 @@ export function makeStore(admin) {
     setGateResult: (trailId, ok) => one(admin.rpc('set_gate_result', { p_trail: trailId, p_ok: ok })),
     countClipChecks: async (userId, sinceMs) => { const { count, error } = await admin.from('clip_checks').select('id', { count: 'exact', head: true }).eq('asked_by', userId).gte('created_at', new Date(sinceMs).toISOString()); if (error) throw error; return count ?? 0; },
     insertClipCheck: (row) => one(admin.from('clip_checks').insert(row).select('id').single()),
+    report: (id) => one(admin.from('reports').select('*').eq('id', id).maybeSingle()),
+    countReports: async (userId, sinceMs) => { const { count, error } = await admin.from('reports').select('id', { count: 'exact', head: true }).eq('by', userId).gte('created_at', new Date(sinceMs).toISOString()); if (error) throw error; return count ?? 0; },
+    insertReport: (row) => one(admin.from('reports').insert(row).select('id').single()),
+    answersFor: (reportId) => one(admin.from('report_answers').select('by, yes, at').eq('report_id', reportId)),
+    saveAnswer: (row) => one(admin.from('report_answers').upsert(row, { onConflict: 'report_id,by' }).select('report_id').single()),
     download: async (bucket, path) => { const { data, error } = await admin.storage.from(bucket).download(path); if (error) throw error; return data; },
   };
 }
