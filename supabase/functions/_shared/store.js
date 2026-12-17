@@ -1,0 +1,26 @@
+// Data access for server functions, using the service role (bypasses row rules, so every handler checks who may do what).
+export function makeStore(admin) {
+  const one = async (q) => { const { data, error } = await q; if (error) throw error; return data; };
+  return {
+    trail: (id) => one(admin.from('trails').select('*').eq('id', id).maybeSingle()),
+    assignment: (id) => one(admin.from('check_assignments').select('*').eq('id', id).maybeSingle()),
+    pickChecker: async (trailId) => one(admin.rpc('pick_checker', { p_trail: trailId })),
+    recordCheck: (id, ok, result) => one(admin.rpc('record_check', { p_assignment: id, p_ok: ok, p_result: result })),
+    expireChecks: () => one(admin.rpc('expire_checks')),
+    gatesFor: (place, gate) => one(admin.from('gates').select('id, place, gate, secret').ilike('place', place).ilike('gate', gate)),
+    insertGate: (g) => one(admin.from('gates').insert(g).select('id').single()),
+    setGateResult: (trailId, ok) => one(admin.rpc('set_gate_result', { p_trail: trailId, p_ok: ok })),
+    insertClipCheck: (row) => one(admin.from('clip_checks').insert(row).select('id').single()),
+    download: async (bucket, path) => { const { data, error } = await admin.storage.from(bucket).download(path); if (error) throw error; return data; },
+  };
+}
+
+/** Builds deps for serve(): checks the rider's token and returns their id plus a service-role store. */
+export async function depsFromRequest(req, createClient, env) {
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+  const admin = createClient(env.get('SUPABASE_URL'), env.get('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data?.user) return null;
+  return { userId: data.user.id, store: makeStore(admin), env };
+}

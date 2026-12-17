@@ -1,0 +1,98 @@
+// Copied from src/lib by scripts/sync-server.mjs. Edit the original, then run npm run sync:server.
+// Location maths. Everything works in metres on a small flat map around the first point.
+import { LIMITS as L } from './limits.js';
+const R = 6371000, rad = Math.PI / 180;
+export const metres = (a, b) => Math.hypot((b.lng - a.lng) * rad * R * Math.cos(((a.lat + b.lat) / 2) * rad), (b.lat - a.lat) * rad * R);
+export const bearing = (a, b) => (Math.atan2((b.lng - a.lng) * Math.cos(a.lat * rad), b.lat - a.lat) / rad + 360) % 360;
+export const toXY = (o) => { const k = Math.cos(o.lat * rad) * rad * R; return (p) => ({ x: (p.lng - o.lng) * k, y: (p.lat - o.lat) * rad * R }); };
+const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export const turnAngle = (a, b) => ((b - a + 540) % 360) - 180;
+
+/** Cleans live GPS: drops poor fixes and impossible jumps, then smooths what is left. */
+export class Track {
+  constructor() { this.points = []; this.raw = []; this.v = -1; this.length = 0; this.far = 0; }
+  add(f) {
+    this.raw.push({ lat: f.lat, lng: f.lng, acc: f.acc, t: f.t, speed: f.speed ?? null, mock: !!f.mock });
+    if (!(f.acc <= L.maxAcc)) return null;
+    const last = this.now;
+    if (!last) { this.now = { lat: f.lat, lng: f.lng, t: f.t, acc: f.acc }; this.v = f.acc ** 2; this.points.push(this.now); return this.now; }
+    const dt = Math.max(0.2, (f.t - last.t) / 1000), jump = metres(last, f);
+    if (jump > L.maxSpeed * dt + f.acc + L.jumpSlack && ++this.far < L.jumpTrust) return null; // a jump nobody could walk or ride
+    if (this.far >= L.jumpTrust) this.v = 1e4;                                  // it stayed there, so believe it
+    this.far = 0;
+    this.v += dt * Math.max(1.4, f.speed || 0) ** 2;
+    const k = this.v / (this.v + f.acc ** 2); this.v *= 1 - k;
+    this.now = { lat: last.lat + k * (f.lat - last.lat), lng: last.lng + k * (f.lng - last.lng), t: f.t, acc: f.acc };
+    const end = this.points.at(-1), step = metres(end, this.now);
+    if (step >= L.minStep) { this.points.push(this.now); this.length += step; }
+    return this.now;
+  }
+}
+
+/** Removes points that do not change the shape by more than `tol` metres. */
+export function simplify(pts, tol = L.simplifyTol) {
+  if (pts.length < 3) return pts.slice();
+  const f = toXY(pts[0]), q = pts.map(f), keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const todo = [[0, pts.length - 1]];
+  while (todo.length) { const [a, b] = todo.pop(); let m = 0, at = 0; for (let i = a + 1; i < b; i++) { const d = seg(q[i], q[a], q[b]).d; if (d > m) { m = d; at = i; } } if (m > tol) { keep[at] = 1; todo.push([a, at], [at, b]); } }
+  return pts.filter((_, i) => keep[i]);
+}
+function seg(p, a, b) { const dx = b.x - a.x, dy = b.y - a.y, sq = dx * dx + dy * dy, t = sq ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / sq)) : 0; return { d: Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy), t }; }
+
+/** A path we can measure along. */
+export class Line {
+  constructor(pts) { this.pts = pts; this.f = toXY(pts[0]); this.q = pts.map(this.f); this.s = [0]; for (let i = 1; i < pts.length; i++) this.s.push(this.s[i - 1] + d2(this.q[i - 1], this.q[i])); this.len = this.s.at(-1); }
+  /** Nearest place on the path. `from`..`to` limits the search so paths that cross themselves do not confuse it. */
+  near(p, from = 0, to = Infinity) { const c = this.f(p); let best = { off: Infinity, at: 0 }; for (let i = 1; i < this.q.length; i++) { if (this.s[i] < from || this.s[i - 1] > to) continue; const r = seg(c, this.q[i - 1], this.q[i]); if (r.d < best.off) best = { off: r.d, at: this.s[i - 1] + r.t * (this.s[i] - this.s[i - 1]) }; } return best; }
+  at(m) { const x = Math.max(0, Math.min(this.len, m)); let i = 1; while (i < this.s.length - 1 && this.s[i] < x) i++; const w = this.s[i] - this.s[i - 1], t = w ? (x - this.s[i - 1]) / w : 0, a = this.pts[i - 1], b = this.pts[i] || a; return { lat: a.lat + t * (b.lat - a.lat), lng: a.lng + t * (b.lng - a.lng) }; }
+  every(step) { const out = []; for (let m = 0; m < this.len; m += step) out.push(this.at(m)); out.push(this.at(this.len)); return out; }
+  /** Real turns only: compares the direction 8 m before and after each corner. */
+  turns(min = L.turnMinAngle) { const out = [], k = L.turnLook; for (let i = 1; i < this.pts.length - 1; i++) { const m = this.s[i]; if (m < L.turnEdge || this.len - m < L.turnEdge) continue; const a = turnAngle(bearing(this.at(m - k), this.at(m)), bearing(this.at(m), this.at(m + k))); if (Math.abs(a) < min) continue; const p = out.at(-1); if (p && m - p.at < L.turnMerge) { if (Math.abs(a) > Math.abs(p.angle)) out[out.length - 1] = { at: m, angle: a }; } else out.push({ at: m, angle: a }); } return out.map((t) => ({ ...t, side: Math.abs(t.angle) > 150 ? 'back' : t.angle > 0 ? 'right' : 'left' })); }
+}
+
+/** Follows someone along a path. Call with each new position. */
+export class Guide {
+  constructor(pts) { this.line = new Line(pts); this.turns = this.line.turns(); this.at = 0; this.bad = 0; }
+  update(p) {
+    let n = this.line.near(p, this.at - L.searchBack, this.at + L.searchAhead);
+    const lim = Math.max(L.offPathMin, Math.min(L.offPathMax, (p.acc || 5) * L.offPathAccScale));
+    if (n.off > lim) { const any = this.line.near(p); if (any.off <= lim * 0.7 && ++this.skip >= 3) n = any; } else this.skip = 0;
+    this.skip ??= 0;
+    if (n.off > lim) this.bad++; else { this.bad = 0; this.at = n.at; }
+    const left = this.line.len - this.at, turn = this.turns.find((t) => t.at > this.at + 2);
+    return { at: this.at, off: n.off, lost: this.bad >= L.lostCount, left, turn: turn && { side: turn.side, in: turn.at - this.at }, arrived: left <= L.arriveLeft && metres(p, this.line.pts.at(-1)) <= Math.max(L.arriveMin, Math.min(L.arriveMax, p.acc || 0)), back: this.line.at(this.at) };
+  }
+}
+
+const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+/** GPS test: how far apart are several walks of the same route? */
+export function spread(walks) {
+  const ls = walks.map((w) => new Line(w)), all = ls.map((a, i) => ls.flatMap((b, j) => (i === j ? [] : b.every(3).map((p) => a.near(p).off))));
+  const mid = all.map((d) => pct(d, 0.5)), ref = mid.indexOf(Math.min(...mid)), d = all[ref];
+  const typical = pct(d, 0.5), worst = pct(d, 0.9);
+  return { ref, typical, worst, lengths: ls.map((l) => l.len), verdict: worst <= L.spreadGood ? 'good' : worst <= L.spreadUsable ? 'usable' : 'poor' };
+}
+
+/** Does this recording look like a real person moving? Each check says pass, fail or skip. */
+export function realWalk(raw, steps) {
+  const ok = raw.filter((p) => p.acc <= L.maxAcc), secs = ok.length > 1 ? (ok.at(-1).t - ok[0].t) / 1000 : 0;
+  const t = new Track(); raw.forEach((p) => t.add(p)); const len = t.length;
+  let jumps = 0, gap = 0; for (let i = 1; i < ok.length; i++) { const dt = (ok[i].t - ok[i - 1].t) / 1000; gap = Math.max(gap, dt); if (metres(ok[i - 1], ok[i]) > L.maxSpeed * Math.max(dt, 1) + ok[i].acc + ok[i - 1].acc) jumps++; }
+  const avg = secs ? len / secs : 0, r = (id, state, text) => ({ id, state, text });
+  return [
+    r('mock', raw.some((p) => p.mock) ? 'fail' : 'pass', raw.some((p) => p.mock) ? 'A fake GPS app was on' : 'No fake GPS app found'),
+    r('signal', ok.length >= L.minFixes && gap <= L.maxGap ? 'pass' : 'fail', ok.length < L.minFixes ? 'Too few good GPS readings' : gap > L.maxGap ? `GPS stopped for ${Math.round(gap)} seconds` : 'GPS ran the whole way'),
+    r('speed', avg > L.maxAvgSpeed || jumps > L.maxJumps ? 'fail' : 'pass', jumps > L.maxJumps ? 'The position jumped in a way nobody can move' : `Average speed ${(avg * 3.6).toFixed(1)} km/h`),
+    r('steps', steps == null || avg > L.walkSpeed || len < L.stepsFrom ? 'skip' : steps < L.minSteps || len / steps > L.maxStride ? 'fail' : 'pass', steps == null ? 'Step sensor not available' : avg > L.walkSpeed ? 'Riding, so steps are not counted' : `${steps} steps for ${Math.round(len)} m`),
+  ];
+}
+/** Did a second person really walk this trail, from gate to tower, in the right order? */
+export function confirms(trailPts, raw, steps) {
+  const line = new Line(trailPts), t = new Track(); raw.forEach((p) => t.add(p)); const w = t.points;
+  if (w.length < 2) return { ok: false, cover: 0, checks: realWalk(raw, steps) };
+  const walk = new Line(w); let pos = 0, hit = 0; const want = line.every(L.confirmEvery);
+  for (const p of want) { const n = walk.near(p, pos - 12, pos + 60); if (n.off <= L.confirmTol) { hit++; pos = Math.max(pos, n.at); } }
+  const cover = hit / want.length, start = Math.min(...w.slice(0, 15).map((p) => metres(p, trailPts[0]))), end = Math.min(...w.slice(-15).map((p) => metres(p, trailPts.at(-1))));
+  const checks = [...realWalk(raw, steps), { id: 'cover', state: cover >= L.confirmCover ? 'pass' : 'fail', text: `Stayed on ${Math.round(cover * 100)}% of the path` }, { id: 'ends', state: start <= L.confirmStart && end <= L.confirmEnd ? 'pass' : 'fail', text: start > L.confirmStart ? 'Did not start at the gate' : end > L.confirmEnd ? 'Did not reach the tower' : 'Started at the gate and reached the tower' }];
+  return { ok: checks.every((c) => c.state !== 'fail'), cover, checks };
+}

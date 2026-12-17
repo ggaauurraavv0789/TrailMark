@@ -1,0 +1,27 @@
+# Supabase settings for this project. Real keys are never stored here: they come from env(...) or the Supabase dashboard.
+project_id = "trailmark"
+
+[auth]
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["in.teamcyprus.trailmark://login"]
+
+[auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+
+[functions.assign-checker]
+entrypoint = "./functions/assign-checker/index.js"
+verify_jwt = true
+
+[functions.submit-check]
+entrypoint = "./functions/submit-check/index.js"
+verify_jwt = true
+
+[functions.gate-register]
+entrypoint = "./functions/gate-register/index.js"
+verify_jwt = true
+
+[functions.gate-verify]
+entrypoint = "./functions/gate-verify/index.js"
+verify_jwt = true

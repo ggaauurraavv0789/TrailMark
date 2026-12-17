@@ -1,5 +1,7 @@
 // Saved trails, photos and clips on this phone. Nothing leaves the phone unless it is shared as a file.
 import * as db from './db.js';
+import { privacyProblem } from './privacy.js';
+export { privacyProblem };
 
 let kv = db;
 /** Tests pass an in-memory store with get, set and del. */
@@ -10,13 +12,6 @@ export async function me() {
   let id = await kv.get('me', null);
   if (!id) { id = db.uid(); await kv.set('me', id); }
   return id;
-}
-
-/** Text that looks like a phone number or a flat number. Trails must not hold either. */
-export function privacyProblem(text = '') {
-  if (/(\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b/.test(text)) return 'Remove the phone number';
-  if (/\b(flat|apt|apartment|room|house|door)\s*(no\.?|number|#)?\s*[a-z]?-?\d+/i.test(text)) return 'Remove the flat or house number. Trails end at the tower';
-  return null;
 }
 
 export async function listTrails() {
