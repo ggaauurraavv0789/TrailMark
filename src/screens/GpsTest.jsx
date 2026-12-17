@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track } from '../lib/geo.js';
 import { get, set } from '../lib/db.js';
 import { deviceInfo } from '../lib/device.js';
-import { startWalk, guardBack, locationState, openSettings, openLocationSettings, defaultSource, native, DEMO_SPEEDUP } from '../lib/walk.js';
+import { startWalk, guardBack, locationState, defaultSource, DEMO_SPEEDUP } from '../lib/walk.js';
 import { WALKS, READY_M, accState, testResult, reportText } from '../lib/gpstest.js';
 import WalkMap, { WALK_COLOURS } from '../WalkMap.jsx';
+import Permission from '../Permission.jsx';
 
 const empty = () => Array(WALKS).fill(null);
 const key = (source) => `gpstest:${source}`;
@@ -199,32 +200,6 @@ export default function GpsTest({ onBack }) {
         </p>
       )}
     </main>
-  );
-}
-
-function Permission({ perm, source, onAllow, onDemo }) {
-  const settings = native ? 'Tap Open settings, then Permissions, then Location. Choose "Allow only while using the app" and turn on "Use precise location". Come back and tap Try again.'
-    : 'Tap the lock or settings icon next to the web address, allow Location, then tap Try again.';
-  const text = {
-    checking: 'Checking location permission…',
-    starting: 'Starting GPS…',
-    ask: 'This test needs your precise location while the app is open. Your walks stay on this phone. Nothing is uploaded.',
-    denied: `Location is not allowed, so the GPS test cannot run. ${settings}`,
-    approximate: `Only approximate location was allowed. That can be off by more than a kilometre, which is useless for this test. ${settings}`,
-    off: 'Location is turned off on this phone. Tap Turn on location, switch it on, then come back and tap Try again.',
-    unsupported: 'This browser cannot give a location. Use the TRAILMARK app on an Android phone.',
-    failed: 'GPS could not start. Tap Try again. If it keeps failing, restart the phone.',
-  }[perm] || '';
-  const busy = perm === 'checking' || perm === 'starting';
-  return (
-    <section className={`perm ${['ask', 'checking', 'starting'].includes(perm) ? '' : 'perm-bad'}`}>
-      <p>{text}</p>
-      {perm === 'ask' && native && <p className="muted small">Android will ask next. Choose "While using the app" and keep "Precise" on. It may also ask about physical activity: that lets us count steps. You can refuse that one.</p>}
-      {!busy && <button className="big go" onClick={onAllow}>{perm === 'ask' ? 'Allow location' : 'Try again'}</button>}
-      {native && (perm === 'denied' || perm === 'approximate') && <button className="big" onClick={() => openSettings()}>Open settings</button>}
-      {native && perm === 'off' && <button className="big" onClick={() => openLocationSettings()}>Turn on location</button>}
-      {!busy && perm !== 'ask' && source !== 'demo' && <button className="link" onClick={onDemo}>Use demo GPS instead</button>}
-    </section>
   );
 }
 
