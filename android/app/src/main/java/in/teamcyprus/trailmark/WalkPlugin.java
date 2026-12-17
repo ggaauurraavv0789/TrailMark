@@ -1,0 +1,253 @@
+package in.teamcyprus.trailmark;
+
+import android.Manifest;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.WindowManager;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+/** Live GPS, steps and compass for a walk. Uses only Android framework classes. */
+@CapacitorPlugin(
+    name = "Walk",
+    permissions = {
+        @Permission(alias = "location", strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }),
+        @Permission(alias = "activity", strings = { Manifest.permission.ACTIVITY_RECOGNITION })
+    }
+)
+public class WalkPlugin extends Plugin implements SensorEventListener {
+
+    private LocationManager locations;
+    private SensorManager sensors;
+    private LocationListener listener;
+    private boolean running = false;
+    private float firstSteps = -1;
+    private long lastHeading = 0;
+    private final float[] rot = new float[9];
+    private final float[] upright = new float[9];
+    private final float[] angles = new float[3];
+
+    @Override
+    public void load() {
+        locations = (LocationManager) getContext().getSystemService(Context.LOCATION_SERVICE);
+        sensors = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+    }
+
+    private boolean has(String permission) {
+        return ContextCompat.checkSelfPermission(getContext(), permission) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @PluginMethod
+    public void start(PluginCall call) {
+        if (has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            askForSteps(call);
+        } else {
+            requestPermissionForAlias("location", call, "afterLocation");
+        }
+    }
+
+    @PermissionCallback
+    private void afterLocation(PluginCall call) {
+        if (has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            askForSteps(call);
+        } else if (has(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+            call.reject("Only approximate location was allowed", "approximate");
+        } else {
+            call.reject("Location permission was refused", "denied");
+        }
+    }
+
+    // Steps need their own permission on Android 10 and newer. The walk carries on if it is refused.
+    private void askForSteps(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 29
+            && !has(Manifest.permission.ACTIVITY_RECOGNITION)
+            && getPermissionState("activity") != PermissionState.DENIED) {
+            requestPermissionForAlias("activity", call, "afterSteps");
+        } else {
+            begin(call);
+        }
+    }
+
+    @PermissionCallback
+    private void afterSteps(PluginCall call) {
+        begin(call);
+    }
+
+    private void begin(PluginCall call) {
+        if (running) stopAll();
+        boolean on = Build.VERSION.SDK_INT >= 28 ? locations.isLocationEnabled() : locations.isProviderEnabled(LocationManager.GPS_PROVIDER);
+        if (!on) {
+            call.reject("Location is turned off on this phone", "off");
+            return;
+        }
+        String provider = LocationManager.GPS_PROVIDER;
+        if (Build.VERSION.SDK_INT >= 31 && locations.hasProvider(LocationManager.FUSED_PROVIDER)) {
+            provider = LocationManager.FUSED_PROVIDER;
+        }
+        listener = new LocationListener() {
+            @Override
+            public void onLocationChanged(Location l) {
+                sendFix(l);
+            }
+
+            @Override
+            public void onStatusChanged(String p, int s, Bundle b) {}
+
+            @Override
+            public void onProviderEnabled(String p) {}
+
+            @Override
+            public void onProviderDisabled(String p) {}
+        };
+        try {
+            locations.requestLocationUpdates(provider, 1000, 0, listener, Looper.getMainLooper());
+        } catch (SecurityException e) {
+            call.reject("Location permission was refused", "denied");
+            return;
+        }
+        firstSteps = -1;
+        boolean steps = false;
+        if (Build.VERSION.SDK_INT < 29 || has(Manifest.permission.ACTIVITY_RECOGNITION)) {
+            Sensor counter = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+            if (counter != null) steps = sensors.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL);
+        }
+        Sensor rotation = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        boolean compass = rotation != null && sensors.registerListener(this, rotation, SensorManager.SENSOR_DELAY_UI);
+        keepScreenOn(true);
+        running = true;
+        JSObject out = new JSObject();
+        out.put("provider", provider);
+        out.put("steps", steps);
+        out.put("compass", compass);
+        call.resolve(out);
+    }
+
+    private void sendFix(Location l) {
+        JSObject f = new JSObject();
+        f.put("lat", l.getLatitude());
+        f.put("lng", l.getLongitude());
+        f.put("acc", l.hasAccuracy() ? (double) l.getAccuracy() : 999.0);
+        if (l.hasSpeed()) f.put("speed", (double) l.getSpeed());
+        f.put("t", l.getTime());
+        boolean mock = Build.VERSION.SDK_INT >= 31 ? l.isMock() : l.isFromMockProvider();
+        f.put("mock", mock);
+        notifyListeners("fix", f);
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent e) {
+        if (e.sensor.getType() == Sensor.TYPE_STEP_COUNTER) {
+            if (firstSteps < 0) firstSteps = e.values[0];
+            JSObject s = new JSObject();
+            s.put("count", Math.round(e.values[0] - firstSteps));
+            notifyListeners("steps", s);
+        } else if (e.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR) {
+            long now = System.currentTimeMillis();
+            if (now - lastHeading < 100) return; // at most 10 a second
+            lastHeading = now;
+            SensorManager.getRotationMatrixFromVector(rot, e.values);
+            float[] use = rot;
+            // rot[8] is near 1 when the phone lies flat. Held upright, measure where the back of the phone points.
+            if (Math.abs(rot[8]) < 0.5f) {
+                SensorManager.remapCoordinateSystem(rot, SensorManager.AXIS_X, SensorManager.AXIS_Z, upright);
+                use = upright;
+            }
+            SensorManager.getOrientation(use, angles);
+            double deg = (Math.toDegrees(angles[0]) + 360) % 360;
+            JSObject h = new JSObject();
+            h.put("deg", Math.round(deg * 10) / 10.0);
+            notifyListeners("heading", h);
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+
+    @PluginMethod
+    public void stop(PluginCall call) {
+        stopAll();
+        call.resolve();
+    }
+
+    private void stopAll() {
+        if (listener != null) locations.removeUpdates(listener);
+        listener = null;
+        sensors.unregisterListener(this);
+        keepScreenOn(false);
+        running = false;
+    }
+
+    private void keepScreenOn(boolean on) {
+        if (getActivity() == null) return;
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+    }
+
+    /** Opens this app's page in Android settings, so a refused permission can be turned on. */
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getContext().getPackageName(), null));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    /** Opens the phone's location switch. */
+    @PluginMethod
+    public void openLocationSettings(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    /** Google Maps in two-wheeler mode to a gate, or the web link if the app is missing. */
+    @PluginMethod
+    public void openMaps(PluginCall call) {
+        Double lat = call.getDouble("lat"), lng = call.getDouble("lng");
+        if (lat == null || lng == null) {
+            call.reject("Missing lat or lng");
+            return;
+        }
+        String to = lat + "," + lng;
+        Intent nav = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + to + "&mode=l"));
+        nav.setPackage("com.google.android.apps.maps");
+        nav.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(nav);
+        } catch (ActivityNotFoundException e) {
+            Intent web = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + to + "&travelmode=two-wheeler"));
+            web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(web);
+        }
+        call.resolve();
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        stopAll();
+    }
+}
