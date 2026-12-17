@@ -1,0 +1,93 @@
+# Setting up the server
+
+The `full` app works without a server: recording, following, file sharing and the guard screen all stay on the phone. These steps turn on Google sign-in, shared trails, server-chosen checkers, points and the AI clip check.
+
+Keep every key in a password manager. Never paste a key into a chat, an issue, a commit or a file in this repository.
+
+You need: a Google account, a Supabase account, a Mac with Homebrew, and this repository on the Mac.
+
+## 1. Create the Supabase project
+
+1. Go to supabase.com and sign up (free plan is enough to try).
+2. Click **New project**. Name: `trailmark`. Region: **Mumbai** (closest to the riders). Make a database password and save it in your password manager.
+3. When it is ready, open **Project Settings → General** and note the **Project ID** (a short code like `abcdxyz...`). It is not a secret.
+
+## 2. Load the tables and server functions
+
+In Terminal, inside this repository:
+
+```
+brew install supabase/tap/supabase
+supabase login
+supabase link --project-ref YOUR_PROJECT_ID
+supabase db push
+supabase functions deploy
+```
+
+- `supabase login` opens the browser; you sign in there, not in Terminal.
+- `supabase link` asks for the database password. Type it into Terminal only.
+- `supabase db push` creates the tables, access rules and the photo store from `supabase/migrations/`.
+- `supabase functions deploy` uploads the five server functions: `assign-checker`, `submit-check`, `gate-register`, `gate-verify`, `clip-check`.
+
+Check: in the Supabase dashboard, **Table Editor** shows `trails`, `points_ledger`, `gates` and others, and **Edge Functions** lists five functions.
+
+## 3. Turn on Google sign-in
+
+1. Go to console.cloud.google.com and create a project called `trailmark`.
+2. **APIs & Services → OAuth consent screen**: choose **External**, app name `TRAILMARK`, your email as support and developer contact. Leave it in **Testing** and add the Google accounts of your team as **test users**.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**. Type: **Web application**. Under **Authorised redirect URIs** add:
+   `https://YOUR_PROJECT_ID.supabase.co/auth/v1/callback`
+4. Google shows a **Client ID** and a **Client secret**. Do not paste them anywhere except the next step.
+5. In the Supabase dashboard: **Authentication → Sign In / Providers → Google**. Turn it on and paste the Client ID and Client secret. Save.
+6. In the Supabase dashboard: **Authentication → URL Configuration → Redirect URLs**, add:
+   `in.teamcyprus.trailmark://login`
+
+The app signs in through the phone's browser, so no Android client or SHA-1 is needed for this.
+
+## 4. Add the Gemini key (AI clip check)
+
+1. Go to aistudio.google.com, sign in, and click **Get API key → Create API key**.
+2. In the Supabase dashboard: **Edge Functions → Secrets → Add new secret**.
+   Name: `GEMINI_API_KEY`. Value: the key. Save.
+
+That is the only place the key lives. The app never sees it.
+
+Optional secrets, only if the clip check reports an error:
+- `GEMINI_THINKING_LEVEL` = `LOW` (the code sends `low`; some Google pages write it in capitals).
+- `GEMINI_MODEL` = another model name, if Google renames the model.
+
+Each person can ask for at most 20 clip checks a day. The answer is advice only (yes, no or not sure).
+
+## 5. Tell the app where the server is
+
+The app needs two values. Both are public by design (they are inside every copy of the app); the access rules protect the data.
+
+1. In the Supabase dashboard: **Project Settings → API** (or **API Keys**). Copy the **Project URL** and the **anon public** key (it may be called the **publishable** key).
+   Never use the **service_role** or **secret** key here. That one stays on the server.
+2. On GitHub: the repository's **Settings → Secrets and variables → Actions → Variables → New repository variable**:
+   - `SUPABASE_URL` = the Project URL
+   - `SUPABASE_ANON_KEY` = the anon public key
+
+Only the repository owner (Gaurav) can open Settings. Send him these two steps; the values are not secret, but send them by a private message anyway.
+
+## 6. Build and try it
+
+1. Push any change to the `full` branch, or open **Actions → the latest full build → Re-run all jobs**.
+2. Install the new `trailmark-full.apk` from the `full` release.
+3. Home → **Account** should now show **Sign in with Google** instead of "not set up".
+
+A first test with two phones and two Google accounts:
+
+1. Both sign in. On phone B, open **Account**, tick **I can check other riders' trails** and type the society under **My usual society**.
+2. Phone A records a short trail in that society, opens it and taps **Upload and ask for a check**. Account on phone A shows +10 points waiting for a second person.
+3. Phone B: Account → **Checks for you → Get this trail**, then follows it outside with real GPS, starting at the gate.
+4. If the walk passes, phone A's 10 points are released. Phone B gets 5 points for checking either way.
+
+## If something goes wrong
+
+- Sign-in opens the browser but never comes back: check the redirect URL in step 3.6.
+- "Not set up" still shows: the variables in step 5 were added after the build. Rebuild.
+- Clip check says it is not available: the `GEMINI_API_KEY` secret is missing.
+- Function errors: Supabase dashboard → **Edge Functions → (function) → Logs**.
+
+To stop everything later: pause or delete the project in Supabase, and delete the API key in Google AI Studio.

@@ -20,7 +20,7 @@ npm run dev
 
 ## Build the APK
 
-Every push to `main` builds `trailmark.apk` with GitHub Actions and puts it under **Releases**. To build on your own computer, install Android Studio (with JDK 21), then:
+Every push to `main` builds `trailmark.apk` with GitHub Actions and puts it under **Releases**. The `next` branch builds `trailmark-next.apk` and the `full` branch builds `trailmark-full.apk` (with the optional server, see [docs/server-setup.md](docs/server-setup.md)), each as a separate app. To build on your own computer, install Android Studio (with JDK 21), then:
 
 ```
 npm run android
