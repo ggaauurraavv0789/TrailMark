@@ -52,3 +52,11 @@ export async function saveMedia(data) { const id = db.uid(); await kv.set('media
 export const putMedia = (id, data) => kv.set('media:' + id, data);
 export const getMedia = (id) => (id ? kv.get('media:' + id, null) : Promise.resolve(null));
 export const mediaIds = (t) => (t ? [...(t.stops || []).map((s) => s.photo), ...(t.inside || []).map((s) => s.media)].filter(Boolean) : []);
+
+/** Gates set up on this phone for the guard screen: { id, place, gate, secret, createdAt }. */
+export const listGates = () => kv.get('gates', []);
+export async function saveGate(g) {
+  for (const f of ['place', 'gate']) { if (!g[f]?.trim()) throw new Error(`Missing ${f}`); const p = privacyProblem(g[f]); if (p) throw new Error(p); }
+  const all = (await listGates()).filter((x) => x.id !== g.id); await kv.set('gates', [...all, g]); return g;
+}
+export const deleteGate = async (id) => kv.set('gates', (await listGates()).filter((x) => x.id !== id));

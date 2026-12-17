@@ -91,3 +91,6 @@ export function guardBack(onBack) {
   Walk.guardBack({ on: true }).catch(() => {});
   return () => { Walk.guardBack({ on: false }).catch(() => {}); h.then((x) => x.remove()); };
 }
+
+/** Keeps the screen on (guard screen). */
+export const keepAwake = (on) => (native ? Walk.keepAwake({ on }).catch(() => {}) : Promise.resolve());

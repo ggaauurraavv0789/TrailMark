@@ -38,6 +38,7 @@ export default function Home({ go }) {
         <label className="big file-btn">Open a shared trail<input type="file" accept=".json,application/json" onChange={openFile} hidden /></label>
         {msg && <p className="err" role="alert">{msg}</p>}
         <button className="big" onClick={async () => go('trail', await ensureDemoTrail())}>Try the demo trail</button>
+        <button className="link" onClick={() => go('guard')}>Guard screen (for the gate guard's phone)</button>
         <p className="muted small">Walk one route 5 times to see how well GPS works there.</p>
       </section>
     </main>

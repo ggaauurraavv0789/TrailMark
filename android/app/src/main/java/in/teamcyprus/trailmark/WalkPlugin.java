@@ -234,6 +234,13 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
         });
     }
 
+    /** Keeps the screen on without GPS, for the guard's gate code screen. */
+    @PluginMethod
+    public void keepAwake(PluginCall call) {
+        keepScreenOn(Boolean.TRUE.equals(call.getBoolean("on", false)));
+        call.resolve();
+    }
+
     /** Opens this app's page in Android settings, so a refused permission can be turned on. */
     @PluginMethod
     public void openSettings(PluginCall call) {

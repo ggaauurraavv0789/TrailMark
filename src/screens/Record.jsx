@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Track, simplify, realWalk } from '../lib/geo.js';
-import { saveTrail, saveMedia, privacyProblem, me } from '../lib/trails.js';
+import { saveTrail, saveMedia, privacyProblem, me, listGates } from '../lib/trails.js';
+import { checkCode } from '../lib/gatecode.js';
 import { uid } from '../lib/db.js';
 import { defaultSource, DEMO_SPEEDUP } from '../lib/walk.js';
 import { useLive } from '../lib/useLive.js';
@@ -24,6 +25,9 @@ export default function Record({ back, done }) {
   const [camera, setCamera] = useState(false);       // false, 'stop', 'lift' or 'clip'
   const [inside, setInside] = useState([]);          // { id, kind: 'clip' | 'photo', data, note }
   const [error, setError] = useState('');
+  const [gateCode, setGateCode] = useState('');
+  const [gateProof, setGateProof] = useState(null);  // { code, at, result: 'ok' | 'server' | 'none' }
+  const [codeErr, setCodeErr] = useState('');
   const [, redraw] = useState(0);
   const rec = useRef(null);                            // { track, raw, startedAt, steps0 }
   const live = useLive(step === 'names' ? null : source, (f) => {
@@ -40,6 +44,20 @@ export default function Record({ back, done }) {
   const problems = Object.fromEntries(Object.entries(names).map(([k, v]) => [k, privacyProblem(v)]));
   const namesOk = Object.values(names).every((v) => v.trim()) && !Object.values(problems).some(Boolean);
 
+  /** The guard's code, typed when recording starts. Checked here only if this phone holds that gate's key. */
+  async function checkGateAndStart() {
+    setCodeErr('');
+    const code = gateCode.replace(/\D/g, ''), at = Date.now();
+    if (!code) { setGateProof({ code: null, at, result: 'none' }); startWalk(); return; }
+    if (code.length !== 6) { setCodeErr('The code has 6 digits.'); return; }
+    const norm = (x) => x.trim().toLowerCase();
+    const local = (await listGates()).find((g) => norm(g.place) === norm(names.place) && norm(g.gate) === norm(names.gate));
+    if (local) {
+      if (!(await checkCode(local.secret, code, at / 1000))) { setCodeErr("That code does not match. Look at the guard's screen and type the code shown now."); return; }
+      setGateProof({ code, at, result: 'ok', gateId: local.id });
+    } else setGateProof({ code, at, result: 'server' });
+    startWalk();
+  }
   function startWalk() {
     rec.current = { track: new Track(), raw: [], startedAt: Date.now(), steps0: live.steps.current };
     setStops([]); setStep('walk'); live.go();
@@ -64,7 +82,7 @@ export default function Record({ back, done }) {
         id, place: names.place.trim(), gate: names.gate.trim(), tower: names.tower.trim(),
         line: simplify(r.track.points).map((p) => ({ lat: p.lat, lng: p.lng })), stops: saved, inside: indoor,
         createdBy: by, createdAt: Date.now(), demo: source === 'demo',
-        proof: { steps: stepsNow(), secs: Math.round((Date.now() - r.startedAt) / 1000), checks: realWalk(r.raw, stepsNow()), raw: r.raw },
+        proof: { gate: gateProof, steps: stepsNow(), secs: Math.round((Date.now() - r.startedAt) / 1000), checks: realWalk(r.raw, stepsNow()), raw: r.raw },
         checks: [],
       };
       await saveTrail(t); rec.current = null; done(id);
@@ -105,7 +123,12 @@ export default function Record({ back, done }) {
         <section className="actions">
           <Accuracy live={live} />
           <p className="muted">Stand at {names.gate}. Start when GPS is ready (±{LIMITS.readyAcc} m or better).</p>
-          <button className="big go" disabled={live.state !== 'ready'} onClick={startWalk}>{live.state === 'ready' ? "I'm at the gate: start" : 'Wait for GPS ready'}</button>
+          <label className="field">Gate code from the guard (optional)
+            <input value={gateCode} inputMode="numeric" maxLength={7} placeholder="123 456" onChange={(e) => setGateCode(e.target.value)} />
+            {codeErr && <span className="err">{codeErr}</span>}
+          </label>
+          <p className="muted small">If the guard has the TRAILMARK guard screen, ask for the code. It shows you were really at this gate.</p>
+          <button className="big go" disabled={live.state !== 'ready'} onClick={checkGateAndStart}>{live.state === 'ready' ? "I'm at the gate: start" : 'Wait for GPS ready'}</button>
         </section>
       )}
 
@@ -132,6 +155,9 @@ export default function Record({ back, done }) {
           {inside.length > 0 && <div className="inside">{inside.map((x) => <figure key={x.id}>{x.kind === 'clip' ? <ClipPlayer blob={x.data} label="Entrance clip" /> : <img src={x.data} alt="Lift" />}<figcaption className="muted small">{x.note}</figcaption></figure>)}</div>}
           <button className="big" onClick={() => setCamera('clip')}>{inside.some((x) => x.kind === 'clip') ? 'Record the clip again' : 'Record a 5-second clip'}</button>
           <button className="big" onClick={() => setCamera('lift')}>Take a lift photo</button>
+          <ul className="checks">
+            {gateProof && <li className={gateProof.result === 'ok' ? 'pass' : 'skip'}>{gateProof.result === 'ok' ? '✓ Gate code matched' : gateProof.result === 'server' ? '– Gate code saved, the server checks it later' : '– No gate code'}</li>}
+          </ul>
           <ul className="checks">{checks.map((c) => <li key={c.id} className={c.state}>{c.state === 'pass' ? '✓' : c.state === 'fail' ? '✗' : '–'} {c.text}</li>)}</ul>
           {tooShort && <p className="err">The path is too short to save. Walk from the gate to the tower.</p>}
           {fakeGps && <p className="err">A fake GPS app was on. This trail cannot be saved.</p>}
