@@ -1,17 +1,23 @@
 name: Build APK
 on:
   push:
-    branches: [main]
+    branches: [main, next]
   workflow_dispatch:
 permissions:
   contents: write
-# One build at a time, so two uploads of trailmark.apk never clash.
+# One build at a time per branch, so two uploads of the same APK never clash.
 concurrency:
-  group: apk
+  group: apk-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      # main publishes trailmark.apk to "prototype". next publishes trailmark-next.apk to its own release,
+      # installed as a separate app ("TRAILMARK next"), so it never replaces the main one.
+      APK: ${{ github.ref_name == 'main' && 'trailmark.apk' || 'trailmark-next.apk' }}
+      TAG: ${{ github.ref_name == 'main' && 'prototype' || 'next-apk' }}
+      TITLE: ${{ github.ref_name == 'main' && 'TRAILMARK prototype' || 'next' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,11 +28,14 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx cap sync android
-      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Name the next build as a separate app
+        if: github.ref_name != 'main'
+        run: sed -i 's|<string name="app_name">TRAILMARK</string>|<string name="app_name">TRAILMARK next</string>|' android/app/src/main/res/values/strings.xml
+      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace ${{ github.ref_name != 'main' && '-PidSuffix=.next' || '' }}
         working-directory: android
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk trailmark.apk
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
       - name: Publish the download link
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release view prototype || gh release create prototype --prerelease --title "TRAILMARK prototype" --notes "Download trailmark.apk on an Android phone and open it."
-          gh release upload prototype trailmark.apk --clobber
+          gh release view "$TAG" || gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "$TITLE" --notes "Download $APK on an Android phone and open it."
+          gh release upload "$TAG" "$APK" --clobber

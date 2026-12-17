@@ -12,6 +12,8 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "in.teamcyprus.trailmark"
+        // The "next" build passes -PidSuffix=.next so it installs beside the main app.
+        applicationIdSuffix = project.findProperty('idSuffix') ?: ''
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "0.2.0"
