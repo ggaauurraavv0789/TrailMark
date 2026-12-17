@@ -72,6 +72,19 @@ test('late checks expire and give the points back to nobody', async () => {
   expect((await as('maker', "select status from trails where id = 'trail-0030'"))[0].status).toBe('new');
 });
 
+test('once a trail is being checked or is checked, the maker cannot change it', async () => {
+  for (const [id, status] of [['trail-0001', 'checked'], ['trail-0030', 'new']]) expect((await as('maker', 'select status from trails where id = $1', [id]))[0].status).toBe(status);
+  await share('maker', 'trail-0040');
+  await as('server', "select pick_checker('trail-0040')");   // now checking
+  for (const id of ['trail-0001', 'trail-0040']) {
+    for (const set of ["place = 'Other Park'", "gate = 'Gate 9'", "tower = 'Tower Z'", `stops = '[{"id":"s9","at":3}]'`, `inside = '[{"id":"c9","kind":"clip"}]'`]) {
+      expect((await as('maker', `update trails set ${set} where id = $1 returning id`, [id])).length, `${id}: ${set}`).toBe(0);
+    }
+  }
+  expect((await as('maker', "select tower, stops from trails where id = 'trail-0040'"))[0]).toEqual({ tower: 'Tower B', stops: [] });
+  expect((await as('maker', "update trails set tower = 'Tower B east' where id = 'trail-0030' returning id")).length).toBe(1);   // still new: allowed
+});
+
 test('gate secrets cannot be read by riders', async () => {
   await as('server', "insert into gates (owner, place, gate, secret) values ($1, 'Green Park', 'Gate 2', 'JBSWY3DPEHPK3PXP')", [U.maker]);
   expect((await as('rider2', 'select place, gate from gates')).length).toBe(1);

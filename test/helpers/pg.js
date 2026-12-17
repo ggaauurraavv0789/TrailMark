@@ -2,7 +2,9 @@
 import { PGlite } from '@electric-sql/pglite';
 import fs from 'node:fs';
 
-export const MIGRATION = fs.readFileSync(new URL('../../supabase/migrations/20261218000000_trailmark.sql', import.meta.url), 'utf8');
+// Every migration, in name (date) order, as `supabase db push` runs them.
+const DIR = new URL('../../supabase/migrations/', import.meta.url);
+export const MIGRATIONS = fs.readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort().map((f) => fs.readFileSync(new URL(f, DIR), 'utf8'));
 // The small part of Supabase the migration relies on: roles, auth.uid(), storage tables and default grants.
 export const SUPABASE_STUB = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
@@ -25,7 +27,7 @@ export const line = JSON.stringify([{ lat: 23.03, lng: 72.52 }, { lat: 23.031, l
 export async function startDb() {
   const db = new PGlite();
   await db.exec(SUPABASE_STUB);
-  await db.exec(MIGRATION);
+  for (const m of MIGRATIONS) await db.exec(m);
   for (const id of Object.values(U)) await db.query('insert into auth.users (id) values ($1)', [id]);
   /** Runs SQL as a signed-in rider (row rules on) or as the server (service_role). */
   const as = async (who, sql, params = []) => {

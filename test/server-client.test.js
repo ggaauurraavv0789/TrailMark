@@ -2,12 +2,13 @@
 import { expect, test, vi, beforeAll } from 'vitest';
 
 const calls = [];
+let onServer = null; // what the fake server holds for a trail id
 const result = (data) => ({ data, error: null });
 const chain = (table) => {
   const q = { table, filters: [] };
   const api = {
     select: () => api, eq: (k, v) => { q.filters.push([k, v]); return api; },
-    maybeSingle: async () => result(table === 'trails' ? null : { id: 'me' }), single: async () => result({ released: 15, locked: 10 }),
+    maybeSingle: async () => result(table === 'trails' ? onServer : { id: 'me' }), single: async () => result({ released: 15, locked: 10 }),
     insert: (row) => { calls.push(['insert', table, row]); return { select: () => ({ single: async () => result(row) }), then: (f) => f(result(null)) }; },
     update: (row) => { calls.push(['update', table, row]); return api; },
     then: (f) => f(result([{ id: 'a1', state: 'open', trail: { id: 't1' } }])),
@@ -49,6 +50,16 @@ test('upload sends the trail without the raw GPS, uploads each photo, checks the
 test('a check walk goes to the server, which decides', async () => {
   expect(await server.submitCheck('a1', [{ lat: 1, lng: 2, acc: 5, t: 1 }], 10)).toEqual({ ok: true, cover: 0.9 });
   expect(calls.at(-1)).toEqual(['invoke', 'submit-check', { assignment_id: 'a1', raw: [{ lat: 1, lng: 2, acc: 5, t: 1 }], steps: 10, wifi: null }]);
+});
+
+test('a trail that is being checked or is checked is not changed again', async () => {
+  const t = { id: 'trail-c002', place: 'Green Park', gate: 'Gate 2', tower: 'Tower B', line: [{ lat: 1, lng: 2 }, { lat: 1, lng: 3 }], stops: [], inside: [] };
+  for (const status of ['checking', 'checked']) {
+    onServer = { id: t.id, owner: 'u1', status }; const n = calls.length;
+    await expect(server.uploadTrail(t)).rejects.toThrow(/share a new trail/);
+    expect(calls.slice(n).some((c) => c[0] === 'update' || c[0] === 'upload')).toBe(false);
+  }
+  onServer = null;
 });
 
 test('points come from the server view', async () => { expect(await server.points()).toEqual({ released: 15, locked: 10 }); });
