@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { getTrail, getMedia, me } from '../lib/trails.js';
+import { getTrail, getMedia, saveTrail, me } from '../lib/trails.js';
+import { FEEDBACK, addFeedback } from '../lib/feedback.js';
+import { CHOICES, makeReport } from '../lib/reports.js';
+import { Line } from '../lib/geo.js';
 import { useBack } from '../lib/useBack.js';
 import { Check } from '../Camera.jsx';
 import { ClipPlayer } from '../Clip.jsx';
@@ -14,16 +17,29 @@ const REASON = {
 };
 
 /** At the tower: GPS is weak inside, so show the clip and photos, and check the sign with the camera. */
-export default function Inside({ id, back, done }) {
+export default function Inside({ id, back, done, pretend = false }) {
   useBack(back);
   const [t, setT] = useState(undefined);
   const [media, setMedia] = useState({});
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState(null);
   const [who, setWho] = useState(null);
+  const [said, setSaid] = useState(null);         // feedback given: 'easy', 'wrong-gate', 'closed'
+  const [closedWhy, setClosedWhy] = useState(null);
   useEffect(() => { me().then(setWho); }, []);
   useEffect(() => { getTrail(id).then(async (x) => { setT(x); const m = {}; for (const i of x?.inside || []) m[i.id] = await getMedia(i.media); setMedia(m); }); }, [id]);
   if (t === undefined) return <main className="screen"><p className="muted">Loading…</p></main>;
+  async function give(value) {
+    setSaid(value);
+    const next = addFeedback(t, { by: who, value, pretend }); await saveTrail(next); setT(next);
+  }
+  // A closed report is placed at a real point on the recorded path: a stop, the gate or the tower.
+  const L = t?.line?.length > 1 ? new Line(t.line) : null;
+  const places = L ? [{ at: 0, label: 'At the gate' }, ...(t.stops || []).filter((x) => x.at > 0).map((x) => ({ at: x.at, label: `Near the stop at ${x.at} m${x.note ? ` (${x.note})` : ''}` })), { at: Math.round(L.len), label: 'At the tower' }] : [];
+  async function reportAt(p) {
+    const r = makeReport({ kind: 'closed', what: closedWhy, at: p.at, pos: L.at(p.at), by: who, pretend });
+    const next = { ...t, reports: [...(t.reports || []), r] }; await saveTrail(next); setT(next); setClosedWhy('done');
+  }
   if (!t) return <main className="screen"><button className="link" onClick={back}>← Back</button><p>This trail is no longer on the phone.</p></main>;
   if (checking) return <Check expected={t.tower} routeSigns={(t.stops || []).map((s) => s.sign).filter(Boolean)} onResult={(r) => { setResult(r); setChecking(false); }} onCancel={() => setChecking(false)} />;
   const inside = t.inside || [];
@@ -46,6 +62,21 @@ export default function Inside({ id, back, done }) {
         </section>
       )}
       <button className="big" onClick={() => setChecking(true)}>{result ? 'Check the sign again' : 'Check the tower sign'}</button>
+      <section className="feedback">
+        {!said && <>
+          <h2>How was it?</h2>
+          <div className="row">{FEEDBACK.map(([k, text]) => <button key={k} className="big" onClick={() => give(k)}>{text}</button>)}</div>
+        </>}
+        {said === 'closed' && !closedWhy && <>
+          <b>What was closed?</b>
+          <div className="chips">{CHOICES.closed.map(([k, text]) => <button key={k} className="chip" onClick={() => setClosedWhy(k)}>{text}</button>)}</div>
+        </>}
+        {said === 'closed' && closedWhy && closedWhy !== 'done' && <>
+          <b>Where on the path?</b>
+          <div className="chips">{places.map((p) => <button key={p.at} className="chip" onClick={() => reportAt(p)}>{p.label}</button>)}</div>
+        </>}
+        {said && (said !== 'closed' || closedWhy === 'done') && <p className="ok" role="status">Thanks. {said === 'closed' ? 'The report needs a second rider nearby to confirm it.' : ''}{pretend ? ' (Demo GPS: not counted.)' : ''}</p>}
+      </section>
       <button className="big go" onClick={() => done(t.id)}>Done</button>
     </main>
   );

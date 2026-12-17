@@ -63,7 +63,7 @@ export default function Follow({ id, back, arrived, other }) {
   async function finish() {
     const r = secondPersonCheck(trail, await myId(), raw.current, live.steps.current, Date.now(), { pretend: source === 'demo' });
     if (r.counted) await saveTrail(addCheck(trail, r.check));
-    arrived(trail.id);
+    arrived(trail.id, { pretend: source === 'demo' });
   }
 
   async function saveReports(reports, msg) {
