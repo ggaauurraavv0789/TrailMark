@@ -8,6 +8,7 @@ import { trailLength, metresText, dateText, isChecked } from '../lib/format.js';
 import { useBack } from '../lib/useBack.js';
 import { openMaps } from '../lib/walk.js';
 import { exportTrail, fileName } from '../lib/share.js';
+import { serverReady, user, uploadTrail } from '../lib/server.js';
 import { isActive, label, status } from '../lib/reports.js';
 import { shareBundle } from '../lib/device.js';
 
@@ -19,6 +20,8 @@ export default function TrailDetails({ id, go, back }) {
   const [who, setWho] = useState(null);
   const [camera, setCamera] = useState(null);     // 'clip' or 'lift'
   useEffect(() => { me().then(setWho); }, []);
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => { if (serverReady) user().then((u) => setSignedIn(!!u)).catch(() => {}); }, []);
   useEffect(() => { getTrail(id).then((x) => { setT(x); getMedia(x?.stops?.[0]?.photo).then(setPhoto); }); }, [id]);
   if (t === undefined) return <main className="screen"><p className="muted">Loading…</p></main>;
   if (!t) return <main className="screen"><button className="link" onClick={back}>← Back</button><p>This trail is no longer on the phone.</p></main>;
@@ -30,6 +33,11 @@ export default function TrailDetails({ id, go, back }) {
     const next = { ...t, inside: [...(t.inside || []).filter((x) => x !== old), item] };
     await saveTrail(next); if (old) await del('media:' + old.media).catch(() => {});
     setT(next); setMsg(kind === 'clip' ? 'Clip saved.' : 'Lift photo saved.');
+  }
+  async function upload() {
+    setMsg('Uploading…');
+    try { const r = await uploadTrail(t); setMsg(r.assigned ? 'Uploaded. The server picked a second person to check it.' : `Uploaded. ${r.reason || ''}`); }
+    catch (e) { setMsg(`Upload did not work: ${e.message}`); }
   }
   async function share() {
     setMsg('Preparing the file…');
@@ -60,6 +68,7 @@ export default function TrailDetails({ id, go, back }) {
       {!t.demo && <button className="big" onClick={() => openMaps(t.line[0].lat, t.line[0].lng)}>Ride to {t.gate} with Google Maps</button>}
       {mine && <button className="big" onClick={() => setCamera('clip')}>{hasClip ? 'Replace the tower clip' : 'Add the tower clip'}</button>}
       {mine && <button className="big" onClick={() => setCamera('lift')}>Add a lift photo</button>}
+      {serverReady && signedIn && mine && !t.fromServer && <button className="big" onClick={upload}>Upload and ask for a check</button>}
       <button className="big" onClick={share}>Share this trail</button>
       {msg && <p className="muted small" role="status">{msg}</p>}
       <p className="muted small">Sends a file with the path, photos and clip. Another rider opens it in TRAILMARK. Your raw GPS stays on this phone.</p>

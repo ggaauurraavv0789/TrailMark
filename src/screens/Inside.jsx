@@ -86,6 +86,9 @@ export default function Inside({ id, back, done, pretend = false }) {
 function CheckNote({ t, who }) {
   if (!who || t.demo) return null;
   if (t.createdBy === who) return <p className="sign-result">You made this trail, so your own walk cannot check it. Share it with another rider.</p>;
+  if (t.serverCheck) return t.serverCheck.error
+    ? <p className="sign-result sign-unsure">Your walk could not be sent to the server: {t.serverCheck.error}. Try again with internet.</p>
+    : <p className={`sign-result ${t.serverCheck.ok ? 'sign-right' : 'sign-unsure'}`}>{t.serverCheck.ok ? 'The server checked your walk: passed. Points are released.' : 'The server checked your walk: it did not match the trail.'}</p>;
   const c = (t.checks || []).find((x) => x.by === who);
   if (!c) return null;
   return c.ok

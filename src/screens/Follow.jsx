@@ -4,6 +4,7 @@ import { getTrail, getMedia, saveTrail, listTrails, me as myId } from '../lib/tr
 import { CHOICES, makeReport, answer, ahead, label, status } from '../lib/reports.js';
 import { LIMITS } from '../lib/limits.js';
 import { findRoute } from '../lib/route.js';
+import { serverReady, submitCheck } from '../lib/server.js';
 import { secondPersonCheck, addCheck } from '../lib/checks.js';
 import { defaultSource, openMaps } from '../lib/walk.js';
 import { get, set } from '../lib/db.js';
@@ -64,7 +65,13 @@ export default function Follow({ id, back, arrived, other }) {
   /** At the end: a walk by someone other than the maker is the second-person check. */
   async function finish() {
     const r = secondPersonCheck(trail, await myId(), raw.current, live.steps.current, Date.now(), { pretend: source === 'demo' });
-    if (r.counted && !detour?.points) await saveTrail(addCheck(trail, r.check));
+    let t = r.counted && !detour?.points ? addCheck(trail, r.check) : trail;
+    // A check the server gave you: the server reruns it and settles the points.
+    if (serverReady && trail.checkAssignment && source !== 'demo' && !detour?.points) {
+      try { const s = await submitCheck(trail.checkAssignment, raw.current, live.steps.current); t = { ...t, serverCheck: { ok: s.ok, cover: s.cover, at: Date.now() }, checkAssignment: null }; }
+      catch (e) { t = { ...t, serverCheck: { error: e.message, at: Date.now() } }; }
+    }
+    if (t !== trail) await saveTrail(t);
     arrived(trail.id, { pretend: source === 'demo' });
   }
 

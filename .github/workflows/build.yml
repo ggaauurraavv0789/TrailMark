@@ -31,6 +31,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # Public values, set as GitHub repository variables. Empty means the app runs without the server.
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
       - run: npx cap sync android
       - name: Name the app
         run: sed -i "s|<string name=\"app_name\">TRAILMARK</string>|<string name=\"app_name\">$NAME</string>|" android/app/src/main/res/values/strings.xml

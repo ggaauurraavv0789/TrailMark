@@ -4,6 +4,7 @@ import { newSecret, codeAt, secondsLeft } from '../lib/gatecode.js';
 import { uid } from '../lib/db.js';
 import { keepAwake } from '../lib/walk.js';
 import { useBack } from '../lib/useBack.js';
+import { serverReady, user, registerGate } from '../lib/server.js';
 
 /** For the gate guard's phone: a code that changes every 30 seconds. Riders type it when they start recording. */
 export default function Guard({ back }) {
@@ -15,7 +16,10 @@ export default function Guard({ back }) {
   useEffect(() => { listGates().then(setGates); }, []);
   async function add() {
     setErr('');
-    try { const g = await saveGate({ id: uid(), place: form.place.trim(), gate: form.gate.trim(), secret: newSecret(), createdAt: Date.now() }); setGates([...(gates || []), g]); setForm({ place: '', gate: '' }); }
+    try {
+      let id = uid(), secret = newSecret(), onServer = false;
+      if (serverReady && (await user().catch(() => null))) { const r = await registerGate(form.place.trim(), form.gate.trim()); id = r.id; secret = r.secret; onServer = true; }
+      const g = await saveGate({ id, place: form.place.trim(), gate: form.gate.trim(), secret, onServer, createdAt: Date.now() }); setGates([...(gates || []), g]); setForm({ place: '', gate: '' }); }
     catch (e) { setErr(e.message); }
   }
   async function remove(g) { if (!window.confirm(`Remove ${g.gate}? Codes from this phone stop working for it.`)) return; await deleteGate(g.id); setGates(gates.filter((x) => x.id !== g.id)); }
@@ -28,7 +32,7 @@ export default function Guard({ back }) {
       {(gates || []).map((g) => (
         <div key={g.id} className="trail-card">
           <span className="tc-top"><b>{g.gate}</b><button className="small-btn" onClick={() => remove(g)}>Remove</button></span>
-          <span className="muted small">{g.place}</span>
+          <span className="muted small">{g.place}{g.onServer ? ' · registered on the server' : ' · only on this phone'}</span>
           <button className="big go" onClick={() => setShowing(g)}>Show the code</button>
         </div>
       ))}

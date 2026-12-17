@@ -120,3 +120,5 @@ h2 { font-size:1.1rem; }
 .code { font-size:clamp(3.4rem, 18vw, 6rem); font-weight:800; letter-spacing:.06em; font-variant-numeric:tabular-nums; }
 .code-bar { width:80%; height:10px; background:var(--slate); border-radius:5px; overflow:hidden; }
 .code-bar span { display:block; height:100%; background:var(--emerald); transition:width 1s linear; }
+.check-row { display:flex; align-items:center; gap:10px; min-height:52px; }
+.check-row input { width:24px; height:24px; accent-color:var(--emerald); }

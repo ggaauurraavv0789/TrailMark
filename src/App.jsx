@@ -6,6 +6,7 @@ import Record from './screens/Record.jsx';
 import Follow from './screens/Follow.jsx';
 import Inside from './screens/Inside.jsx';
 import Guard from './screens/Guard.jsx';
+import Account from './screens/Account.jsx';
 
 // One screen at a time. `go(name, id)` opens a screen, `home()` returns to the trail list.
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
     case 'record': return <Record back={home} done={(id) => go('trail', id)} />;
     case 'follow': return <Follow key={at.id} id={at.id} back={() => go('trail', at.id)} arrived={(id, extra) => go('inside', id, extra)} other={(id) => go('follow', id)} />;
     case 'inside': return <Inside key={at.id} id={at.id} pretend={!!at.extra?.pretend} back={() => go('follow', at.id)} done={(id) => go('trail', id)} />;
+    case 'account': return <Account back={home} go={go} />;
     case 'guard': return <Guard back={home} />;
     case 'trail': return <TrailDetails key={at.id} id={at.id} go={go} back={home} />;
     default: return <Home go={go} />;
