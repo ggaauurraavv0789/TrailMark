@@ -12,6 +12,7 @@ import android.hardware.SensorManager;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.location.LocationRequest;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -121,7 +122,17 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
             public void onProviderDisabled(String p) {}
         };
         try {
-            locations.requestLocationUpdates(provider, 1000, 0, listener, Looper.getMainLooper());
+            if (Build.VERSION.SDK_INT >= 31) {
+                // Without QUALITY_HIGH_ACCURACY the fused provider may save power and leave real GPS off.
+                LocationRequest request = new LocationRequest.Builder(1000)
+                    .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
+                    .setMinUpdateIntervalMillis(1000)
+                    .setMinUpdateDistanceMeters(0)
+                    .build();
+                locations.requestLocationUpdates(provider, request, getContext().getMainExecutor(), listener);
+            } else {
+                locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, listener, Looper.getMainLooper());
+            }
         } catch (SecurityException e) {
             call.reject("Location permission was refused", "denied");
             return;
