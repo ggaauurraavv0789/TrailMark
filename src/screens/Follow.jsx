@@ -3,6 +3,7 @@ import { Track, Guide, metres, bearing } from '../lib/geo.js';
 import { getTrail, getMedia, saveTrail, listTrails, me as myId } from '../lib/trails.js';
 import { CHOICES, makeReport, answer, ahead, label, status } from '../lib/reports.js';
 import { LIMITS } from '../lib/limits.js';
+import { findRoute } from '../lib/route.js';
 import { secondPersonCheck, addCheck } from '../lib/checks.js';
 import { defaultSource, openMaps } from '../lib/walk.js';
 import { get, set } from '../lib/db.js';
@@ -31,6 +32,7 @@ export default function Follow({ id, back, arrived, other }) {
   const [skip, setSkip] = useState([]);           // reports this rider will not be asked about again
   const flash = (msg) => { setNote(msg); setTimeout(() => setNote(''), 5000); };
   const [who, setWho] = useState(null);
+  const [detour, setDetour] = useState(null);     // null, a route from findRoute(), or 'none'
   const [others, setOthers] = useState([]);       // other trails to the same tower, for when the path is closed
   useEffect(() => { myId().then(setWho); }, []);
   useEffect(() => { if (trail) listTrails().then((all) => setOthers(all.filter((x) => x.id !== trail.id && x.tower === trail.tower && x.place === trail.place))); }, [trail?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -46,13 +48,13 @@ export default function Follow({ id, back, arrived, other }) {
     if (prev.current && metres(prev.current, n) > 3) { setCourse(bearing(prev.current, n)); prev.current = n; } else if (!prev.current) prev.current = n;
   });
   useEffect(() => { if (live.perm === 'on' && source === 'demo') live.go(); }, [live.perm, source]); // eslint-disable-line react-hooks/exhaustive-deps
-  const line = useMemo(() => guide.current?.line, [trail]); // eslint-disable-line react-hooks/exhaustive-deps
+  const line = useMemo(() => guide.current?.line, [trail, detour]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Speak each new instruction once, and buzz when leaving the path or arriving.
   useEffect(() => {
     if (!g || !trail || !me) return;
     const hd = (source !== 'demo' && live.heading != null ? live.heading : course) ?? 0;
-    const c = cue(g, { tower: trail.tower, where: g.back ? sideWords(turnTo(me, g.back, hd)) : null, gateFirst: g.at < 5 && metres(me, trail.line[0]) > 40 }, said.current, lang);
+    const c = cue(g, { tower: trail.tower, where: g.back ? sideWords(turnTo(me, g.back, hd)) : null, gateFirst: !detour?.points && g.at < 5 && metres(me, trail.line[0]) > 40 }, said.current, lang);
     if (!c) return;
     said.current.set(c.key, Date.now());
     speak(c.text, lang);
@@ -62,10 +64,18 @@ export default function Follow({ id, back, arrived, other }) {
   /** At the end: a walk by someone other than the maker is the second-person check. */
   async function finish() {
     const r = secondPersonCheck(trail, await myId(), raw.current, live.steps.current, Date.now(), { pretend: source === 'demo' });
-    if (r.counted) await saveTrail(addCheck(trail, r.check));
+    if (r.counted && !detour?.points) await saveTrail(addCheck(trail, r.check));
     arrived(trail.id, { pretend: source === 'demo' });
   }
 
+  /** Shortest way to the same tower over recorded paths only, avoiding closed parts. */
+  async function reroute() {
+    const r = findRoute(await listTrails(), { from: me, place: trail.place, tower: trail.tower, pretendMode: source === 'demo' });
+    if (!r) { setDetour('none'); return; }
+    guide.current = new Guide(r.points); said.current = new Map(); setG(guide.current.update(me)); setDetour(r);
+    const hd = (source !== 'demo' && live.heading != null ? live.heading : course) ?? 0;
+    if (Math.abs(turnTo(me, guide.current.line.at(10), hd)) > 120) { said.current.set('start', Date.now()); if (lang !== 'off') speak(lang === 'hi' ? 'पीछे मुड़ें। दूसरे रास्ते से चलें।' : 'Turn back. Take the other recorded path.', lang); }
+  }
   async function saveReports(reports, msg) {
     const t = { ...trail, reports }; await saveTrail(t); setTrail(t); flash(msg);
   }
@@ -94,13 +104,15 @@ export default function Follow({ id, back, arrived, other }) {
   if (!trail) return <main className="screen"><button className="link" onClick={back}>← Back</button><p>This trail is no longer on the phone.</p></main>;
 
   const heading = source !== 'demo' && live.heading != null ? live.heading : course;
-  const soon = g ? ahead(trail.reports, g.at).slice(0, 2) : [];
+  const onDetour = !!detour?.points;
+  const soon = g && !onDetour ? ahead(trail.reports, g.at).filter((r) => source === 'demo' || !r.pretend).slice(0, 2) : [];
   const answered = (r) => r.by === who || [...r.confirms, ...r.clears].some((c) => c.by === who);
   const askAbout = me && who ? (trail.reports || []).find((r) => !answered(r) && !skip.includes(r.id) && ['reported', 'confirmed'].includes(status(r)) && metres(me, r.pos) <= LIMITS.reportNear) : null;
-  const toGate = me ? metres(me, trail.line[0]) : null, notStarted = !g || g.at < 5;
+  const toGate = me && !onDetour ? metres(me, trail.line[0]) : null, notStarted = !onDetour && (!g || g.at < 5);
   let say = 'Waiting for GPS…', detail = '';
   if (g?.arrived) { say = `You have arrived at ${trail.tower}`; detail = 'Look for the entrance and the lift.'; }
   else if (g?.lost) { say = 'You have left the path'; detail = `The path is ${sideWords(turnTo(me, g.back, heading ?? 0))}, ${metresText(metres(me, g.back))} away.`; }
+  else if (onDetour && g && g.at < 10 && Math.abs(turnTo(me, line.at(10), heading ?? 0)) > 120) { say = 'Turn back'; detail = `The detour starts behind you. ${metresText(g.left)} to ${trail.tower}.`; }
   else if (notStarted && toGate > 40) { say = `Go to ${trail.gate} first`; detail = `It is ${metresText(toGate)} away, ${sideWords(turnTo(me, trail.line[0], heading ?? 0))}.`; }
   else if (g?.turn && g.turn.in < 60) { say = g.turn.in < 8 ? `Turn ${g.turn.side} now` : `In ${metresText(g.turn.in)}, turn ${g.turn.side}`; detail = `${metresText(g.left)} to ${trail.tower}`; }
   else if (g) { say = `Go straight to ${trail.tower}`; detail = `${metresText(g.left)} left`; }
@@ -124,15 +136,18 @@ export default function Follow({ id, back, arrived, other }) {
           <div className="say-big">{say}</div>
           {detail && <div className="say-small">{detail}</div>}
         </section>
-        {line && <Radar line={line} at={g?.at ?? 0} me={me} heading={heading} stops={trail.stops} lost={g?.lost} back={g?.back} />}
+        {line && <Radar line={line} at={g?.at ?? 0} me={me} heading={heading} stops={onDetour ? [] : trail.stops} lost={g?.lost} back={g?.back} />}
         {heading == null && <p className="muted small">No compass yet: the radar turns once you start walking.</p>}
         {soon.map((r) => (
           <section key={r.id} className={`warn-box ${r.kind === 'closed' ? 'warn-closed' : ''}`} role="status">
             <b>{r.kind === 'closed' ? 'Path reported closed' : 'Careful'} {r.at - (g?.at ?? 0) > 5 ? `in ${metresText(r.at - (g?.at ?? 0))}` : 'here'}: {label(r)}</b>
             <span className="muted small">{status(r) === 'confirmed' ? 'Confirmed by another rider.' : 'One report, not yet confirmed.'}{r.pretend ? ' (demo)' : ''}</span>
-            {r.kind === 'closed' && others.map((o) => <button key={o.id} className="big" onClick={() => other(o.id)}>Use the other trail from {o.gate}</button>)}
+            {r.kind === 'closed' && !detour && <button className="big" onClick={reroute}>Find a way around</button>}
+            {r.kind === 'closed' && detour === 'none' && <p>No recorded path avoids this. Ask the guard, or call the customer.</p>}
+            {r.kind === 'closed' && detour === 'none' && others.map((o) => <button key={o.id} className="big" onClick={() => other(o.id)}>Use the other trail from {o.gate}</button>)}
           </section>
         ))}
+        {onDetour && <section className="warn-box" role="status"><b>Detour on recorded paths: {metresText(detour.length)}</b><span className="muted small">Joined from {detour.trails.length} saved trail{detour.trails.length === 1 ? '' : 's'} where their paths meet. It avoids the closed part.</span></section>}
         {askAbout && (
           <section className="warn-box" aria-live="polite">
             <b>Someone reported "{label(askAbout)}" here. Is it still there?</b>
@@ -141,7 +156,7 @@ export default function Follow({ id, back, arrived, other }) {
         )}
         {note && <p className="muted small" role="status">{note}</p>}
         {notStarted && toGate > 40 && <button className="big" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>Ride to the gate with Google Maps</button>}
-        {(trail.stops || []).length > 0 && !g?.arrived && <button className="big" onClick={showPhoto}>Show me a photo</button>}
+        {(trail.stops || []).length > 0 && !g?.arrived && !onDetour && <button className="big" onClick={showPhoto}>Show me a photo</button>}
         {g?.arrived ? <button className="big go" onClick={finish}>I'm at the entrance</button> : <Accuracy live={live} />}
         {!g?.arrived && me && (reporting ? (
           <section className="report-sheet">
