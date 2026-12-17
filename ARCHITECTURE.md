@@ -21,8 +21,11 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | Camera | `src/Camera.jsx` | Built, needs the new styles |
 | Phone storage (IndexedDB) | `src/lib/db.js` | Built |
 | Voice, vibration, file sharing | `src/lib/device.js` | Built |
-| Live GPS, steps, compass | `WalkPlugin.java`, `src/lib/walk.js` | Planned |
-| Screens and radar | `src/screens/`, `src/Radar.jsx` | Planned |
+| Live GPS, steps, compass, Google Maps handoff | `WalkPlugin.java`, `src/lib/walk.js` | Built, not yet tried on a phone |
+| GPS test: walk numbers, result, share text | `src/lib/gpstest.js` | Built |
+| Drawing of walks on top of each other | `src/WalkMap.jsx` | Built |
+| GPS test screen | `src/screens/GpsTest.jsx` | Built, tried in a browser with demo GPS |
+| Other screens and radar | `src/screens/`, `src/Radar.jsx` | Planned |
 | Closed paths and rerouting | `src/lib/route.js` | Planned |
 | Server: sign-in, shared trails, points, AI check | to be decided | Planned |
 
@@ -54,9 +57,19 @@ block  { id, place, pos, reason, by, at, confirmedBy: [], clearedAt }
 
 `at` in a stop is metres from the gate. A trail is **New** until someone other than its maker passes `confirms`, then it is **Checked**.
 
-## Screens (planned)
+## Screens
 
-Home, GPS test, Record, Trail details, Follow (radar), Inside the tower, Done, Points.
+Built: Home (a start screen with one button), GPS test. Planned: Record, Trail details, Follow (radar), Inside the tower, Done, Points. `App.jsx` switches between them.
+
+## Live walk (`walk.js` and `WalkPlugin.java`)
+
+`startWalk(source, handlers)` gives `fix`, `steps` and `heading` from one of three sources: `phone` (the plugin), `browser` (`navigator.geolocation`) or `demo` (a pretend walk from `sim.js`, 5 times faster than real). It returns a function that stops everything. Errors carry a code: `denied`, `approximate`, `off`, `unsupported` or `failed`.
+
+The plugin asks for location, then for physical activity (steps, Android 10+; the walk carries on if refused). It uses the fused provider on Android 12+ when present, otherwise GPS, once a second, and keeps the screen on while listening. Heading comes from the rotation vector, at most 10 a second, remapped when the phone is held upright. It also opens the app's settings page, the location switch, and Google Maps in two-wheeler mode.
+
+## GPS test
+
+Five walk slots are saved on the phone under `gpstest:<source>`. A walk in progress is saved every 3 seconds under `gpstest:<source>:current`, so a closed app keeps it (marked "app closed during this walk"). A walk is not counted if it is under 20 m, has under 5 good readings or had a fake GPS app on. The result uses `spread()` once 2 walks count. Start is allowed at ±12 m or better, or after 60 seconds with a warning. The shared text holds numbers, phone model and date only, never coordinates.
 
 ## Rules that shape the design
 
