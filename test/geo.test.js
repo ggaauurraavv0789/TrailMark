@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { Track, Line, Guide, simplify, spread, realWalk, confirms, metres } from '../src/lib/geo.js';
+import { Track, Line, Guide, simplify, spread, realWalk, confirms, metres, samePath } from '../src/lib/geo.js';
 import { fakeWalk, demoLine } from '../src/lib/sim.js';
 const line = (raw) => { const t = new Track(); raw.forEach((p) => t.add(p)); return t.points; };
 const steps = (raw) => Math.round(raw.length * 1.8);
@@ -22,4 +22,15 @@ test('second person: real confirms pass; short, reversed and other paths fail', 
   let pass = 0; for (let s = 1; s <= 40; s++) { const w = fakeWalk(demoLine, { seed: s * 31 }); if (confirms(demoLine, w, steps(w)).ok) pass++; } console.log('confirmed', pass, 'of 40'); expect(pass).toBeGreaterThanOrEqual(38);
   const half = fakeWalk(demoLine).slice(0, 80), back = fakeWalk([...demoLine].reverse()), cut = fakeWalk([demoLine[0], demoLine.at(-1)]);
   for (const w of [half, back, cut]) expect(confirms(demoLine, w, steps(w)).ok).toBe(false);
+});
+
+test('samePath: a re-walk of the same path matches; another way or another tower does not', () => {
+  const again = simplify(line(fakeWalk(demoLine, { seed: 11 })));
+  expect(samePath(demoLine, again)).toBe(true);
+  const short = demoLine.slice(0, -2);                           // stops before the tower
+  expect(samePath(demoLine, short)).toBe(false);
+  const [g, t] = [demoLine[0], demoLine.at(-1)];
+  const straight = [g, { lat: g.lat, lng: t.lng }, t], otherWay = [g, { lat: t.lat, lng: g.lng }, t]; // two sides of a block
+  expect(samePath(straight, otherWay)).toBe(false);
+  expect(samePath(demoLine, [demoLine[0]])).toBe(false);
 });

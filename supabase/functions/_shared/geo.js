@@ -86,6 +86,14 @@ export function realWalk(raw, steps) {
     r('steps', steps == null || avg > L.walkSpeed || len < L.stepsFrom ? 'skip' : steps < L.minSteps || len / steps > L.maxStride ? 'fail' : 'pass', steps == null ? 'Step sensor not available' : avg > L.walkSpeed ? 'Riding, so steps are not counted' : `${steps} steps for ${Math.round(len)} m`),
   ];
 }
+/** Do two recorded paths go the same way between the same gate and tower? A near-copy earns no points. */
+export function samePath(a, b) {
+  if (!(a?.length > 1 && b?.length > 1)) return false;
+  if (metres(a[0], b[0]) > L.sameEnds || metres(a.at(-1), b.at(-1)) > L.sameEnds) return false;
+  const A = new Line(a), B = new Line(b);
+  const on = (x, y) => { const pts = x.every(L.confirmEvery); return pts.filter((p) => y.near(p).off <= L.sameTol).length / pts.length; };
+  return on(A, B) >= L.sameCover && on(B, A) >= L.sameCover;
+}
 /** Did a second person really walk this trail, from gate to tower, in the right order? */
 export function confirms(trailPts, raw, steps) {
   const line = new Line(trailPts), t = new Track(); raw.forEach((p) => t.add(p)); const w = t.points;

@@ -51,6 +51,11 @@ export const LIMITS = {
   confirmEnd: 25,        // m: must end this close to the tower
   confirmEvery: 4,       // m: spacing of trail points checked
 
+  // Near-copies of a path already shared earn no points
+  sameEnds: 25,          // m: gates and towers this close count as the same
+  sameTol: 15,           // m: a point is on the other path if this close
+  sameCover: 0.8,        // share of each path that must lie on the other
+
   // Gate code
   gateCodeEarly: 60,     // s: the code may be typed this long before the recording starts
   clockSkew: 60,         // s: phone clocks may be this far ahead of the server

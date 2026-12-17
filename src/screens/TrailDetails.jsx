@@ -36,7 +36,7 @@ export default function TrailDetails({ id, go, back }) {
   }
   async function upload() {
     setMsg('Uploading…');
-    try { const r = await uploadTrail(t); const next = { ...t, onServer: true }; await saveTrail(next); setT(next); setMsg(r.assigned ? 'Uploaded. The server picked a second person to check it.' : `Uploaded. ${r.reason || ''}`); }
+    try { const r = await uploadTrail(t); const next = { ...t, onServer: true }; await saveTrail(next); setT(next); setMsg(r.assigned ? `Uploaded. The server picked a second person to check it.${r.points === false ? ` ${r.reason}` : ''}` : `Uploaded. ${r.reason || ''}`); }
     catch (e) { setMsg(`Upload did not work: ${e.message}`); }
   }
   async function askAi() {

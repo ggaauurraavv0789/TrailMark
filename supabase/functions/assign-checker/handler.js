@@ -1,4 +1,5 @@
 import { reply } from '../_shared/http.js';
+import { samePath } from '../_shared/geo.js';
 
 /** The maker asks for a second person. The server picks them; the maker is never told who. */
 export async function handler({ trail_id }, { userId, store }) {
@@ -9,6 +10,9 @@ export async function handler({ trail_id }, { userId, store }) {
   if (t.status === 'checked') return reply(200, { assigned: false, reason: 'Already checked' });
   if (t.status === 'checking') return reply(200, { assigned: true, reason: 'A check is already waiting' });
   await store.expireChecks();
-  const who = await store.pickChecker(trail_id);
-  return who ? reply(200, { assigned: true }) : reply(200, { assigned: false, reason: 'No one else can check yet. Try again later.' });
+  // No points for a near-copy of a path shared earlier or already checked (even if that trail was deleted since).
+  const copy = (await store.pathsNear(t)).some((o) => samePath(t.line, o.line));
+  const who = await store.pickChecker(trail_id, !copy);
+  if (!who) return reply(200, { assigned: false, reason: 'No one else can check yet. Try again later.' });
+  return reply(200, copy ? { assigned: true, points: false, reason: 'This path nearly matches a trail already shared, so it earns no points. It can still be checked.' } : { assigned: true, points: true });
 }

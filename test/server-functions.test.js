@@ -15,7 +15,11 @@ let as;
 const store = () => ({
   trail: async (id) => (await as('server', 'select * from trails where id = $1', [id]))[0] ?? null,
   assignment: async (id) => (await as('server', 'select * from check_assignments where id = $1', [id]))[0] ?? null,
-  pickChecker: async (id) => (await as('server', 'select pick_checker($1) as who', [id]))[0].who,
+  pickChecker: async (id, pay = true) => (await as('server', 'select pick_checker($1, $2) as who', [id, pay]))[0].who,
+  pathsNear: async (t, box = 0.002) => [
+    ...(await as('server', 'select id, line from trails where id <> $1 and created_at < $2 and start_lat between $3 and $4 and start_lng between $5 and $6', [t.id, t.created_at, t.start_lat - box, t.start_lat + box, t.start_lng - box, t.start_lng + box])),
+    ...(await as('server', 'select trail_id, line from checked_paths where start_lat between $1 and $2 and start_lng between $3 and $4', [t.start_lat - box, t.start_lat + box, t.start_lng - box, t.start_lng + box])),
+  ],
   recordCheck: async (id, ok, result) => (await as('server', 'select record_check($1, $2, $3) as r', [id, ok, JSON.stringify(result)]))[0].r,
   expireChecks: async () => (await as('server', 'select expire_checks() as n'))[0].n,
   gatesFor: (place, gate) => as('server', 'select id, owner, place, gate, secret from gates where place ilike $1 and gate ilike $2', [place, gate]),
@@ -23,7 +27,8 @@ const store = () => ({
   setGateResult: (id, ok) => as('server', 'select set_gate_result($1, $2)', [id, ok]),
 });
 const deps = (who) => ({ userId: U[who], store: store() });
-const shareTrail = (id, extra = {}) => as('maker', 'insert into trails (id, place, gate, tower, line, proof) values ($1, $2, $3, $4, $5, $6)', [id, 'Green Park', extra.gate ?? 'Gate 2', 'Tower B', JSON.stringify(demoLine), JSON.stringify(extra.proof ?? null)]);
+const moved = (dLat, line = demoLine) => line.map((p) => ({ lat: p.lat + dLat, lng: p.lng }));   // the same shape somewhere else
+const shareTrail = (id, extra = {}) => as('maker', 'insert into trails (id, place, gate, tower, line, proof) values ($1, $2, $3, $4, $5, $6)', [id, 'Green Park', extra.gate ?? 'Gate 2', 'Tower B', JSON.stringify(extra.line ?? demoLine), JSON.stringify(extra.proof ?? null)]);
 const openAssignment = async (trail) => (await as('server', "select * from check_assignments where trail_id = $1 and state = 'open'", [trail]))[0];
 const walk = (seed) => { const w = fakeWalk(demoLine, { seed }); return { raw: w, steps: Math.round(w.length * 1.8) }; };
 
@@ -41,7 +46,7 @@ test('assign-checker: only the maker can ask, and is never told who was picked',
   await shareTrail('trail-f001');
   expect((await assign({ trail_id: 'trail-f001' }, deps('rider2'))).status).toBe(403);
   const r = await assign({ trail_id: 'trail-f001' }, deps('maker'));
-  expect(r).toEqual({ status: 200, body: { assigned: true } });
+  expect(r).toEqual({ status: 200, body: { assigned: true, points: true } });
   expect((await assign({ trail_id: 'trail-f001' }, deps('maker'))).body.reason).toMatch(/already waiting/);
   expect((await assign({ trail_id: 'nope-nope' }, deps('maker'))).status).toBe(404);
 });
@@ -58,10 +63,11 @@ test('submit-check: only the chosen person, with a real-looking walk; the server
 });
 
 test('submit-check: a walk somewhere else fails and the maker gets no points', async () => {
-  await shareTrail('trail-f002');
+  const line = moved(0.01);
+  await shareTrail('trail-f002', { line });
   await assign({ trail_id: 'trail-f002' }, deps('maker'));
   const a = await openAssignment('trail-f002');
-  const elsewhere = fakeWalk([demoLine[0], demoLine.at(-1)], { seed: 2 });
+  const elsewhere = fakeWalk([line[0], line.at(-1)], { seed: 2 });
   const r = await submit({ assignment_id: a.id, raw: elsewhere, steps: Math.round(elsewhere.length * 1.8) }, deps(a.checker === U.rider2 ? 'rider2' : 'maker'));
   expect(r.body.ok).toBe(false);
   expect((await as('maker', "select state from points_ledger where trail_id = 'trail-f002' and reason = 'trail_checked'"))[0].state).toBe('cancelled');
@@ -76,6 +82,45 @@ test('submit-check: different Wi-Fi is noted but never fails an honest walk', as
   expect(r.body.ok).toBe(true);
   const saved = (await as('server', 'select result from check_assignments where id = $1', [a.id]))[0].result;
   expect(JSON.stringify(saved)).toMatch(/does not count against you/);
+});
+
+test('no points for a near-copy of a shared path, or for deleting and sharing a checked path again', async () => {
+  const released = async () => (await as('maker', 'select * from my_points'))[0];
+  const passCheck = async (id, line) => {
+    const a = await openAssignment(id), w = fakeWalk(line, { seed: 7 });
+    expect((await submit({ assignment_id: a.id, raw: w, steps: Math.round(w.length * 1.8) }, deps('rider2'))).body.ok).toBe(true);
+  };
+  // A near-copy (about 3 m off) of trail-f001, which is already checked: the check goes ahead, but without points.
+  const copy = moved(0.00003);
+  await shareTrail('trail-f020', { line: copy });
+  expect((await assign({ trail_id: 'trail-f020' }, deps('maker'))).body).toMatchObject({ assigned: true, points: false });
+  const before = await released();
+  await passCheck('trail-f020', copy);
+  expect(await released()).toEqual(before);
+
+  // A new path earns 10 once. Deleting it and sharing it again, under the same or a new id, earns nothing more.
+  const fresh = moved(0.02);
+  await shareTrail('trail-f021', { line: fresh });
+  expect((await assign({ trail_id: 'trail-f021' }, deps('maker'))).body.points).toBe(true);
+  await passCheck('trail-f021', fresh);
+  const earned = await released();
+  expect(earned.released).toBe(before.released + 10);
+  await as('maker', "delete from trails where id = 'trail-f021'");
+  for (const id of ['trail-f021', 'trail-f022']) {
+    await shareTrail(id, { line: fresh });
+    expect((await assign({ trail_id: id }, deps('maker'))).body.points, id).toBe(false);
+    await passCheck(id, fresh);
+  }
+  expect((await released()).released).toBe(earned.released);
+  expect((await as('maker', 'select count(*)::int as n from points_ledger where trail_id in ($1, $2)', ['trail-f021', 'trail-f022']))[0].n).toBe(0);
+
+  // Deleting a trail while it waits for a check cancels the points waiting on it.
+  await shareTrail('trail-f023', { line: moved(0.03) });
+  await assign({ trail_id: 'trail-f023' }, deps('maker'));
+  expect((await released()).locked).toBe(10);
+  await as('maker', "delete from trails where id = 'trail-f023'");
+  expect((await released()).locked).toBe(0);
+  await as('server', "update check_assignments set state = 'expired'");   // nothing left open for later tests
 });
 
 test('gate-register refuses private details and returns a secret once', async () => {

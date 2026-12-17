@@ -4,7 +4,14 @@ export function makeStore(admin) {
   return {
     trail: (id) => one(admin.from('trails').select('*').eq('id', id).maybeSingle()),
     assignment: (id) => one(admin.from('check_assignments').select('*').eq('id', id).maybeSingle()),
-    pickChecker: async (trailId) => one(admin.rpc('pick_checker', { p_trail: trailId })),
+    pickChecker: async (trailId, pay = true) => one(admin.rpc('pick_checker', { p_trail: trailId, p_pay: pay })),
+    /** Paths starting near this trail's start: other trails shared before it, and every path that ever passed a check. */
+    pathsNear: async (t, box = 0.002) => {
+      const near = (q) => q.gte('start_lat', t.start_lat - box).lte('start_lat', t.start_lat + box).gte('start_lng', t.start_lng - box).lte('start_lng', t.start_lng + box);
+      const shared = await one(near(admin.from('trails').select('id, line').neq('id', t.id).lt('created_at', t.created_at)));
+      const checked = await one(near(admin.from('checked_paths').select('trail_id, line')));
+      return [...shared, ...checked];
+    },
     recordCheck: (id, ok, result) => one(admin.rpc('record_check', { p_assignment: id, p_ok: ok, p_result: result })),
     expireChecks: () => one(admin.rpc('expire_checks')),
     gatesFor: (place, gate) => one(admin.from('gates').select('id, owner, place, gate, secret').ilike('place', place).ilike('gate', gate)),
