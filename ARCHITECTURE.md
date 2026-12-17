@@ -14,19 +14,26 @@ Update this file whenever a part is added, removed or works differently. "Planne
 
 | Part | Where | State |
 |---|---|---|
+| Every distance, speed and time limit | `src/lib/limits.js` | Built |
 | Location maths | `src/lib/geo.js` | Built |
 | Pretend walks for demo and tests | `src/lib/sim.js` | Built |
 | Sign rules (right, wrong, not sure) | `src/lib/signs.js` | Built |
 | Sign reading (ML Kit in the app, Tesseract in a browser) | `src/lib/ocr.js`, `SignReaderPlugin.java` | Built |
-| Camera | `src/Camera.jsx` | Built, needs the new styles |
+| Camera, 5-second clip | `src/Camera.jsx`, `src/Clip.jsx` | Built |
 | Phone storage (IndexedDB) | `src/lib/db.js` | Built |
+| Saved trails, photos, clips, this phone's id | `src/lib/trails.js` | Built |
+| Demo trail (labelled DEMO) | `src/lib/demo.js` | Built |
+| Radar maths, voice cues (English, Hindi) | `src/lib/radar.js`, `src/lib/voice.js` | Built |
+| Second-person check | `src/lib/checks.js` | Built |
+| Sharing a trail as a file | `src/lib/share.js` | Built |
+| Closed path and hazard reports | `src/lib/reports.js` | Built |
 | Voice, vibration, file sharing | `src/lib/device.js` | Built |
 | Live GPS, steps, compass, Google Maps handoff | `WalkPlugin.java`, `src/lib/walk.js` | Built, not yet tried on a phone |
 | GPS test: walk numbers, result, share text | `src/lib/gpstest.js` | Built |
 | Drawing of walks on top of each other | `src/WalkMap.jsx` | Built |
 | GPS test screen | `src/screens/GpsTest.jsx` | Built, tried in a browser with demo GPS |
-| Other screens and radar | `src/screens/`, `src/Radar.jsx` | Planned |
-| Closed paths and rerouting | `src/lib/route.js` | Planned |
+| Screens and radar | `src/screens/`, `src/Radar.jsx` | Built, tried in a browser with demo GPS |
+| Rerouting on a new path | `src/lib/route.js` | Planned. Today a closed path only offers another saved trail to the same tower |
 | Server: sign-in, shared trails, points, AI check | to be decided | Planned |
 
 The interface is React inside Capacitor, so one codebase gives an Android app and a browser preview. Native Java is used only where the browser is not enough.
@@ -59,7 +66,19 @@ block  { id, place, pos, reason, by, at, confirmedBy: [], clearedAt }
 
 ## Screens
 
-Built: Home (a start screen with one button), GPS test. Planned: Record, Trail details, Follow (radar), Inside the tower, Done, Points. `App.jsx` switches between them.
+`App.jsx` holds one screen at a time: Home (trail list, Record, GPS test, Open a shared trail, Try the demo trail), GPS test, Record, Trail details, Follow (radar), At the tower (`Inside.jsx`). Planned: Points. On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
+
+`useLive(source, onFix)` starts GPS for a screen, handles permission (`Permission.jsx`) and stops when the screen closes.
+
+## Second-person check and sharing
+
+Each phone has a random id (`me()`), stored on the phone. `createdBy` on a trail is the maker's id. After following, `secondPersonCheck()` runs `confirms()` on the walk from the gate onwards. It never counts for the maker's own id, the demo trail, or demo GPS. A trail is Checked when someone other than the maker passed. Without a server this can be fooled by reinstalling the app, so the server must pick checkers later.
+
+A shared file (`trailmark-trail`, version 1) holds the trail, its photos and clip as data URLs, checks and reports. The maker's raw GPS stays on the phone. Opening a file for a trail already on the phone joins checks and reports by person.
+
+## Reports
+
+Fixed choices only (`CHOICES` in `reports.js`). A report stores its place on the path, the reporter's id and time. Another person within 25 m, using real GPS, answers "still there" or "gone". Path-closed reports end 24 hours after the last report or confirmation, hazards after 72 hours. Reports travel in the shared file.
 
 ## Live walk (`walk.js` and `WalkPlugin.java`)
 
