@@ -27,7 +27,7 @@ export default function Record({ back, done }) {
   const [inside, setInside] = useState([]);          // { id, kind: 'clip' | 'photo', data, note }
   const [error, setError] = useState('');
   const [gateCode, setGateCode] = useState('');
-  const [gateProof, setGateProof] = useState(null);  // { code, at, result: 'ok' | 'server' | 'none' }
+  const [gateProof, setGateProof] = useState(null);  // { code, at, result: 'own_gate' | 'server' | 'none' }
   const [codeErr, setCodeErr] = useState('');
   const [, redraw] = useState(0);
   const rec = useRef(null);                            // { track, raw, startedAt, steps0 }
@@ -55,7 +55,8 @@ export default function Record({ back, done }) {
     const local = (await listGates()).find((g) => norm(g.place) === norm(names.place) && norm(g.gate) === norm(names.gate));
     if (local) {
       if (!(await checkCode(local.secret, code, at / 1000))) { setCodeErr("That code does not match. Look at the guard's screen and type the code shown now."); return; }
-      setGateProof({ code, at, result: 'ok', gateId: local.id });
+      // This phone holds the gate's secret, so it could make any code: the code cannot prove the maker was at the gate.
+      setGateProof({ code, at, result: 'own_gate', gateId: local.id });
     } else setGateProof({ code, at, result: 'server' });
     startWalk();
   }
@@ -84,7 +85,7 @@ export default function Record({ back, done }) {
         id, place: names.place.trim(), gate: names.gate.trim(), tower: names.tower.trim(),
         line: simplify(r.track.points).map((p) => ({ lat: p.lat, lng: p.lng })), stops: saved, inside: indoor,
         createdBy: by, createdAt: Date.now(), demo: source === 'demo',
-        proof: { gate: gateProof, steps: stepsNow(), secs: Math.round((Date.now() - r.startedAt) / 1000), checks: realWalk(r.raw, stepsNow()), raw: r.raw },
+        proof: { gate: gateProof, startedAt: r.startedAt, endedAt: Date.now(), steps: stepsNow(), secs: Math.round((Date.now() - r.startedAt) / 1000), checks: realWalk(r.raw, stepsNow()), raw: r.raw },
         checks: [],
         wifi: { gate: await scramble(r.wifi.gate, id), tower: await scramble(r.wifi.tower, id) },
       };
@@ -159,7 +160,7 @@ export default function Record({ back, done }) {
           <button className="big" onClick={() => setCamera('clip')}>{inside.some((x) => x.kind === 'clip') ? 'Record the clip again' : 'Record a 5-second clip'}</button>
           <button className="big" onClick={() => setCamera('lift')}>Take a lift photo</button>
           <ul className="checks">
-            {gateProof && <li className={gateProof.result === 'ok' ? 'pass' : 'skip'}>{gateProof.result === 'ok' ? '✓ Gate code matched' : gateProof.result === 'server' ? '– Gate code saved, the server checks it later' : '– No gate code'}</li>}
+            {gateProof && <li className="skip">{gateProof.result === 'own_gate' ? "– This phone shows this gate's codes, so the code does not count" : gateProof.result === 'server' ? '– Gate code saved, the server checks it later' : '– No gate code'}</li>}
           </ul>
           <ul className="checks">{checks.map((c) => <li key={c.id} className={c.state}>{c.state === 'pass' ? '✓' : c.state === 'fail' ? '✗' : '–'} {c.text}</li>)}</ul>
           {tooShort && <p className="err">The path is too short to save. Walk from the gate to the tower.</p>}

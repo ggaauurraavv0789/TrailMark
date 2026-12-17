@@ -51,6 +51,10 @@ export const LIMITS = {
   confirmEnd: 25,        // m: must end this close to the tower
   confirmEvery: 4,       // m: spacing of trail points checked
 
+  // Gate code
+  gateCodeEarly: 60,     // s: the code may be typed this long before the recording starts
+  clockSkew: 60,         // s: phone clocks may be this far ahead of the server
+
   // Reports of closed paths and hazards
   reportNear: 25,        // m: a confirming rider must be this close to the report
   closedHours: 24,       // a closed path report expires after this, unless confirmed again

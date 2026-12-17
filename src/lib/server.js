@@ -56,7 +56,7 @@ const toBlob = async (v) => (typeof v === 'string' ? (await fetch(v)).blob() : v
 export async function uploadTrail(t) {
   const c = await sb(), u = await user(); if (!u) throw new Error('Sign in first');
   const row = { id: t.id, place: t.place, gate: t.gate, tower: t.tower, line: t.line, stops: t.stops || [], inside: t.inside || [],
-    proof: t.proof ? { gate: t.proof.gate ?? null, steps: t.proof.steps, secs: t.proof.secs, checks: t.proof.checks, wifi: t.wifi ?? null } : null };
+    proof: t.proof ? { gate: t.proof.gate ?? null, startedAt: t.proof.startedAt, endedAt: t.proof.endedAt, steps: t.proof.steps, secs: t.proof.secs, checks: t.proof.checks, wifi: t.wifi ?? null } : null };
   const existing = must(await c.from('trails').select('id, owner, status').eq('id', t.id).maybeSingle());
   if (existing && existing.owner !== u.id) throw new Error('Someone else already shared this trail');
   if (existing && existing.status !== 'new') throw new Error('This trail is being checked or is checked, so it cannot be changed. To change it, share a new trail.');

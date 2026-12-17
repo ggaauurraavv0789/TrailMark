@@ -7,7 +7,7 @@ export function makeStore(admin) {
     pickChecker: async (trailId) => one(admin.rpc('pick_checker', { p_trail: trailId })),
     recordCheck: (id, ok, result) => one(admin.rpc('record_check', { p_assignment: id, p_ok: ok, p_result: result })),
     expireChecks: () => one(admin.rpc('expire_checks')),
-    gatesFor: (place, gate) => one(admin.from('gates').select('id, place, gate, secret').ilike('place', place).ilike('gate', gate)),
+    gatesFor: (place, gate) => one(admin.from('gates').select('id, owner, place, gate, secret').ilike('place', place).ilike('gate', gate)),
     insertGate: (g) => one(admin.from('gates').insert(g).select('id').single()),
     setGateResult: (trailId, ok) => one(admin.rpc('set_gate_result', { p_trail: trailId, p_ok: ok })),
     countClipChecks: async (userId, sinceMs) => { const { count, error } = await admin.from('clip_checks').select('id', { count: 'exact', head: true }).eq('asked_by', userId).gte('created_at', new Date(sinceMs).toISOString()); if (error) throw error; return count ?? 0; },
