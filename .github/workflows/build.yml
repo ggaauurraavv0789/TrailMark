@@ -1,7 +1,7 @@
 name: Build APK
 on:
   push:
-    branches: [main, next]
+    branches: [main, next, full]
   workflow_dispatch:
 permissions:
   contents: write
@@ -12,14 +12,18 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    env:
-      # main publishes trailmark.apk to "prototype". next publishes trailmark-next.apk to its own release,
-      # installed as a separate app ("TRAILMARK next"), so it never replaces the main one.
-      APK: ${{ github.ref_name == 'main' && 'trailmark.apk' || 'trailmark-next.apk' }}
-      TAG: ${{ github.ref_name == 'main' && 'prototype' || 'next-apk' }}
-      TITLE: ${{ github.ref_name == 'main' && 'TRAILMARK prototype' || 'next' }}
     steps:
       - uses: actions/checkout@v4
+      # Each branch is its own app with its own release, so no build ever replaces another:
+      # main -> trailmark.apk (prototype), next -> trailmark-next.apk (next-apk), full -> trailmark-full.apk (full-apk).
+      - name: Choose the app for this branch
+        run: |
+          case "$GITHUB_REF_NAME" in
+            main) echo "APK=trailmark.apk TAG=prototype TITLE=TRAILMARK prototype NAME=TRAILMARK SUFFIX=" ;;
+            next) echo "APK=trailmark-next.apk TAG=next-apk TITLE=next NAME=TRAILMARK next SUFFIX=.next" ;;
+            full) echo "APK=trailmark-full.apk TAG=full-apk TITLE=full NAME=TRAILMARK full SUFFIX=.full" ;;
+            *) echo "Unknown branch"; exit 1 ;;
+          esac | sed 's/ \([A-Z]*=\)/\n\1/g' >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - uses: actions/setup-java@v4
@@ -28,10 +32,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx cap sync android
-      - name: Name the next build as a separate app
-        if: github.ref_name != 'main'
-        run: sed -i 's|<string name="app_name">TRAILMARK</string>|<string name="app_name">TRAILMARK next</string>|' android/app/src/main/res/values/strings.xml
-      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace ${{ github.ref_name != 'main' && '-PidSuffix=.next' || '' }}
+      - name: Name the app
+        run: sed -i "s|<string name=\"app_name\">TRAILMARK</string>|<string name=\"app_name\">$NAME</string>|" android/app/src/main/res/values/strings.xml
+      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace ${SUFFIX:+-PidSuffix=$SUFFIX}
         working-directory: android
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
       - name: Publish the download link
