@@ -1,0 +1,40 @@
+import { useEffect, useRef, useState } from 'react';
+import { readText, toCanvas, toPhoto, warmUp } from './lib/ocr.js';
+import { checkSign, vote } from './lib/signs.js';
+function useCamera() {
+  const ref = useRef(null), [err, setErr] = useState(''), [ready, setReady] = useState(false);
+  useEffect(() => {
+    let s, gone = false;
+    (async () => {
+      try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); if (gone) return s.getTracks().forEach((t) => t.stop()); ref.current.srcObject = s; await ref.current.play(); setReady(true); }
+      catch (e) { if (!gone) setErr(e.name === 'NotAllowedError' ? 'Allow camera access in your phone settings, then try again.' : 'The camera did not open. Close other camera apps and try again.'); }
+    })();
+    return () => { gone = true; s?.getTracks().forEach((t) => t.stop()); };
+  }, []);
+  return { ref, err, ready };
+}
+export function Snap({ onPhoto, onCancel, title }) {
+  const { ref, err, ready } = useCamera(), [busy, setBusy] = useState(false);
+  useEffect(() => { warmUp().catch(() => {}); }, []);
+  const take = async () => { setBusy(true); const c = toCanvas(ref.current); const photo = toPhoto(c); let text = ''; try { text = (await readText(c)).text; } catch (e) { console.warn(e); } onPhoto({ photo, text }); };
+  return <div className="cam"><video ref={ref} playsInline muted />{err && <p className="camerr">{err}</p>}<div className="camtop"><button className="ghost" onClick={onCancel}>Close</button><b>{title}</b></div><div className="cambot">{busy ? <p>Reading the sign…</p> : <button className="shutter" aria-label="Take photo" disabled={!ready} onClick={take} />}</div></div>;
+}
+/** Keeps reading until two readings agree, or gives up honestly. */
+export function Check({ expected, routeSigns, onResult, onCancel }) {
+  const { ref, err, ready } = useCamera(), [last, setLast] = useState('');
+  useEffect(() => {
+    if (!ready) return; let stop = false;
+    (async () => {
+      const got = [], ms = []; let broken = false; const t0 = Date.now();
+      while (!stop && got.length < 8 && Date.now() - t0 < 12000) {
+        let r; try { r = await readText(toCanvas(ref.current)); } catch (e) { console.warn(e); broken = true; break; }
+        if (stop) return; ms.push(r.ms); const c = checkSign(expected, r.text, routeSigns); got.push(c); setLast(c.seen ? `I can read: ${c.seen}` : 'Looking for a sign…');
+        const v = vote(got); if (v) return onResult({ ...v, ms: Math.round(ms.reduce((a, b) => a + b) / ms.length) });
+        await new Promise((f) => setTimeout(f, 60));
+      }
+      if (!stop) { const best = [...got].reverse().find((g) => g.reason !== 'notext' && g.verdict === 'unsure') || { reason: broken ? 'engine' : 'notext' }; onResult({ ...best, verdict: 'unsure', ms: ms.length ? Math.round(ms.reduce((a, b) => a + b) / ms.length) : 0 }); }
+    })();
+    return () => { stop = true; };
+  }, [ready]);
+  return <div className="cam"><video ref={ref} playsInline muted />{err && <p className="camerr">{err}</p>}<div className="reticle" /><div className="camtop"><button className="ghost" onClick={onCancel}>Close</button><b>Point at {expected}</b></div><div className="cambot"><p aria-live="polite">{last || 'Starting…'}</p></div></div>;
+}
