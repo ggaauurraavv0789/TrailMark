@@ -92,3 +92,9 @@ h2 { font-size:1.1rem; }
 .say-lost { border-color:var(--warn); } .say-lost .say-big { color:var(--warn); }
 .say-done { border-color:var(--emerald); } .say-done .say-big { color:var(--emerald); }
 .follow .acc { padding:10px 14px; } .follow .acc-num { font-size:1.4rem; }
+.voice { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.chip { min-height:44px; padding:6px 14px; border-radius:22px; border:1px solid var(--line); background:var(--slate); cursor:pointer; }
+.chip-on { border-color:var(--emerald); color:var(--emerald); font-weight:650; }
+.photo-view { position:fixed; inset:0; background:#000; display:flex; flex-direction:column; z-index:20; }
+.photo-view img { flex:1; min-height:0; width:100%; object-fit:contain; }
+.photo-cap { padding:14px 16px calc(18px + env(safe-area-inset-bottom)); background:var(--ink); display:flex; flex-direction:column; gap:10px; }

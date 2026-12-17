@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track, Guide, metres, bearing } from '../lib/geo.js';
-import { getTrail } from '../lib/trails.js';
-import { defaultSource } from '../lib/walk.js';
+import { getTrail, getMedia } from '../lib/trails.js';
+import { defaultSource, openMaps } from '../lib/walk.js';
+import { get, set } from '../lib/db.js';
+import { speak, buzz } from '../lib/device.js';
+import { cue } from '../lib/voice.js';
 import { useLive } from '../lib/useLive.js';
 import { useBack } from '../lib/useBack.js';
 import { metresText } from '../lib/format.js';
@@ -18,7 +21,11 @@ export default function Follow({ id, back, arrived }) {
   const [g, setG] = useState(null);             // latest Guide result
   const [me, setMe] = useState(null);            // smoothed position
   const [course, setCourse] = useState(null);    // direction of movement, when there is no compass
-  const track = useRef(new Track()), guide = useRef(null), prev = useRef(null);
+  const [lang, setLang] = useState('en');       // en, hi or off
+  const [photo, setPhoto] = useState(null);      // { src, at, note } shown full screen
+  const track = useRef(new Track()), guide = useRef(null), prev = useRef(null), said = useRef(new Map());
+  useEffect(() => { get('voice', 'en').then(setLang); }, []);
+  const pickLang = (l) => { setLang(l); set('voice', l); said.current = new Map(); };
 
   useEffect(() => { getTrail(id).then((t) => { setTrail(t); if (t) { guide.current = new Guide(t.line); setSource(t.demo ? 'demo' : defaultSource); } }); }, [id]);
   const live = useLive(source, (f) => {
@@ -28,6 +35,25 @@ export default function Follow({ id, back, arrived }) {
   });
   useEffect(() => { if (live.perm === 'on' && source === 'demo') live.go(); }, [live.perm, source]); // eslint-disable-line react-hooks/exhaustive-deps
   const line = useMemo(() => guide.current?.line, [trail]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Speak each new instruction once, and buzz when leaving the path or arriving.
+  useEffect(() => {
+    if (!g || !trail || !me) return;
+    const hd = (source !== 'demo' && live.heading != null ? live.heading : course) ?? 0;
+    const c = cue(g, { tower: trail.tower, where: g.back ? sideWords(turnTo(me, g.back, hd)) : null, gateFirst: g.at < 5 && metres(me, trail.line[0]) > 40 }, said.current, lang);
+    if (!c) return;
+    said.current.set(c.key, Date.now());
+    speak(c.text, lang);
+    if (c.key === 'lost') buzz('wrong'); else if (c.key === 'arrived') buzz('right');
+  }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** The photo a rider most needs: the next stop ahead, or the one nearest the path when lost. */
+  async function showPhoto() {
+    const stops = trail.stops || [], at = g?.at ?? 0;
+    const s = stops.find((x) => x.at >= at - 5) || stops.at(-1);
+    if (!s) return;
+    setPhoto({ src: await getMedia(s.photo), at: s.at, note: s.note, sign: s.sign, ahead: Math.round(s.at - at) });
+  }
 
   if (trail === undefined) return <main className="screen"><p className="muted">Loading…</p></main>;
   if (!trail) return <main className="screen"><button className="link" onClick={back}>← Back</button><p>This trail is no longer on the phone.</p></main>;
@@ -41,6 +67,16 @@ export default function Follow({ id, back, arrived }) {
   else if (g?.turn && g.turn.in < 60) { say = g.turn.in < 8 ? `Turn ${g.turn.side} now` : `In ${metresText(g.turn.in)}, turn ${g.turn.side}`; detail = `${metresText(g.left)} to ${trail.tower}`; }
   else if (g) { say = `Go straight to ${trail.tower}`; detail = `${metresText(g.left)} left`; }
 
+  if (photo) return (
+    <main className="photo-view" onClick={() => setPhoto(null)}>
+      {photo.src ? <img src={photo.src} alt={`Stop photo at ${photo.at} m`} /> : <p>This photo is missing.</p>}
+      <div className="photo-cap">
+        <p><b>{photo.ahead > 5 ? `${metresText(photo.ahead)} ahead` : photo.ahead < -5 ? 'Just behind you' : 'Here'}</b>{photo.sign ? ` · sign: ${photo.sign}` : ''}{photo.note ? ` · ${photo.note}` : ''}</p>
+        <button className="big" onClick={() => setPhoto(null)}>Back to the radar</button>
+      </div>
+    </main>
+  );
+
   return (
     <main className="screen follow">
       <header className="bar"><button className="link" onClick={back}>← Back</button><h1>{trail.tower}</h1>{source === 'demo' && <span className="badge">DEMO</span>}</header>
@@ -52,7 +88,13 @@ export default function Follow({ id, back, arrived }) {
         </section>
         {line && <Radar line={line} at={g?.at ?? 0} me={me} heading={heading} stops={trail.stops} lost={g?.lost} back={g?.back} />}
         {heading == null && <p className="muted small">No compass yet: the radar turns once you start walking.</p>}
+        {notStarted && toGate > 40 && <button className="big" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>Ride to the gate with Google Maps</button>}
+        {(trail.stops || []).length > 0 && !g?.arrived && <button className="big" onClick={showPhoto}>Show me a photo</button>}
         {g?.arrived ? <button className="big go" onClick={() => arrived(trail.id)}>I'm at the entrance</button> : <Accuracy live={live} />}
+        <div className="voice" role="group" aria-label="Voice">
+          <span className="muted small">Voice</span>
+          {[['en', 'English'], ['hi', 'हिंदी'], ['off', 'Off']].map(([k, label]) => <button key={k} className={`chip ${lang === k ? 'chip-on' : ''}`} aria-pressed={lang === k} onClick={() => pickLang(k)}>{label}</button>)}
+        </div>
       </>}
       {source !== 'demo' && !trail.demo && <button className="link" onClick={() => setSource('demo')}>Use demo GPS</button>}
     </main>

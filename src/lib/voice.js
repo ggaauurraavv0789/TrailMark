@@ -1,0 +1,45 @@
+// What to say while following, in English or Hindi, and when. Each cue is spoken once.
+const SIDE = { en: { left: 'left', right: 'right', back: 'back' }, hi: { left: 'बाएँ', right: 'दाएँ', back: 'पीछे' } };
+const WHERE = {
+  en: { 'straight ahead': 'straight ahead', 'slightly left': 'slightly to your left', 'slightly right': 'slightly to your right', 'to your left': 'to your left', 'to your right': 'to your right', 'behind you': 'behind you' },
+  hi: { 'straight ahead': 'सामने', 'slightly left': 'थोड़ा बाएँ', 'slightly right': 'थोड़ा दाएँ', 'to your left': 'आपके बाएँ', 'to your right': 'आपके दाएँ', 'behind you': 'आपके पीछे' },
+};
+const round = (m) => (m < 20 ? Math.round(m / 5) * 5 : Math.round(m / 10) * 10);
+
+export const PHRASES = {
+  en: {
+    soon: (side, m) => (side === 'back' ? `In ${round(m)} metres, turn back` : `In ${round(m)} metres, turn ${SIDE.en[side]}`),
+    now: (side) => (side === 'back' ? 'Turn back now' : `Turn ${SIDE.en[side]} now`),
+    lost: (where) => `You have left the path. The path is ${WHERE.en[where]}.`,
+    arrived: (tower) => `You have arrived at ${tower}.`,
+    gate: () => 'Go to the gate first.',
+    start: (tower) => `Follow the green path to ${tower}.`,
+  },
+  hi: {
+    soon: (side, m) => (side === 'back' ? `${round(m)} मीटर बाद पीछे मुड़ें` : `${round(m)} मीटर बाद ${SIDE.hi[side]} मुड़ें`),
+    now: (side) => (side === 'back' ? 'अब पीछे मुड़ें' : `अब ${SIDE.hi[side]} मुड़ें`),
+    lost: (where) => `आप रास्ते से हट गए हैं। रास्ता ${WHERE.hi[where]} है।`,
+    arrived: (tower) => `आप ${tower} पहुँच गए हैं।`,
+    gate: () => 'पहले गेट पर जाएँ।',
+    start: (tower) => `हरे रास्ते पर ${tower} तक चलें।`,
+  },
+};
+
+/**
+ * The cue for this moment, or null if there is nothing new to say.
+ * g: Guide result. ctx: { tower, where (sideWords to the path), gateFirst, now }. said: Map of cue key -> time spoken (kept by the caller).
+ */
+export function cue(g, ctx, said, lang = 'en') {
+  if (!g || lang === 'off') return null;
+  const P = PHRASES[lang] || PHRASES.en, now = ctx.now ?? Date.now();
+  const once = (key, text) => (said.has(key) ? null : { key, text });
+  if (g.arrived) return once('arrived', P.arrived(ctx.tower));
+  if (g.lost) { const last = said.get('lost'); return last == null || now - last >= 20000 ? { key: 'lost', text: P.lost(ctx.where || 'straight ahead'), repeat: true } : null; }
+  if (ctx.gateFirst) return once('gate', P.gate());
+  if (g.turn) {
+    const id = `${g.turn.side}@${Math.round(g.at + g.turn.in)}`;   // one turn = one place on the path
+    if (g.turn.in <= 8) return once('now:' + id, P.now(g.turn.side));
+    if (g.turn.in <= 35) return once('soon:' + id, P.soon(g.turn.side, g.turn.in));
+  }
+  return once('start', P.start(ctx.tower));
+}

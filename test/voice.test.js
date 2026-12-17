@@ -1,0 +1,33 @@
+import { expect, test } from 'vitest';
+import { cue, PHRASES } from '../src/lib/voice.js';
+
+const say = (g, ctx = {}, said = new Map(), lang = 'en') => { const c = cue(g, { tower: 'Tower B', now: 0, ...ctx }, said, lang); if (c) said.set(c.key, ctx.now ?? 0); return c?.text ?? null; };
+
+test('says the start once, then each turn once at 35 m and once at the turn', () => {
+  const said = new Map();
+  expect(say({ at: 0, turn: { side: 'right', in: 55 } }, {}, said)).toMatch(/Follow the green path/);
+  expect(say({ at: 5, turn: { side: 'right', in: 50 } }, {}, said)).toBe(null);
+  expect(say({ at: 22, turn: { side: 'right', in: 33 } }, {}, said)).toBe('In 30 metres, turn right');
+  expect(say({ at: 25, turn: { side: 'right', in: 30 } }, {}, said)).toBe(null);
+  expect(say({ at: 49, turn: { side: 'right', in: 6 } }, {}, said)).toBe('Turn right now');
+  expect(say({ at: 50, turn: { side: 'right', in: 5 } }, {}, said)).toBe(null);
+});
+
+test('left the path repeats every 20 seconds, arrival once', () => {
+  const said = new Map();
+  expect(say({ lost: true }, { where: 'to your left', now: 1000 }, said)).toBe('You have left the path. The path is to your left.');
+  expect(say({ lost: true }, { where: 'to your left', now: 5000 }, said)).toBe(null);
+  expect(say({ lost: true }, { where: 'to your left', now: 21500 }, said)).toMatch(/left the path/);
+  expect(say({ arrived: true }, {}, said)).toBe('You have arrived at Tower B.');
+  expect(say({ arrived: true }, {}, said)).toBe(null);
+});
+
+test('Hindi and off', () => {
+  expect(say({ at: 22, turn: { side: 'left', in: 30 } }, {}, new Map([['start', 0]]), 'hi')).toBe('30 मीटर बाद बाएँ मुड़ें');
+  expect(say({ arrived: true }, {}, new Map(), 'hi')).toBe('आप Tower B पहुँच गए हैं।');
+  expect(cue({ arrived: true }, { tower: 'x' }, new Map(), 'off')).toBe(null);
+});
+
+test('every phrase exists in both languages', () => {
+  expect(Object.keys(PHRASES.hi).sort()).toEqual(Object.keys(PHRASES.en).sort());
+});

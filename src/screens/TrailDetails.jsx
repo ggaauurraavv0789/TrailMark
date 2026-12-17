@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getTrail, deleteTrail, getMedia } from '../lib/trails.js';
 import { trailLength, metresText, dateText, isChecked } from '../lib/format.js';
 import { useBack } from '../lib/useBack.js';
+import { openMaps } from '../lib/walk.js';
 
 export default function TrailDetails({ id, go, back }) {
   useBack(back);
@@ -26,6 +27,7 @@ export default function TrailDetails({ id, go, back }) {
         <dt>Made</dt><dd>{dateText(t.createdAt)}{t.makerName ? ` by ${t.makerName}` : ''}</dd>
       </dl>
       <button className="big go" onClick={() => go('follow', t.id)}>Follow this trail</button>
+      {!t.demo && <button className="big" onClick={() => openMaps(t.line[0].lat, t.line[0].lng)}>Ride to {t.gate} with Google Maps</button>}
       <button className="link danger" onClick={remove}>Delete this trail</button>
     </main>
   );
