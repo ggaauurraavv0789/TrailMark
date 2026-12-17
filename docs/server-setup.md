@@ -27,9 +27,9 @@ supabase functions deploy
 - `supabase login` opens the browser; you sign in there, not in Terminal.
 - `supabase link` asks for the database password. Type it into Terminal only.
 - `supabase db push` creates the tables, access rules and the photo store from `supabase/migrations/`.
-- `supabase functions deploy` uploads the five server functions: `assign-checker`, `submit-check`, `gate-register`, `gate-verify`, `clip-check`.
+- `supabase functions deploy` uploads the seven server functions: `assign-checker`, `submit-check`, `gate-register`, `gate-verify`, `clip-check`, `report-add`, `report-answer`.
 
-Check: in the Supabase dashboard, **Table Editor** shows `trails`, `points_ledger`, `gates` and others, and **Edge Functions** lists five functions.
+Check: in the Supabase dashboard, **Table Editor** shows `trails`, `points_ledger`, `gates` and others, and **Edge Functions** lists seven functions.
 
 ## 3. Turn on Google sign-in
 

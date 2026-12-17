@@ -86,7 +86,7 @@ A shared file (`trailmark-trail`, version 1) holds the trail, its photos and cli
 
 ## Reports
 
-Fixed choices only (`CHOICES` in `reports.js`). A report stores its place on the path, the reporter's id and time. Another person within 25 m, using real GPS, answers "still there" or "gone". Path-closed reports end 24 hours after the last report or confirmation, hazards after 72 hours. Reports travel in the shared file.
+Fixed choices only (`CHOICES` in `reportrules.js`). When signed in and the trail is on the server, reports and answers go through the `report-add` and `report-answer` functions and other riders' reports are joined into the trail on the phone; otherwise they stay on the phone. A report stores its place on the path, the reporter's id and time. Another person within 25 m, using real GPS, answers "still there" or "gone". Path-closed reports end 24 hours after the last report or confirmation, hazards after 72 hours. Reports travel in the shared file.
 
 ## Live walk (`walk.js` and `WalkPlugin.java`)
 
@@ -104,7 +104,7 @@ Five walk slots are saved on the phone under `gpstest:<source>`. A walk in progr
 
 ## Gate code (`gatecode.js`)
 
-The guard's phone shows a 6-digit code (the standard TOTP method: HMAC-SHA1, 30-second steps). The maker types it when recording starts. If the gate's secret is on this phone it is checked at once; otherwise the server (`gate-verify`) checks it after upload. One step either side is accepted, for clock drift. With a server, the secret is made on the server and the guard's phone keeps a copy for showing codes.
+The guard's phone shows a 6-digit code (the standard TOTP method: HMAC-SHA1, 30-second steps). The maker types it when recording starts and the server (`gate-verify`) checks it after upload. It counts only if someone other than the maker owns the gate, and the code's time falls within the recording (up to 60 seconds before it starts) and is not later than the upload. If this phone holds the gate's secret, the code is noted but does not count. One step either side is accepted, for clock drift. With a server, the secret is made on the server and the guard's phone keeps a copy for showing codes.
 
 ## Nearby Wi-Fi (`wifi.js`)
 
@@ -121,23 +121,27 @@ Supabase: Postgres with row-level security, Google sign-in, file storage and edg
 | Table | Who can do what |
 |---|---|
 | `profiles` | Each person reads and edits their own: can check, usual society |
-| `trails` | Signed-in riders read all. The owner inserts and may later change only names, stops and inside media. Path, proof, status and gate result are server-only |
+| `trails` | Signed-in riders read all. The owner inserts and may change only names, stops and inside media, and only while the trail is new (not being checked or checked). Path, proof, status and gate result are server-only |
+| `checked_paths` | Server only. Every path that passed a check, kept even after its trail is deleted |
+| storage `trail-media` | Signed-in riders read. The owner adds, replaces or removes files only while the trail is new |
 | `check_assignments` | The chosen checker sees their own. Only server functions create or close them |
 | `points_ledger`, view `my_points` | Each person reads their own. Only server functions write |
-| `reports`, `report_answers` | Fixed choices only; you cannot answer your own report |
+| `reports`, `report_answers` | Riders read. Only server functions write them, after checking the person's GPS |
 | `gates` | The owner sees place and gate, never the secret |
 | `clip_checks` | Each person reads their own AI answers |
 
-SQL functions only the server may run: `pick_checker` (never the owner, prefers people whose usual society matches, locks 10 points for the owner), `record_check` (a pass releases the owner's 10; the checker gets 5), `expire_checks`, `set_gate_result`.
+SQL functions only the server may run: `pick_checker` (never the owner, prefers people whose usual society matches, locks 10 points for the owner unless told the path is a copy), `record_check` (a pass releases the owner's 10; the checker gets 5), `expire_checks`, `set_gate_result`. Deleting a trail cancels points still locked on it.
 
 | Function | What it does |
 |---|---|
-| `assign-checker` | Owner asks for a check; the server picks someone and never says who |
+| `assign-checker` | Owner asks for a check; the server picks someone and never says who. A path that nearly matches one shared earlier, or one that ever passed a check (`samePath` in `geo.js`), is checked without points |
 | `submit-check` | Only the chosen checker; reruns the same second-person check on the server, then `record_check` |
-| `gate-register`, `gate-verify` | Make a gate secret; check the code typed when recording started |
-| `clip-check` | Sends the tower clip to Gemini 3.8 Flash with low thinking. Answers yes, no or not sure. Advice only, saved for the owner, 20 a day per person. The key is a server secret |
+| `gate-register`, `gate-verify` | Make a gate secret; check the code typed when recording started (not from the maker's own gate, only within the recording) |
+| `report-add` | A report with the rider's last GPS readings, which must be recent, accurate, not from a fake GPS app and within 40 m of the path. The server works out the place from the distance along the path. 20 a day |
+| `report-answer` | Someone else says still there or gone. Their last readings must be within 25 m of the place in the last 2 minutes (`nearby.js`) |
+| `clip-check` | Sends the tower clip to Gemini 3.8 Flash with low thinking. Answers yes, no or not sure. Advice only, saved for the owner, 20 a day per person. The key is a server secret. `GEMINI_BASE_URL` and `GEMINI_AUTH` let another provider of the same request format be used |
 
-Shared code (`geo.js`, `limits.js`, `gatecode.js`, `privacy.js`, `checks.js`, `wifi.js`) is copied into `supabase/functions/_shared/` by `npm run sync:server`; a test fails if the copies differ. Tests run the real migration in PGlite (Postgres in memory) with fake users, and the functions with fake keys.
+Shared code (`geo.js`, `limits.js`, `gatecode.js`, `privacy.js`, `checks.js`, `wifi.js`, `reportrules.js`, `nearby.js`) is copied into `supabase/functions/_shared/` by `npm run sync:server`; a test fails if the copies differ. Tests run every migration in order in PGlite (Postgres in memory) with fake users, and the functions with fake keys.
 
 Known limits: the server trusts the phone's raw GPS, so a determined cheat with a fake GPS app that hides itself is not stopped. The anon key is public by design; the access rules are what protect the data.
 
