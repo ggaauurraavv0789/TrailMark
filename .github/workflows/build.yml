@@ -5,6 +5,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# One build at a time, so two uploads of trailmark.apk never clash.
+concurrency:
+  group: apk
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
