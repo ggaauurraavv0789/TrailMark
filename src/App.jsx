@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Home from './screens/Home.jsx';
 import GpsTest from './screens/GpsTest.jsx';
 import TrailDetails from './screens/TrailDetails.jsx';
+import View3D from './screens/View3D.jsx';
 import Record from './screens/Record.jsx';
 import Follow from './screens/Follow.jsx';
 import Inside from './screens/Inside.jsx';
@@ -20,6 +21,7 @@ export default function App() {
     case 'inside': return <Inside key={at.id} id={at.id} pretend={!!at.extra?.pretend} back={() => go('follow', at.id)} done={(id) => go('trail', id)} />;
     case 'account': return <Account back={home} go={go} />;
     case 'guard': return <Guard back={home} />;
+    case 'view3d': return <View3D key={at.id} id={at.id} back={() => go('trail', at.id)} />;
     case 'trail': return <TrailDetails key={at.id} id={at.id} go={go} back={home} />;
     default: return <Home go={go} />;
   }

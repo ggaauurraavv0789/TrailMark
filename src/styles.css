@@ -32,6 +32,7 @@ button { font:inherit; color:inherit; }
 .rec { display:flex; flex-direction:column; align-items:center; gap:6px; }
 .rec-line { font-size:1.3rem; font-weight:650; font-variant-numeric:tabular-nums; }
 .done { font-weight:600; }
+.view3d { width:100%; height:380px; background:var(--slate); border-radius:var(--r); border:1px solid var(--line); display:block; touch-action:none; margin-bottom:10px; }
 .walkmap { width:100%; height:300px; background:var(--slate); border-radius:var(--r); border:1px solid var(--line); display:block; }
 .result { border-radius:var(--r); padding:16px; border:2px solid var(--line); background:var(--slate); display:flex; flex-direction:column; gap:6px; }
 .result-word { font-size:2rem; font-weight:750; line-height:1.1; }

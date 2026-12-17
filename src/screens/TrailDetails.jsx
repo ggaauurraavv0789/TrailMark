@@ -75,6 +75,7 @@ export default function TrailDetails({ id, go, back }) {
       {mine && <button className="big" onClick={() => setCamera('lift')}>Add a lift photo</button>}
       {serverReady && signedIn && mine && !t.fromServer && !t.onServer && <button className="big" onClick={upload}>Upload and ask for a check</button>}
       {serverReady && signedIn && hasClip && (t.onServer || t.fromServer) && <button className="big" onClick={askAi}>Ask the AI about the clip (advice)</button>}
+      <button className="big" onClick={() => go('view3d', t.id)}>3D view</button>
       <button className="big" onClick={share}>Share this trail</button>
       {msg && <p className="muted small" role="status">{msg}</p>}
       <p className="muted small">Sends a file with the path, photos and clip. Another rider opens it in TRAILMARK. Your raw GPS stays on this phone.</p>
