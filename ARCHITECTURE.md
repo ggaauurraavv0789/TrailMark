@@ -33,8 +33,13 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | Drawing of walks on top of each other | `src/WalkMap.jsx` | Built |
 | GPS test screen | `src/screens/GpsTest.jsx` | Built, tried in a browser with demo GPS |
 | Screens and radar | `src/screens/`, `src/Radar.jsx` | Built, tried in a browser with demo GPS |
-| Rerouting on a new path | `src/lib/route.js` | Planned. Today a closed path only offers another saved trail to the same tower |
-| Server: sign-in, shared trails, points, AI check | to be decided | Planned |
+| Arrival feedback (Easy, Wrong gate, Path closed) | `src/lib/feedback.js`, `src/screens/Inside.jsx` | Built |
+| Rerouting over saved paths | `src/lib/route.js` | Built |
+| Gate code (changes every 30 seconds) | `src/lib/gatecode.js`, `src/screens/Guard.jsx` | Built |
+| Nearby Wi-Fi, scrambled | `src/lib/wifi.js`, `WalkPlugin.java` | Built, scan not yet tried on a phone |
+| Tilted 3D view | `src/lib/view3d.js`, `src/screens/View3D.jsx` | Built |
+| App side of the server (sign-in, upload, checks) | `src/lib/server.js`, `src/screens/Account.jsx` | Built, off until the server is set up |
+| Server: tables, access rules, functions | `supabase/` | Built and tested locally, not yet deployed |
 
 The interface is React inside Capacitor, so one codebase gives an Android app and a browser preview. Native Java is used only where the browser is not enough.
 
@@ -57,7 +62,10 @@ The interface is React inside Capacitor, so one codebase gives an Android app an
 ```
 fix    { lat, lng, acc, t, speed, mock }
 trail  { id, place, gate, tower, line: [{lat,lng}], stops: [{id, at, photo, sign, note}],
-         inside: [{id, photo|clip, note}], createdBy, makerName, createdAt, proof, checks: [{by, at, ok}] }
+         inside: [{id, photo|clip, note}], createdBy, makerName, createdAt, proof: {gate, steps, secs, checks, raw},
+         checks: [{by, at, ok}], feedback: [{by, value, at}], reports: [...], wifi: {gate: [hash], tower: [hash]},
+         onServer, fromServer, checkAssignment, serverCheck }
+gate   { id, place, gate, secret, onServer }
 walk   { id, trailId, by, at, secs, steps, raw: [fix], result, feedback }
 block  { id, place, pos, reason, by, at, confirmedBy: [], clearedAt }
 ```
@@ -66,7 +74,7 @@ block  { id, place, pos, reason, by, at, confirmedBy: [], clearedAt }
 
 ## Screens
 
-`App.jsx` holds one screen at a time: Home (trail list, Record, GPS test, Open a shared trail, Try the demo trail), GPS test, Record, Trail details, Follow (radar), At the tower (`Inside.jsx`). Planned: Points. On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
+`App.jsx` holds one screen at a time: Home (trail list, Record, GPS test, Open a shared trail, Try the demo trail), GPS test, Record, Trail details, Follow (radar), At the tower (`Inside.jsx`), 3D view, Guard (gate code) and Account (sign-in, points, checks for you). On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
 
 `useLive(source, onFix)` starts GPS for a screen, handles permission (`Permission.jsx`) and stops when the screen closes.
 
@@ -90,10 +98,53 @@ The plugin asks for location, then for physical activity (steps, Android 10+; th
 
 Five walk slots are saved on the phone under `gpstest:<source>`. A walk in progress is saved every 3 seconds under `gpstest:<source>:current`, so a closed app keeps it (marked "app closed during this walk"). A walk is not counted if it is under 20 m, has under 5 good readings or had a fake GPS app on. The result uses `spread()` once 2 walks count. Start is allowed at ±12 m or better, or after 60 seconds with a warning. Each walk saves the provider it used (`fused` or `gps`). The shared text holds numbers, phone model, provider and date only, never coordinates. While the screen is open, the phone's Back button goes through `guardBack()`: during a walk it asks before saving the walk and leaving; it never closes the app from this screen.
 
+## Rerouting (`route.js`)
+
+"Find a way around" builds a graph from every saved trail of the same society: a point every 5 m along each path, joined where two paths come within 8 m. Points within 12 m of an active Path closed report are removed. The shortest way (Dijkstra) from the rider to the end of any trail to the same tower becomes the new path. If none exists, the app says so and suggests asking the guard or calling the customer. It never draws a path nobody walked. A walk on a detour never counts as a second-person check.
+
+## Gate code (`gatecode.js`)
+
+The guard's phone shows a 6-digit code (the standard TOTP method: HMAC-SHA1, 30-second steps). The maker types it when recording starts. If the gate's secret is on this phone it is checked at once; otherwise the server (`gate-verify`) checks it after upload. One step either side is accepted, for clock drift. With a server, the secret is made on the server and the guard's phone keeps a copy for showing codes.
+
+## Nearby Wi-Fi (`wifi.js`)
+
+At the gate and at the tower the app reads the phone's latest Wi-Fi scan: router hardware ids and signal only, never network names. Only the 15 strongest are kept, each hashed (SHA-256) with the trail's id and cut to 12 characters, so the same router looks different in every trail. Raw ids are never saved. When a second person follows, their scan is scrambled the same way and compared. A match adds a "pass" line; a difference adds an "info" line that says it does not count against them. Wi-Fi never changes whether a check passes.
+
+## 3D view (`view3d.js`)
+
+A canvas picture of the society's recorded paths, the gates and one plain block per tower (where paths end). The projection is plain maths: turn about the centre, tilt, gentle perspective. No map tiles, so it works offline. Block size and height are a fixed guess and the screen says so.
+
+## Server (`supabase/`)
+
+Supabase: Postgres with row-level security, Google sign-in, file storage and edge functions. The app works fully without it; `serverReady` is false when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are empty at build time (they come from GitHub repository variables). Setup steps: `docs/server-setup.md`.
+
+| Table | Who can do what |
+|---|---|
+| `profiles` | Each person reads and edits their own: can check, usual society |
+| `trails` | Signed-in riders read all. The owner inserts and may later change only names, stops and inside media. Path, proof, status and gate result are server-only |
+| `check_assignments` | The chosen checker sees their own. Only server functions create or close them |
+| `points_ledger`, view `my_points` | Each person reads their own. Only server functions write |
+| `reports`, `report_answers` | Fixed choices only; you cannot answer your own report |
+| `gates` | The owner sees place and gate, never the secret |
+| `clip_checks` | Each person reads their own AI answers |
+
+SQL functions only the server may run: `pick_checker` (never the owner, prefers people whose usual society matches, locks 10 points for the owner), `record_check` (a pass releases the owner's 10; the checker gets 5), `expire_checks`, `set_gate_result`.
+
+| Function | What it does |
+|---|---|
+| `assign-checker` | Owner asks for a check; the server picks someone and never says who |
+| `submit-check` | Only the chosen checker; reruns the same second-person check on the server, then `record_check` |
+| `gate-register`, `gate-verify` | Make a gate secret; check the code typed when recording started |
+| `clip-check` | Sends the tower clip to Gemini 3.8 Flash with low thinking. Answers yes, no or not sure. Advice only, saved for the owner, 20 a day per person. The key is a server secret |
+
+Shared code (`geo.js`, `limits.js`, `gatecode.js`, `privacy.js`, `checks.js`, `wifi.js`) is copied into `supabase/functions/_shared/` by `npm run sync:server`; a test fails if the copies differ. Tests run the real migration in PGlite (Postgres in memory) with fake users, and the functions with fake keys.
+
+Known limits: the server trusts the phone's raw GPS, so a determined cheat with a fake GPS app that hides itself is not stopped. The anon key is public by design; the access rules are what protect the data.
+
 ## Rules that shape the design
 
 - Photos and clips come only from the live camera, never the gallery.
-- A person cannot check their own trail. Once there is a server, the server picks the checker and releases points.
+- A person cannot check their own trail. With the server on, only server functions pick checkers and release points.
 - Trails end at the tower. Never store customer names, phone numbers or flat numbers.
 - Riders flag hazards on a path, never a home or a person.
 - The radar must work without internet once a trail is on the phone. It draws our own recorded path, not map tiles.
