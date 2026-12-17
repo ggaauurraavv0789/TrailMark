@@ -71,3 +71,12 @@ function startDemo(on) {
 export const openSettings = () => (native ? Walk.openSettings() : Promise.resolve());
 export const openLocationSettings = () => (native ? Walk.openLocationSettings() : Promise.resolve());
 export const openMaps = (lat, lng) => (native ? Walk.openMaps({ lat, lng }) : window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=two-wheeler`));
+
+/** 'granted', 'prompt' or 'denied' for location, without asking. */
+export async function locationState(source) {
+  try {
+    if (source === 'demo') return 'granted';
+    if (source === 'phone') { const s = await Walk.checkPermissions(); return s.location === 'granted' ? 'granted' : s.location === 'denied' ? 'denied' : 'prompt'; }
+    const s = await navigator.permissions?.query({ name: 'geolocation' }); return s?.state || 'prompt';
+  } catch { return 'prompt'; }
+}
