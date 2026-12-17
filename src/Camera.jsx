@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { readText, toCanvas, toPhoto, warmUp } from './lib/ocr.js';
 import { checkSign, vote } from './lib/signs.js';
-function useCamera() {
+export function useCamera() {
   const ref = useRef(null), [err, setErr] = useState(''), [ready, setReady] = useState(false);
   useEffect(() => {
     let s, gone = false;

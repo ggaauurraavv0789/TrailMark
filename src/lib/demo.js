@@ -25,7 +25,8 @@ export async function ensureDemoTrail() {
   for (const s of stops) saved.push({ id: `demo-stop-${s.at}`, at: s.at, sign: '', note: s.line, photo: await saveMedia(picture(s.title, s.line)) });
   await saveTrail({
     id: DEMO_ID, demo: true, place: 'Demo Society (made up)', gate: 'Demo Gate 2', tower: 'Demo Tower A',
-    line: demoLine, stops: saved, inside: [], createdBy: 'demo', createdAt: Date.now(), checks: [],
+    line: demoLine, stops: saved, createdBy: 'demo',
+    inside: [{ id: 'demo-lift', kind: 'photo', note: 'Lift lobby: lifts on the left of the entrance', media: await saveMedia(picture('Lift lobby', 'Lifts on the left of the entrance')) }], createdAt: Date.now(), checks: [],
   });
   return DEMO_ID;
 }

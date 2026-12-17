@@ -10,6 +10,7 @@ import { LIMITS } from '../lib/limits.js';
 import Permission from '../Permission.jsx';
 import WalkMap from '../WalkMap.jsx';
 import { Snap } from '../Camera.jsx';
+import { ClipRecorder, ClipPlayer } from '../Clip.jsx';
 import { places, name as signName } from '../lib/signs.js';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -20,7 +21,8 @@ export default function Record({ back, done }) {
   const [names, setNames] = useState({ place: '', gate: '', tower: '' });
   const [source, setSource] = useState(defaultSource);
   const [stops, setStops] = useState([]);              // { id, at, photo (data URL until saved), sign, note }
-  const [camera, setCamera] = useState(false);
+  const [camera, setCamera] = useState(false);       // false, 'stop', 'lift' or 'clip'
+  const [inside, setInside] = useState([]);          // { id, kind: 'clip' | 'photo', data, note }
   const [error, setError] = useState('');
   const [, redraw] = useState(0);
   const rec = useRef(null);                            // { track, raw, startedAt, steps0 }
@@ -56,9 +58,11 @@ export default function Record({ back, done }) {
       const id = uid(), by = await me();
       const saved = [];
       for (const s of stops) saved.push({ id: s.id, at: s.at, sign: s.sign, note: s.note.trim(), photo: await saveMedia(s.photo) });
+      const indoor = [];
+      for (const x of inside) indoor.push({ id: x.id, kind: x.kind, note: x.note, media: await saveMedia(x.data) });
       const t = {
         id, place: names.place.trim(), gate: names.gate.trim(), tower: names.tower.trim(),
-        line: simplify(r.track.points).map((p) => ({ lat: p.lat, lng: p.lng })), stops: saved, inside: [],
+        line: simplify(r.track.points).map((p) => ({ lat: p.lat, lng: p.lng })), stops: saved, inside: indoor,
         createdBy: by, createdAt: Date.now(), demo: source === 'demo',
         proof: { steps: stepsNow(), secs: Math.round((Date.now() - r.startedAt) / 1000), checks: realWalk(r.raw, stepsNow()), raw: r.raw },
         checks: [],
@@ -67,7 +71,9 @@ export default function Record({ back, done }) {
     } catch (e) { setError(e.message); }
   }
 
-  if (camera) return <Snap title={`Stop photo at ${metresText(rec.current?.track.length || 0)}`} onPhoto={addStop} onCancel={() => setCamera(false)} />;
+  if (camera === 'stop') return <Snap title={`Stop photo at ${metresText(rec.current?.track.length || 0)}`} onPhoto={addStop} onCancel={() => setCamera(false)} />;
+  if (camera === 'lift') return <Snap title="Lift or entrance photo" onPhoto={({ photo }) => { setInside((x) => [...x, { id: uid(), kind: 'photo', data: photo, note: 'Lift' }]); setCamera(false); }} onCancel={() => setCamera(false)} />;
+  if (camera === 'clip') return <ClipRecorder title="5 seconds: entrance to the lift" onClip={(blob) => { setInside((x) => [...x.filter((y) => y.kind !== 'clip'), { id: uid(), kind: 'clip', data: blob, note: 'Entrance to the lift' }]); setCamera(false); }} onCancel={() => setCamera(false)} />;
   const r = rec.current, len = r ? r.track.length : 0;
   const secs = r ? Math.round((Date.now() - r.startedAt) / 1000) * (source === 'demo' ? DEMO_SPEEDUP : 1) : 0;
   const checks = step === 'review' && r ? realWalk(r.raw, stepsNow()) : [];
@@ -108,7 +114,7 @@ export default function Record({ back, done }) {
           <Accuracy live={live} />
           <p className="rec-line">{clock(secs)} · {metresText(len)}{stepsNow() != null ? ` · ${stepsNow()} steps` : ''}</p>
           <WalkMap walks={[]} live={r ? [...r.track.points] : null} />
-          <button className="big" onClick={() => setCamera(true)}>Add a stop photo</button>
+          <button className="big" onClick={() => setCamera('stop')}>Add a stop photo</button>
           <p className="muted small">Take a photo at each turn and at anything a rider should look for: a sign, a gate, a ramp.</p>
           {stops.length > 0 && <Stops stops={stops} />}
           <button className="big go" onClick={arrive}>I've arrived at {names.tower}</button>
@@ -121,6 +127,11 @@ export default function Record({ back, done }) {
           <WalkMap walks={[r ? [...r.track.points] : []]} />
           <p>{metresText(len)}, {stops.length} stop photo{stops.length === 1 ? '' : 's'}.</p>
           {stops.length > 0 && <Stops stops={stops} onNote={(id, note) => setStops((s) => s.map((x) => (x.id === id ? { ...x, note } : x)))} />}
+          <h2>Inside the tower</h2>
+          <p className="muted small">GPS is weak inside, so the next rider needs pictures. Record 5 seconds from the entrance towards the lift, and take a photo of the lift.</p>
+          {inside.length > 0 && <div className="inside">{inside.map((x) => <figure key={x.id}>{x.kind === 'clip' ? <ClipPlayer blob={x.data} label="Entrance clip" /> : <img src={x.data} alt="Lift" />}<figcaption className="muted small">{x.note}</figcaption></figure>)}</div>}
+          <button className="big" onClick={() => setCamera('clip')}>{inside.some((x) => x.kind === 'clip') ? 'Record the clip again' : 'Record a 5-second clip'}</button>
+          <button className="big" onClick={() => setCamera('lift')}>Take a lift photo</button>
           <ul className="checks">{checks.map((c) => <li key={c.id} className={c.state}>{c.state === 'pass' ? '✓' : c.state === 'fail' ? '✗' : '–'} {c.text}</li>)}</ul>
           {tooShort && <p className="err">The path is too short to save. Walk from the gate to the tower.</p>}
           {fakeGps && <p className="err">A fake GPS app was on. This trail cannot be saved.</p>}

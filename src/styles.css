@@ -98,3 +98,12 @@ h2 { font-size:1.1rem; }
 .photo-view { position:fixed; inset:0; background:#000; display:flex; flex-direction:column; z-index:20; }
 .photo-view img { flex:1; min-height:0; width:100%; object-fit:contain; }
 .photo-cap { padding:14px 16px calc(18px + env(safe-area-inset-bottom)); background:var(--ink); display:flex; flex-direction:column; gap:10px; }
+.rec-dot { background:#E5484D; }
+.clip-left { color:#fff; font-size:1.3rem; font-weight:700; }
+.clip { width:100%; max-height:320px; border-radius:var(--r); background:#000; }
+.inside { display:flex; gap:8px; flex-wrap:wrap; }
+.inside figure { width:110px; }
+.inside img, .inside video { width:110px; height:82px; object-fit:cover; border-radius:10px; display:block; background:#000; }
+.sign-result { padding:14px 16px; border-radius:var(--r); border:2px solid var(--line); background:var(--slate); }
+.sign-right { border-color:var(--emerald); } .sign-wrong { border-color:var(--danger); } .sign-unsure { border-color:var(--warn); }
+.sign-result b { font-size:1.25rem; }
