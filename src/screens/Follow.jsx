@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track, Guide, metres, bearing } from '../lib/geo.js';
-import { getTrail, getMedia, saveTrail, me as myId } from '../lib/trails.js';
+import { getTrail, getMedia, saveTrail, listTrails, me as myId } from '../lib/trails.js';
+import { CHOICES, makeReport, answer, ahead, label, status } from '../lib/reports.js';
+import { LIMITS } from '../lib/limits.js';
 import { secondPersonCheck, addCheck } from '../lib/checks.js';
 import { defaultSource, openMaps } from '../lib/walk.js';
 import { get, set } from '../lib/db.js';
@@ -15,7 +17,7 @@ import Radar from '../Radar.jsx';
 import { Accuracy } from './Record.jsx';
 
 /** Follow a trail on the radar from the gate to the tower. */
-export default function Follow({ id, back, arrived }) {
+export default function Follow({ id, back, arrived, other }) {
   useBack(back);
   const [trail, setTrail] = useState(undefined);
   const [source, setSource] = useState(null);
@@ -24,6 +26,14 @@ export default function Follow({ id, back, arrived }) {
   const [course, setCourse] = useState(null);    // direction of movement, when there is no compass
   const [lang, setLang] = useState('en');       // en, hi or off
   const [photo, setPhoto] = useState(null);      // { src, at, note } shown full screen
+  const [reporting, setReporting] = useState(false);
+  const [note, setNote] = useState('');
+  const [skip, setSkip] = useState([]);           // reports this rider will not be asked about again
+  const flash = (msg) => { setNote(msg); setTimeout(() => setNote(''), 5000); };
+  const [who, setWho] = useState(null);
+  const [others, setOthers] = useState([]);       // other trails to the same tower, for when the path is closed
+  useEffect(() => { myId().then(setWho); }, []);
+  useEffect(() => { if (trail) listTrails().then((all) => setOthers(all.filter((x) => x.id !== trail.id && x.tower === trail.tower && x.place === trail.place))); }, [trail?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const track = useRef(new Track()), guide = useRef(null), prev = useRef(null), said = useRef(new Map()), raw = useRef([]);
   useEffect(() => { get('voice', 'en').then(setLang); }, []);
   const pickLang = (l) => { setLang(l); set('voice', l); said.current = new Map(); };
@@ -56,6 +66,22 @@ export default function Follow({ id, back, arrived }) {
     arrived(trail.id);
   }
 
+  async function saveReports(reports, msg) {
+    const t = { ...trail, reports }; await saveTrail(t); setTrail(t); flash(msg);
+  }
+  async function report(kind, what) {
+    setReporting(false);
+    try {
+      const r = makeReport({ kind, what, at: g?.at ?? 0, pos: me, by: who, pretend: source === 'demo' });
+      await saveReports([...(trail.reports || []), r], `Reported: ${label(r)}. A second rider nearby must confirm it. It ends after ${kind === 'closed' ? LIMITS.closedHours : LIMITS.hazardHours} hours.`);
+    } catch (e) { flash(e.message); }
+  }
+  async function reply(r, yes) {
+    const out = answer(r, { by: who, pos: me, yes, pretend: source === 'demo' });
+    if (out.error) { setSkip((x) => [...x, r.id]); flash(out.error); return; }
+    await saveReports((trail.reports || []).map((x) => (x.id === r.id ? out : x)), yes ? 'Thanks: confirmed.' : 'Thanks: marked as gone.');
+  }
+
   /** The photo a rider most needs: the next stop ahead, or the one nearest the path when lost. */
   async function showPhoto() {
     const stops = trail.stops || [], at = g?.at ?? 0;
@@ -68,6 +94,9 @@ export default function Follow({ id, back, arrived }) {
   if (!trail) return <main className="screen"><button className="link" onClick={back}>← Back</button><p>This trail is no longer on the phone.</p></main>;
 
   const heading = source !== 'demo' && live.heading != null ? live.heading : course;
+  const soon = g ? ahead(trail.reports, g.at).slice(0, 2) : [];
+  const answered = (r) => r.by === who || [...r.confirms, ...r.clears].some((c) => c.by === who);
+  const askAbout = me && who ? (trail.reports || []).find((r) => !answered(r) && !skip.includes(r.id) && ['reported', 'confirmed'].includes(status(r)) && metres(me, r.pos) <= LIMITS.reportNear) : null;
   const toGate = me ? metres(me, trail.line[0]) : null, notStarted = !g || g.at < 5;
   let say = 'Waiting for GPS…', detail = '';
   if (g?.arrived) { say = `You have arrived at ${trail.tower}`; detail = 'Look for the entrance and the lift.'; }
@@ -97,9 +126,35 @@ export default function Follow({ id, back, arrived }) {
         </section>
         {line && <Radar line={line} at={g?.at ?? 0} me={me} heading={heading} stops={trail.stops} lost={g?.lost} back={g?.back} />}
         {heading == null && <p className="muted small">No compass yet: the radar turns once you start walking.</p>}
+        {soon.map((r) => (
+          <section key={r.id} className={`warn-box ${r.kind === 'closed' ? 'warn-closed' : ''}`} role="status">
+            <b>{r.kind === 'closed' ? 'Path reported closed' : 'Careful'} {r.at - (g?.at ?? 0) > 5 ? `in ${metresText(r.at - (g?.at ?? 0))}` : 'here'}: {label(r)}</b>
+            <span className="muted small">{status(r) === 'confirmed' ? 'Confirmed by another rider.' : 'One report, not yet confirmed.'}{r.pretend ? ' (demo)' : ''}</span>
+            {r.kind === 'closed' && others.map((o) => <button key={o.id} className="big" onClick={() => other(o.id)}>Use the other trail from {o.gate}</button>)}
+          </section>
+        ))}
+        {askAbout && (
+          <section className="warn-box" aria-live="polite">
+            <b>Someone reported "{label(askAbout)}" here. Is it still there?</b>
+            <div className="row"><button className="big" onClick={() => reply(askAbout, true)}>Yes, still there</button><button className="big" onClick={() => reply(askAbout, false)}>No, it's gone</button></div>
+          </section>
+        )}
+        {note && <p className="muted small" role="status">{note}</p>}
         {notStarted && toGate > 40 && <button className="big" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>Ride to the gate with Google Maps</button>}
         {(trail.stops || []).length > 0 && !g?.arrived && <button className="big" onClick={showPhoto}>Show me a photo</button>}
         {g?.arrived ? <button className="big go" onClick={finish}>I'm at the entrance</button> : <Accuracy live={live} />}
+        {!g?.arrived && me && (reporting ? (
+          <section className="report-sheet">
+            <b>Report a problem here</b>
+            <p className="muted small">Only about the path. Never a home or a person.</p>
+            {Object.entries(CHOICES).map(([kind, list]) => (
+              <div key={kind} className="choice-group"><span className="muted small">{kind === 'closed' ? 'The path is closed' : 'Hazard on the path'}</span>
+                <div className="chips">{list.map(([k, text]) => <button key={k} className="chip" onClick={() => report(kind, k)}>{text}</button>)}</div>
+              </div>
+            ))}
+            <button className="link" onClick={() => setReporting(false)}>Cancel</button>
+          </section>
+        ) : <button className="link" onClick={() => setReporting(true)}>Report a problem here</button>)}
         <div className="voice" role="group" aria-label="Voice">
           <span className="muted small">Voice</span>
           {[['en', 'English'], ['hi', 'हिंदी'], ['off', 'Off']].map(([k, label]) => <button key={k} className={`chip ${lang === k ? 'chip-on' : ''}`} aria-pressed={lang === k} onClick={() => pickLang(k)}>{label}</button>)}

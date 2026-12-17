@@ -4,6 +4,7 @@ import { trailLength, metresText, dateText, isChecked } from '../lib/format.js';
 import { useBack } from '../lib/useBack.js';
 import { openMaps } from '../lib/walk.js';
 import { exportTrail, fileName } from '../lib/share.js';
+import { isActive, label, status } from '../lib/reports.js';
 import { shareBundle } from '../lib/device.js';
 
 export default function TrailDetails({ id, go, back }) {
@@ -34,6 +35,7 @@ export default function TrailDetails({ id, go, back }) {
         <dt>State</dt><dd>{t.demo ? 'Demo trail, made up for showing the app' : isChecked(t) ? `Checked by ${t.checks.filter((c) => c.ok && c.by !== t.createdBy).length === 1 ? 'a second person' : `${t.checks.filter((c) => c.ok && c.by !== t.createdBy).length} other people`}` : 'New: not yet checked by a second person'}</dd>
         <dt>Made</dt><dd>{dateText(t.createdAt)}{t.makerName ? ` by ${t.makerName}` : ''}</dd>
       </dl>
+      {(t.reports || []).filter((r) => isActive(r)).map((r) => <p key={r.id} className={`warn-box ${r.kind === 'closed' ? 'warn-closed' : ''}`}><b>{r.kind === 'closed' ? 'Closed' : 'Hazard'} at {r.at} m: {label(r)}</b> <span className="muted small">{status(r) === 'confirmed' ? 'confirmed' : 'not yet confirmed'}</span></p>)}
       <button className="big go" onClick={() => go('follow', t.id)}>Follow this trail</button>
       {!t.demo && <button className="big" onClick={() => openMaps(t.line[0].lat, t.line[0].lng)}>Ride to {t.gate} with Google Maps</button>}
       <button className="big" onClick={share}>Share this trail</button>

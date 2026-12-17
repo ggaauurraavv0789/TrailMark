@@ -14,7 +14,7 @@ export default function App() {
   switch (at.name) {
     case 'gps': return <GpsTest onBack={home} />;
     case 'record': return <Record back={home} done={(id) => go('trail', id)} />;
-    case 'follow': return <Follow key={at.id} id={at.id} back={() => go('trail', at.id)} arrived={(id) => go('inside', id)} />;
+    case 'follow': return <Follow key={at.id} id={at.id} back={() => go('trail', at.id)} arrived={(id) => go('inside', id)} other={(id) => go('follow', id)} />;
     case 'inside': return <Inside key={at.id} id={at.id} back={() => go('follow', at.id)} done={(id) => go('trail', id)} />;
     case 'trail': return <TrailDetails key={at.id} id={at.id} go={go} back={home} />;
     default: return <Home go={go} />;
