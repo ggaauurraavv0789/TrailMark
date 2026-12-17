@@ -48,5 +48,7 @@ export async function deleteTrail(id) {
 
 /** Photos are data URLs, clips are Blobs. Returns the id to keep in the trail. */
 export async function saveMedia(data) { const id = db.uid(); await kv.set('media:' + id, data); return id; }
+/** Stores media under a known id (used when a shared trail arrives). */
+export const putMedia = (id, data) => kv.set('media:' + id, data);
 export const getMedia = (id) => (id ? kv.get('media:' + id, null) : Promise.resolve(null));
 export const mediaIds = (t) => (t ? [...(t.stops || []).map((s) => s.photo), ...(t.inside || []).map((s) => s.media)].filter(Boolean) : []);
