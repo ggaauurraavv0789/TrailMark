@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getTrail, getMedia, saveTrail, me } from '../lib/trails.js';
 import { FEEDBACK, addFeedback } from '../lib/feedback.js';
 import { CHOICES, makeReport } from '../lib/reports.js';
+import { reportsOnline, sendReport } from '../lib/server.js';
 import { Line } from '../lib/geo.js';
 import { useBack } from '../lib/useBack.js';
 import { Check } from '../Camera.jsx';
@@ -17,7 +18,7 @@ const REASON = {
 };
 
 /** At the tower: GPS is weak inside, so show the clip and photos, and check the sign with the camera. */
-export default function Inside({ id, back, done, pretend = false }) {
+export default function Inside({ id, back, done, pretend = false, fixes = [] }) {
   useBack(back);
   const [t, setT] = useState(undefined);
   const [media, setMedia] = useState({});
@@ -26,6 +27,7 @@ export default function Inside({ id, back, done, pretend = false }) {
   const [who, setWho] = useState(null);
   const [said, setSaid] = useState(null);         // feedback given: 'easy', 'wrong-gate', 'closed'
   const [closedWhy, setClosedWhy] = useState(null);
+  const [sendNote, setSendNote] = useState('');
   useEffect(() => { me().then(setWho); }, []);
   useEffect(() => { getTrail(id).then(async (x) => { setT(x); const m = {}; for (const i of x?.inside || []) m[i.id] = await getMedia(i.media); setMedia(m); }); }, [id]);
   if (t === undefined) return <main className="screen"><p className="muted">Loading…</p></main>;
@@ -37,7 +39,11 @@ export default function Inside({ id, back, done, pretend = false }) {
   const L = t?.line?.length > 1 ? new Line(t.line) : null;
   const places = L ? [{ at: 0, label: 'At the gate' }, ...(t.stops || []).filter((x) => x.at > 0).map((x) => ({ at: x.at, label: `Near the stop at ${x.at} m${x.note ? ` (${x.note})` : ''}` })), { at: Math.round(L.len), label: 'At the tower' }] : [];
   async function reportAt(p) {
-    const r = makeReport({ kind: 'closed', what: closedWhy, at: p.at, pos: L.at(p.at), by: who, pretend });
+    let r = makeReport({ kind: 'closed', what: closedWhy, at: p.at, pos: L.at(p.at), by: who, pretend });
+    if (!pretend && await reportsOnline(t).catch(() => false)) {
+      try { await sendReport(t.id, r, fixes); r = { ...r, server: true }; setSendNote(''); }
+      catch (e) { setSendNote(` Not sent to the server (${e.message}), so it is saved on this phone only.`); }
+    }
     const next = { ...t, reports: [...(t.reports || []), r] }; await saveTrail(next); setT(next); setClosedWhy('done');
   }
   if (!t) return <main className="screen"><button className="link" onClick={back}>← Back</button><p>This trail is no longer on the phone.</p></main>;
@@ -75,7 +81,7 @@ export default function Inside({ id, back, done, pretend = false }) {
           <b>Where on the path?</b>
           <div className="chips">{places.map((p) => <button key={p.at} className="chip" onClick={() => reportAt(p)}>{p.label}</button>)}</div>
         </>}
-        {said && (said !== 'closed' || closedWhy === 'done') && <p className="ok" role="status">Thanks. {said === 'closed' ? 'The report needs a second rider nearby to confirm it.' : ''}{pretend ? ' (Demo GPS: not counted.)' : ''}</p>}
+        {said && (said !== 'closed' || closedWhy === 'done') && <p className="ok" role="status">Thanks. {said === 'closed' ? 'The report needs a second rider nearby to confirm it.' : ''}{pretend ? ' (Demo GPS: not counted.)' : ''}{said === 'closed' ? sendNote : ''}</p>}
       </section>
       <button className="big go" onClick={() => done(t.id)}>Done</button>
     </main>

@@ -3,6 +3,8 @@
 // Secret keys (service role, Gemini) live only on the server. File sharing works with or without the server.
 import { Capacitor } from '@capacitor/core';
 import { getMedia, putMedia, saveTrail, me } from './trails.js';
+import { mergeReports } from './reports.js';
+import { LIMITS } from './limits.js';
 
 const URL_ = import.meta.env?.VITE_SUPABASE_URL, KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY;
 export const serverReady = Boolean(URL_ && KEY);
@@ -27,6 +29,36 @@ export async function sb() {
   return client;
 }
 const must = ({ data, error }) => { if (error) throw error; return data; };
+/** Calls a server function. On an error, throws with the server's own message (for example "Go within 25 m"). */
+async function call(name, body) {
+  const { data, error } = await (await sb()).functions.invoke(name, { body });
+  if (!error) return data;
+  let msg = error.message; try { msg = (await error.context?.json?.())?.error || msg; } catch { /* keep the plain message */ }
+  throw new Error(msg);
+}
+
+/** Is this trail shared on the server, and is someone signed in? Then reports go through the server. */
+export async function reportsOnline(t) { return serverReady && !!(t?.onServer || t?.fromServer) && !t?.demo && !!(await user()); }
+const lastFixes = (fixes = []) => fixes.slice(-LIMITS.nearKeep).map(({ lat, lng, acc, t, mock }) => ({ lat, lng, acc, t, mock: !!mock }));
+
+/** Sends a report with the last GPS readings. The server checks the rider is on the path and works out the place. */
+export const sendReport = (trailId, r, fixes) => call('report-add', { trail_id: trailId, id: r.id, kind: r.kind, what: r.what, at_m: r.at, fixes: lastFixes(fixes) });
+/** Says a report is still there (yes) or gone. The server checks the rider is near the place now. */
+export const sendAnswer = (reportId, yes, fixes) => call('report-answer', { report_id: reportId, yes, fixes: lastFixes(fixes) });
+
+/** Reports on a shared trail, in the app's form. Your own reports and answers carry this phone's id, like local ones. */
+export async function serverReports(trailId) {
+  const c = await sb(), u = await user(), mine = await me();
+  const rows = must(await c.from('reports').select('id, kind, what, at_m, pos, by, created_at, report_answers(by, yes, at)').eq('trail_id', trailId));
+  const who = (id) => (id === u?.id ? mine : id), ms = (x) => new Date(x).getTime();
+  const answers = (r, yes) => (r.report_answers || []).filter((a) => a.yes === yes).map((a) => ({ by: who(a.by), at: ms(a.at) }));
+  return rows.map((r) => ({ id: r.id, kind: r.kind, what: r.what, at: r.at_m, pos: r.pos, by: who(r.by), createdAt: ms(r.created_at), confirms: answers(r, true), clears: answers(r, false), pretend: false, server: true }));
+}
+/** Joins the server's reports into the trail on this phone, so they work offline and travel in shared files. */
+export async function pullReports(t) {
+  const next = { ...t, reports: mergeReports(t.reports, await serverReports(t.id)) };
+  await saveTrail(next); return next;
+}
 
 export async function user() { if (!serverReady) return null; const { data } = await (await sb()).auth.getUser(); return data?.user ?? null; }
 export async function onUser(cb) { if (!serverReady) return () => {}; const { data } = (await sb()).auth.onAuthStateChange((_e, s) => cb(s?.user ?? null)); return () => data.subscription.unsubscribe(); }

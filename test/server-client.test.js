@@ -3,6 +3,8 @@ import { expect, test, vi, beforeAll } from 'vitest';
 
 const calls = [];
 let onServer = null; // what the fake server holds for a trail id
+let refuse = null;   // a server function that answers with an error
+const reportRows = [{ id: 'report-c1', kind: 'closed', what: 'blocked', at_m: 30, pos: { lat: 1, lng: 2 }, by: 'u1', created_at: '2026-12-19T10:00:00Z', report_answers: [{ by: 'u2', yes: true, at: '2026-12-19T10:05:00Z' }, { by: 'u3', yes: false, at: '2026-12-19T10:06:00Z' }] }];
 const result = (data) => ({ data, error: null });
 const chain = (table) => {
   const q = { table, filters: [] };
@@ -11,7 +13,7 @@ const chain = (table) => {
     maybeSingle: async () => result(table === 'trails' ? onServer : { id: 'me' }), single: async () => result({ released: 15, locked: 10 }),
     insert: (row) => { calls.push(['insert', table, row]); return { select: () => ({ single: async () => result(row) }), then: (f) => f(result(null)) }; },
     update: (row) => { calls.push(['update', table, row]); return api; },
-    then: (f) => f(result([{ id: 'a1', state: 'open', trail: { id: 't1' } }])),
+    then: (f) => f(result(table === 'reports' ? reportRows : [{ id: 'a1', state: 'open', trail: { id: 't1' } }])),
   };
   return api;
 };
@@ -19,7 +21,7 @@ const fake = {
   from: chain,
   auth: { getUser: async () => result({ user: { id: 'u1', email: 'rider@example.com' } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
   storage: { from: () => ({ upload: async (path, blob, opts) => { calls.push(['upload', path, blob.type, opts]); return result({}); } }) },
-  functions: { invoke: async (name, { body }) => { calls.push(['invoke', name, body]); return result(name === 'assign-checker' ? { assigned: true } : { ok: true, cover: 0.9 }); } },
+  functions: { invoke: async (name, { body }) => { calls.push(['invoke', name, body]); if (name === refuse) return { data: null, error: { message: 'Edge Function returned a non-2xx status code', context: { json: async () => ({ error: 'Go within 25 m of the place to answer' }) } } }; return result(name === 'assign-checker' ? { assigned: true } : { ok: true, cover: 0.9 }); } },
 };
 vi.mock('@supabase/supabase-js', () => ({ createClient: (url, key) => { calls.push(['createClient', url, key]); return fake; } }));
 
@@ -60,6 +62,30 @@ test('a trail that is being checked or is checked is not changed again', async (
     expect(calls.slice(n).some((c) => c[0] === 'update' || c[0] === 'upload')).toBe(false);
   }
   onServer = null;
+});
+
+test('reports and answers go to the server with only the last GPS readings', async () => {
+  const fixes = Array.from({ length: 30 }, (_, i) => ({ lat: 1, lng: 2, acc: 5, t: i, speed: 1, extra: 'x' }));
+  await server.sendReport('trail-c001', { id: 'report-c2', kind: 'hazard', what: 'dog', at: 12, pos: { lat: 9, lng: 9 } }, fixes);
+  const [, name, body] = calls.at(-1);
+  expect(name).toBe('report-add');
+  expect(body).toMatchObject({ trail_id: 'trail-c001', id: 'report-c2', kind: 'hazard', what: 'dog', at_m: 12 });
+  expect(body.pos).toBeUndefined();                                              // the server works out the place
+  expect(body.fixes.length).toBe(20);
+  expect(body.fixes[0]).toEqual({ lat: 1, lng: 2, acc: 5, t: 10, mock: false });
+  refuse = 'report-answer';
+  await expect(server.sendAnswer('report-c1', true, fixes)).rejects.toThrow('Go within 25 m of the place to answer');
+  refuse = null;
+});
+
+test('server reports join the trail on the phone; your own carry this phone\'s id', async () => {
+  const mine = await trails.me();
+  await trails.saveTrail({ id: 'trail-c003', place: 'Green Park', gate: 'Gate 2', tower: 'Tower B', line: [{ lat: 1, lng: 2 }, { lat: 1, lng: 3 }], reports: [], fromServer: true });
+  const t = await server.pullReports(await trails.getTrail('trail-c003'));
+  expect(t.reports).toEqual([{ id: 'report-c1', kind: 'closed', what: 'blocked', at: 30, pos: { lat: 1, lng: 2 }, by: mine, createdAt: Date.parse('2026-12-19T10:00:00Z'), confirms: [{ by: 'u2', at: Date.parse('2026-12-19T10:05:00Z') }], clears: [{ by: 'u3', at: Date.parse('2026-12-19T10:06:00Z') }], pretend: false, server: true }]);
+  expect((await trails.getTrail('trail-c003')).reports.length).toBe(1);            // saved for offline use and file sharing
+  expect(await server.reportsOnline(t)).toBe(true);
+  expect(await server.reportsOnline({ ...t, fromServer: false })).toBe(false);     // a trail only on this phone keeps reports local
 });
 
 test('points come from the server view', async () => { expect(await server.points()).toEqual({ released: 15, locked: 10 }); });

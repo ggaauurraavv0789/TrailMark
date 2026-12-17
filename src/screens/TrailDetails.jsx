@@ -8,7 +8,7 @@ import { trailLength, metresText, dateText, isChecked } from '../lib/format.js';
 import { useBack } from '../lib/useBack.js';
 import { openMaps } from '../lib/walk.js';
 import { exportTrail, fileName } from '../lib/share.js';
-import { serverReady, user, uploadTrail, clipCheck } from '../lib/server.js';
+import { serverReady, user, uploadTrail, clipCheck, reportsOnline, pullReports } from '../lib/server.js';
 import { isActive, label, status } from '../lib/reports.js';
 import { shareBundle } from '../lib/device.js';
 
@@ -22,7 +22,7 @@ export default function TrailDetails({ id, go, back }) {
   useEffect(() => { me().then(setWho); }, []);
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => { if (serverReady) user().then((u) => setSignedIn(!!u)).catch(() => {}); }, []);
-  useEffect(() => { getTrail(id).then((x) => { setT(x); getMedia(x?.stops?.[0]?.photo).then(setPhoto); }); }, [id]);
+  useEffect(() => { getTrail(id).then((x) => { setT(x); getMedia(x?.stops?.[0]?.photo).then(setPhoto); if (x) reportsOnline(x).then((on) => on && pullReports(x).then(setT)).catch(() => {}); }); }, [id]);
   if (t === undefined) return <main className="screen"><p className="muted">Loading…</p></main>;
   if (!t) return <main className="screen"><button className="link" onClick={back}>← Back</button><p>This trail is no longer on the phone.</p></main>;
   /** The maker adds or replaces the tower clip, or adds a lift photo, after saving. */

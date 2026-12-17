@@ -4,7 +4,7 @@ import { getTrail, getMedia, saveTrail, listTrails, me as myId } from '../lib/tr
 import { CHOICES, makeReport, answer, ahead, label, status } from '../lib/reports.js';
 import { LIMITS } from '../lib/limits.js';
 import { findRoute } from '../lib/route.js';
-import { serverReady, submitCheck } from '../lib/server.js';
+import { serverReady, submitCheck, reportsOnline, sendReport, sendAnswer, pullReports } from '../lib/server.js';
 import { secondPersonCheck, addCheck } from '../lib/checks.js';
 import { defaultSource, openMaps, scanWifi } from '../lib/walk.js';
 import { scramble } from '../lib/wifi.js';
@@ -34,6 +34,7 @@ export default function Follow({ id, back, arrived, other }) {
   const [skip, setSkip] = useState([]);           // reports this rider will not be asked about again
   const flash = (msg) => { setNote(msg); setTimeout(() => setNote(''), 5000); };
   const [who, setWho] = useState(null);
+  const [online, setOnline] = useState(false);     // signed in and the trail is on the server: reports go there
   const [detour, setDetour] = useState(null);     // null, a route from findRoute(), or 'none'
   const [others, setOthers] = useState([]);       // other trails to the same tower, for when the path is closed
   useEffect(() => { myId().then(setWho); }, []);
@@ -43,6 +44,8 @@ export default function Follow({ id, back, arrived, other }) {
   const pickLang = (l) => { setLang(l); set('voice', l); said.current = new Map(); };
 
   useEffect(() => { getTrail(id).then((t) => { setTrail(t); if (t) { guide.current = new Guide(t.line); setSource(t.demo ? 'demo' : defaultSource); } }); }, [id]);
+  // Other riders' reports from the server, when signed in. Without internet the saved ones are used.
+  useEffect(() => { if (!trail?.id) return; reportsOnline(trail).then((on) => { setOnline(on); if (on) pullReports(trail).then(setTrail).catch(() => {}); }).catch(() => {}); }, [trail?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = useLive(source, (f) => {
     raw.current.push(f);
     if (raw.current.length === 1) wifiGate.current = scanWifi(source); // routers near the start, as a supporting signal
@@ -76,7 +79,7 @@ export default function Follow({ id, back, arrived, other }) {
       catch (e) { t = { ...t, serverCheck: { error: e.message, at: Date.now() } }; }
     }
     if (t !== trail) await saveTrail(t);
-    arrived(trail.id, { pretend: source === 'demo' });
+    arrived(trail.id, { pretend: source === 'demo', fixes: raw.current.slice(-LIMITS.nearKeep) });
   }
 
   /** Shortest way to the same tower over recorded paths only, avoiding closed parts. */
@@ -93,13 +96,22 @@ export default function Follow({ id, back, arrived, other }) {
   async function report(kind, what) {
     setReporting(false);
     try {
-      const r = makeReport({ kind, what, at: g?.at ?? 0, pos: me, by: who, pretend: source === 'demo' });
-      await saveReports([...(trail.reports || []), r], `Reported: ${label(r)}. A second rider nearby must confirm it. It ends after ${kind === 'closed' ? LIMITS.closedHours : LIMITS.hazardHours} hours.`);
+      let r = makeReport({ kind, what, at: g?.at ?? 0, pos: me, by: who, pretend: source === 'demo' }), extra = '';
+      if (online && source !== 'demo') {
+        try { const s = await sendReport(trail.id, r, raw.current); r = { ...r, pos: s.pos, server: true }; }
+        catch (e) { extra = ` Not sent to the server (${e.message}), so it is saved on this phone only.`; }
+      }
+      await saveReports([...(trail.reports || []), r], `Reported: ${label(r)}. A second rider nearby must confirm it. It ends after ${kind === 'closed' ? LIMITS.closedHours : LIMITS.hazardHours} hours.${extra}`);
     } catch (e) { flash(e.message); }
   }
   async function reply(r, yes) {
     const out = answer(r, { by: who, pos: me, yes, pretend: source === 'demo' });
     if (out.error) { setSkip((x) => [...x, r.id]); flash(out.error); return; }
+    // A report on the server is answered there: the server checks you are near it now.
+    if (r.server && online) {
+      try { await sendAnswer(r.id, yes, raw.current); }
+      catch (e) { setSkip((x) => [...x, r.id]); flash(e.message); return; }
+    }
     await saveReports((trail.reports || []).map((x) => (x.id === r.id ? out : x)), yes ? 'Thanks: confirmed.' : 'Thanks: marked as gone.');
   }
 
