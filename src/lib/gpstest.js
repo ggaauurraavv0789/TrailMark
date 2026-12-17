@@ -1,14 +1,15 @@
 // GPS test: numbers for each walk, the overall result, and a text that is safe to share.
 import { Track, spread } from './geo.js';
+import { LIMITS } from './limits.js';
 
 export const WALKS = 5;
-export const READY_M = 12;   // start a walk only when the phone says it is this accurate
-export const MIN_LEN = 20;   // a walk shorter than this is not counted
+export const READY_M = LIMITS.readyAcc;   // start a walk only when the phone says it is this accurate
+export const MIN_LEN = LIMITS.minWalk;    // a walk shorter than this is not counted
 
 /** How ready the GPS is from its latest accuracy in metres. */
 export function accState(acc) {
   if (acc == null) return 'none';
-  return acc <= READY_M ? 'ready' : acc <= 30 ? 'wait' : 'weak';
+  return acc <= READY_M ? 'ready' : acc <= LIMITS.maxAcc ? 'wait' : 'weak';
 }
 
 const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -21,7 +22,7 @@ export function walkStats(w) {
   const out = { points: t.points, length: t.length, secs, steps: w.steps ?? null, fixes: raw.length,
     acc: median(accs), accBest: accs.length ? Math.min(...accs) : null, accWorst: accs.length ? Math.max(...accs) : null,
     mock: raw.some((f) => f.mock), interrupted: !!w.interrupted };
-  out.problem = out.mock ? 'A fake GPS app was on' : t.points.length < 5 ? 'Too few good GPS readings' : t.length < MIN_LEN ? `Shorter than ${MIN_LEN} m` : null;
+  out.problem = out.mock ? 'A fake GPS app was on' : t.points.length < LIMITS.minWalkPoints ? 'Too few good GPS readings' : t.length < MIN_LEN ? `Shorter than ${MIN_LEN} m` : null;
   return out;
 }
 
@@ -49,7 +50,7 @@ export function reportText({ walks, device = {}, source = 'phone', date = new Da
     : `Result: not ready (${used.length} walks counted, need at least 2)`);
   if (result) {
     lines.push(`Half of the points were within ${m(result.typical)} m of the best walk, 90% within ${m(result.worst)} m`);
-    lines.push('Limits: good up to 8 m, usable up to 15 m (90% of points)');
+    lines.push(`Limits: good up to ${LIMITS.spreadGood} m, usable up to ${LIMITS.spreadUsable} m (90% of points)`);
   }
   lines.push(`Phone: ${device.label || 'unknown'}${device.os ? ` (${device.os})` : ''}`);
   const providers = [...new Set(walks.filter(Boolean).map((w) => w.provider).filter(Boolean))];

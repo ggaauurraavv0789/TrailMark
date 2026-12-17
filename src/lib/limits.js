@@ -1,0 +1,60 @@
+// Every distance, speed and time limit in one place. All are starting guesses tuned on pretend GPS.
+// Change them after real walks, and write down why in ARCHITECTURE.md.
+export const LIMITS = {
+  // Cleaning live GPS (Track)
+  maxAcc: 30,            // m: ignore readings less accurate than this
+  maxSpeed: 15,          // m/s: faster than this between readings is a jump, not movement
+  jumpSlack: 10,         // m: extra room before a move counts as a jump
+  jumpTrust: 4,          // readings in a row at the new place before a jump is believed
+  minStep: 2,            // m: smallest move added to the path
+  simplifyTol: 2.5,      // m: points that change the shape less than this are removed
+
+  // Turns (Line)
+  turnMinAngle: 40,      // degrees: smaller bends are not called turns
+  turnLook: 8,           // m: compare direction this far before and after a corner
+  turnMerge: 10,         // m: two bends closer than this are one turn
+  turnEdge: 6,           // m: no turns this close to the start or end
+
+  // Following (Guide)
+  offPathMin: 14,        // m: off-path limit with good GPS
+  offPathMax: 25,        // m: off-path limit with weak GPS
+  offPathAccScale: 1.5,  // off-path limit = accuracy x this, kept between the two above
+  lostCount: 3,          // readings in a row off the path before "You have left the path"
+  searchBack: 15,        // m: look this far behind the last place on the path
+  searchAhead: 45,       // m: and this far ahead
+  arriveLeft: 12,        // m: path left before arriving
+  arriveMin: 12,         // m: distance to the tower point that counts as arrived, good GPS
+  arriveMax: 20,         // m: same, weak GPS
+
+  // GPS test (spread)
+  spreadGood: 8,         // m: 90% of points within this = good
+  spreadUsable: 15,      // m: within this = usable, above = poor
+  readyAcc: 12,          // m: start a walk or recording only at this accuracy or better
+  minWalk: 20,           // m: a test walk shorter than this is not counted
+  minWalkPoints: 5,      // good readings needed in a test walk
+
+  // Real walk checks (realWalk)
+  minFixes: 10,          // good readings needed
+  maxGap: 25,            // s: longest time with no reading
+  maxAvgSpeed: 12,       // m/s: faster on average is not a rider on a path
+  maxJumps: 2,           // impossible jumps allowed
+  walkSpeed: 2.2,        // m/s: slower than this counts as walking, so steps are checked
+  stepsFrom: 25,         // m: check steps only on walks longer than this
+  minSteps: 8,           // steps needed
+  maxStride: 2,          // m per step: longer means fake movement
+
+  // Second person (confirms)
+  confirmTol: 15,        // m: a trail point is covered if the walk passes this close
+  confirmCover: 0.8,     // share of the trail that must be covered
+  confirmStart: 30,      // m: must start this close to the gate
+  confirmEnd: 25,        // m: must end this close to the tower
+  confirmEvery: 4,       // m: spacing of trail points checked
+
+  // Reports of closed paths and hazards
+  reportNear: 25,        // m: a confirming rider must be this close to the report
+  closedHours: 24,       // a closed path report expires after this, unless confirmed again
+  hazardHours: 72,       // a hazard report expires after this
+
+  // Recording
+  stopNear: 8,           // m: two stops closer than this along the path are merged in the list
+};
