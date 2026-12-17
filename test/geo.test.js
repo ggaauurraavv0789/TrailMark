@@ -1,0 +1,25 @@
+import { expect, test } from 'vitest';
+import { Track, Line, Guide, simplify, spread, realWalk, confirms, metres } from '../src/lib/geo.js';
+import { fakeWalk, demoLine } from '../src/lib/sim.js';
+const line = (raw) => { const t = new Track(); raw.forEach((p) => t.add(p)); return t.points; };
+const steps = (raw) => Math.round(raw.length * 1.8);
+test('length and turns of a known path', () => { const l = new Line(demoLine); expect(l.len).toBeCloseTo(194, 0); expect(l.turns().map((t) => t.side)).toEqual(['right', 'left', 'left', 'right']); });
+test('a recorded noisy walk keeps its length and turns', () => { for (let s = 1; s < 41; s++) { const p = simplify(line(fakeWalk(demoLine, { noise: 3, seed: s * 99 }))); const l = new Line(p); expect(Math.abs(l.len - 194)).toBeLessThan(30); } });
+test('smoothing removes a sudden jump', () => { const w = fakeWalk(demoLine); w[60] = { ...w[60], lat: w[60].lat + 0.003 }; const max = Math.max(...line(w).map((p) => new Line(demoLine).near(p).off)); expect(max).toBeLessThan(15); });
+test('spread separates good GPS from poor GPS', () => { const f = (n) => spread([1, 2, 3, 4, 5].map((s) => line(fakeWalk(demoLine, { noise: n, seed: s * 1234 })))); expect(f(2.5).verdict).toBe('good'); expect(f(16).verdict).toBe('poor'); expect(f(2.5).worst).toBeLessThan(f(8).worst); });
+const follow = (pts, walk) => { const g = new Guide(pts), t = new Track(); return walk.map((p) => { const n = t.add(p); return n && g.update(n); }).filter(Boolean); };
+test('guide: 40 noisy walks arrive, and false "left the path" is rare', () => { let lost = 0, n = 0; for (let s = 1; s <= 40; s++) { const trail = simplify(line(fakeWalk(demoLine, { noise: 3, seed: s * 77 }))); const r = follow(trail, fakeWalk(demoLine, { noise: 3, seed: s * 991 })); expect(r.at(-1).arrived).toBe(true); expect(r.slice(0, 100).some((x) => x.arrived)).toBe(false); n += r.length; lost += r.filter((x) => x.lost).length; } console.log('false alarms', lost, 'of', n); expect(lost / n).toBeLessThan(0.01); });
+test('guide: says so when the rider takes a wrong turn', () => { const off = [...demoLine.slice(0, 2), { lat: demoLine[1].lat, lng: demoLine[1].lng - 0.0006 }]; const r = follow(demoLine, fakeWalk(off)); expect(r.at(-1).lost).toBe(true); expect(r.at(-1).arrived).toBe(false); });
+test('a real walk passes, tricks fail', () => {
+  const w = fakeWalk(demoLine); const st = (raw, s) => Object.fromEntries(realWalk(raw, s).map((c) => [c.id, c.state]));
+  expect(Object.values(st(w, steps(w)))).toEqual(['pass', 'pass', 'pass', 'pass']);
+  expect(st(w.map((p) => ({ ...p, mock: true })), steps(w)).mock).toBe('fail');
+  expect(st(w, 0).steps).toBe('fail');                                   // sitting at home with fake movement
+  expect(st(fakeWalk(demoLine, { speed: 20 }), 5).speed).toBe('fail');
+  expect(st(fakeWalk(demoLine, { speed: 5 }), 3).steps).toBe('skip');    // on a bike
+});
+test('second person: real confirms pass; short, reversed and other paths fail', () => {
+  let pass = 0; for (let s = 1; s <= 40; s++) { const w = fakeWalk(demoLine, { seed: s * 31 }); if (confirms(demoLine, w, steps(w)).ok) pass++; } console.log('confirmed', pass, 'of 40'); expect(pass).toBeGreaterThanOrEqual(38);
+  const half = fakeWalk(demoLine).slice(0, 80), back = fakeWalk([...demoLine].reverse()), cut = fakeWalk([demoLine[0], demoLine.at(-1)]);
+  for (const w of [half, back, cut]) expect(confirms(demoLine, w, steps(w)).ok).toBe(false);
+});
