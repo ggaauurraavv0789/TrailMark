@@ -99,3 +99,8 @@ export async function submitCheck(assignmentId, raw, steps) {
 export async function registerGate(place, gate) {
   return must(await (await sb()).functions.invoke('gate-register', { body: { place, gate } }));
 }
+
+/** Gemini looks at the tower clip on the server. Advice only: yes, no or not_sure. */
+export async function clipCheck(trailId) {
+  return must(await (await sb()).functions.invoke('clip-check', { body: { trail_id: trailId } }));
+}

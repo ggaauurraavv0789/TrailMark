@@ -52,3 +52,11 @@ test('a check walk goes to the server, which decides', async () => {
 });
 
 test('points come from the server view', async () => { expect(await server.points()).toEqual({ released: 15, locked: 10 }); });
+
+test('the clip check is a server call; the app never holds a Gemini key', async () => {
+  await server.clipCheck('trail-c001');
+  expect(calls.at(-1)).toEqual(['invoke', 'clip-check', { trail_id: 'trail-c001' }]);
+  const fs = await import('node:fs');
+  const app = ['server.js', 'trails.js', 'share.js'].map((f) => fs.readFileSync(new URL('../src/lib/' + f, import.meta.url), 'utf8')).join('');
+  expect(app).not.toMatch(/GEMINI_API_KEY|generativelanguage/);
+});

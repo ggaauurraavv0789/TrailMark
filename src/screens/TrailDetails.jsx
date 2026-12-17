@@ -8,7 +8,7 @@ import { trailLength, metresText, dateText, isChecked } from '../lib/format.js';
 import { useBack } from '../lib/useBack.js';
 import { openMaps } from '../lib/walk.js';
 import { exportTrail, fileName } from '../lib/share.js';
-import { serverReady, user, uploadTrail } from '../lib/server.js';
+import { serverReady, user, uploadTrail, clipCheck } from '../lib/server.js';
 import { isActive, label, status } from '../lib/reports.js';
 import { shareBundle } from '../lib/device.js';
 
@@ -36,8 +36,13 @@ export default function TrailDetails({ id, go, back }) {
   }
   async function upload() {
     setMsg('Uploading…');
-    try { const r = await uploadTrail(t); setMsg(r.assigned ? 'Uploaded. The server picked a second person to check it.' : `Uploaded. ${r.reason || ''}`); }
+    try { const r = await uploadTrail(t); const next = { ...t, onServer: true }; await saveTrail(next); setT(next); setMsg(r.assigned ? 'Uploaded. The server picked a second person to check it.' : `Uploaded. ${r.reason || ''}`); }
     catch (e) { setMsg(`Upload did not work: ${e.message}`); }
+  }
+  async function askAi() {
+    setMsg('Asking the AI about the clip…');
+    try { const r = await clipCheck(t.id); setMsg(`AI advice: ${r.answer === 'yes' ? 'Yes, this looks like the entrance' : r.answer === 'no' ? 'No, this may not be the right entrance' : 'Not sure'}${r.reason ? `. ${r.reason}` : ''}. This is advice only. It does not decide anything.`); }
+    catch (e) { setMsg(`The AI check did not work: ${e.message}`); }
   }
   async function share() {
     setMsg('Preparing the file…');
@@ -68,7 +73,8 @@ export default function TrailDetails({ id, go, back }) {
       {!t.demo && <button className="big" onClick={() => openMaps(t.line[0].lat, t.line[0].lng)}>Ride to {t.gate} with Google Maps</button>}
       {mine && <button className="big" onClick={() => setCamera('clip')}>{hasClip ? 'Replace the tower clip' : 'Add the tower clip'}</button>}
       {mine && <button className="big" onClick={() => setCamera('lift')}>Add a lift photo</button>}
-      {serverReady && signedIn && mine && !t.fromServer && <button className="big" onClick={upload}>Upload and ask for a check</button>}
+      {serverReady && signedIn && mine && !t.fromServer && !t.onServer && <button className="big" onClick={upload}>Upload and ask for a check</button>}
+      {serverReady && signedIn && hasClip && (t.onServer || t.fromServer) && <button className="big" onClick={askAi}>Ask the AI about the clip (advice)</button>}
       <button className="big" onClick={share}>Share this trail</button>
       {msg && <p className="muted small" role="status">{msg}</p>}
       <p className="muted small">Sends a file with the path, photos and clip. Another rider opens it in TRAILMARK. Your raw GPS stays on this phone.</p>
