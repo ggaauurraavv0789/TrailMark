@@ -1,0 +1,73 @@
+// Live position, steps and direction from one of three sources:
+// 'phone' (WalkPlugin.java), 'browser' (navigator.geolocation) or 'demo' (pretend walk from sim.js).
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { fakeWalk, demoLine } from './sim.js';
+
+const Walk = registerPlugin('Walk');
+export const native = Capacitor.isNativePlatform();
+export const defaultSource = native ? 'phone' : 'browser';
+
+/** An error with a `code`: 'denied', 'approximate', 'off', 'unsupported' or 'failed'. */
+const fail = (code, message) => Object.assign(new Error(message), { code });
+
+/**
+ * Starts listening. Returns a function that stops everything.
+ * on: { fix({lat,lng,acc,speed,t,mock}), steps(count), heading(deg), error(err) }
+ */
+export async function startWalk(source, on) {
+  if (source === 'phone') return startPhone(on);
+  if (source === 'demo') return startDemo(on);
+  return startBrowser(on);
+}
+
+async function startPhone(on) {
+  const hs = await Promise.all([
+    Walk.addListener('fix', (f) => on.fix?.(f)),
+    Walk.addListener('steps', (s) => on.steps?.(s.count)),
+    Walk.addListener('heading', (h) => on.heading?.(h.deg)),
+  ]);
+  const off = () => hs.forEach((h) => h.remove());
+  try {
+    const info = await Walk.start();
+    on.info?.(info);
+  } catch (e) {
+    off();
+    throw fail(['denied', 'approximate', 'off'].includes(e.code) ? e.code : 'failed', e.message);
+  }
+  return () => { off(); Walk.stop().catch(() => {}); };
+}
+
+function startBrowser(on) {
+  if (!navigator.geolocation) throw fail('unsupported', 'This browser has no GPS');
+  const id = navigator.geolocation.watchPosition(
+    (p) => on.fix?.({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, speed: p.coords.speed ?? undefined, t: p.timestamp, mock: false }),
+    (e) => on.error?.(fail(e.code === 1 ? 'denied' : 'failed', e.message)),
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
+  );
+  return () => navigator.geolocation.clearWatch(id);
+}
+
+// Pretend GPS: a fresh noisy walk of the demo route each time, played 5 times faster than real life.
+let demoRun = 0;
+export const DEMO_SPEEDUP = 5;
+function startDemo(on) {
+  const t0 = Date.now();
+  let i = 0, n = 0, steps = 0, path = null, timer;
+  const still = { ...demoLine[0], acc: 6, speed: 0, mock: false };
+  const tick = () => {
+    if (!path) { on.fix?.({ ...still, t: t0 + n++ * 1000 }); return; }
+    const p = path[Math.min(i++, path.length - 1)];
+    if (i <= path.length) { steps += 2; on.steps?.(steps); }
+    on.fix?.({ ...p, t: t0 + n++ * 1000 });
+    on.heading?.((i * 3) % 360);
+  };
+  timer = setInterval(tick, 1000 / DEMO_SPEEDUP);
+  const stop = () => clearInterval(timer);
+  // The demo starts moving when recording starts and stays at the end when the route is done.
+  stop.go = () => { path = fakeWalk(demoLine, { noise: 3, seed: 101 + 37 * demoRun++, t0 }); i = 0; };
+  return stop;
+}
+
+export const openSettings = () => (native ? Walk.openSettings() : Promise.resolve());
+export const openLocationSettings = () => (native ? Walk.openLocationSettings() : Promise.resolve());
+export const openMaps = (lat, lng) => (native ? Walk.openMaps({ lat, lng }) : window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=two-wheeler`));
