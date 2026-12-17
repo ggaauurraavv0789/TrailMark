@@ -1,0 +1,74 @@
+# Architecture
+
+Update this file whenever a part is added, removed or works differently. "Planned" means no code exists yet.
+
+## The journey
+
+1. **Share the address.** The rider sends a drop location to TRAILMARK.
+2. **Ride to the gate.** We open Google Maps in two-wheeler mode to the correct gate.
+3. **Follow the radar.** Inside the society, a live pointer moves along the saved path.
+4. **Reach the tower.** GPS is weak inside, so the radar stops and a 5-second clip and photos show the entrance and lift.
+5. **Give feedback.** One tap: Easy, Wrong gate or Path closed.
+
+## Parts
+
+| Part | Where | State |
+|---|---|---|
+| Location maths | `src/lib/geo.js` | Built |
+| Pretend walks for demo and tests | `src/lib/sim.js` | Built |
+| Sign rules (right, wrong, not sure) | `src/lib/signs.js` | Built |
+| Sign reading (ML Kit in the app, Tesseract in a browser) | `src/lib/ocr.js`, `SignReaderPlugin.java` | Built |
+| Camera | `src/Camera.jsx` | Built, needs the new styles |
+| Phone storage (IndexedDB) | `src/lib/db.js` | Built |
+| Voice, vibration, file sharing | `src/lib/device.js` | Built |
+| Live GPS, steps, compass | `WalkPlugin.java`, `src/lib/walk.js` | Planned |
+| Screens and radar | `src/screens/`, `src/Radar.jsx` | Planned |
+| Closed paths and rerouting | `src/lib/route.js` | Planned |
+| Server: sign-in, shared trails, points, AI check | to be decided | Planned |
+
+The interface is React inside Capacitor, so one codebase gives an Android app and a browser preview. Native Java is used only where the browser is not enough.
+
+## Location maths (`geo.js`)
+
+| Name | What it does |
+|---|---|
+| `Track` | Live cleaning: ignores fixes worse than 30 m and impossible jumps, then smooths |
+| `simplify` | Removes points that do not change the path's shape |
+| `Line` | Distance along a path, nearest point, real turns |
+| `Guide` | Follows a rider: distance left, next turn, off the path, arrived |
+| `spread` | GPS test: how far apart several walks of one route are |
+| `realWalk` | Checks a recording for fake GPS, gaps, impossible speed and missing steps |
+| `confirms` | Checks that a second person walked the trail from gate to tower |
+
+**The limits are starting guesses** tuned on pretend GPS noise (for example 15 m path tolerance, 80% coverage). Change them after real walks, and record why here.
+
+## Main data
+
+```
+fix    { lat, lng, acc, t, speed, mock }
+trail  { id, place, gate, tower, line: [{lat,lng}], stops: [{id, at, photo, sign, note}],
+         inside: [{id, photo|clip, note}], createdBy, makerName, createdAt, proof, checks: [{by, at, ok}] }
+walk   { id, trailId, by, at, secs, steps, raw: [fix], result, feedback }
+block  { id, place, pos, reason, by, at, confirmedBy: [], clearedAt }
+```
+
+`at` in a stop is metres from the gate. A trail is **New** until someone other than its maker passes `confirms`, then it is **Checked**.
+
+## Screens (planned)
+
+Home, GPS test, Record, Trail details, Follow (radar), Inside the tower, Done, Points.
+
+## Rules that shape the design
+
+- Photos and clips come only from the live camera, never the gallery.
+- A person cannot check their own trail. Once there is a server, the server picks the checker and releases points.
+- Trails end at the tower. Never store customer names, phone numbers or flat numbers.
+- Riders flag hazards on a path, never a home or a person.
+- The radar must work without internet once a trail is on the phone. It draws our own recorded path, not map tiles.
+- When the app is not certain, it says "Not sure".
+- AI gives advice about a clip. It never decides a location or releases points alone.
+- No API key in the app or in this repository. Secret keys stay on the server.
+
+## Look
+
+Charcoal and emerald, defined at the top of `src/styles.css`. Emerald means "go" or "checked" only. Font: Schibsted Grotesk. Large buttons (at least 52 px), readable in sunlight, usable with one hand.
