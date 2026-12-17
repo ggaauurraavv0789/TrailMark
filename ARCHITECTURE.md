@@ -65,11 +65,11 @@ Built: Home (a start screen with one button), GPS test. Planned: Record, Trail d
 
 `startWalk(source, handlers)` gives `fix`, `steps` and `heading` from one of three sources: `phone` (the plugin), `browser` (`navigator.geolocation`) or `demo` (a pretend walk from `sim.js`, 5 times faster than real). It returns a function that stops everything. Errors carry a code: `denied`, `approximate`, `off`, `unsupported` or `failed`.
 
-The plugin asks for location, then for physical activity (steps, Android 10+; the walk carries on if refused). It uses the fused provider on Android 12+ when present, otherwise GPS, once a second, and keeps the screen on while listening. Heading comes from the rotation vector, at most 10 a second, remapped when the phone is held upright. It also opens the app's settings page, the location switch, and Google Maps in two-wheeler mode.
+The plugin asks for location, then for physical activity (steps, Android 10+; the walk carries on if refused). It uses the fused provider on Android 12+ when present (with a high-accuracy `LocationRequest`, so real GPS stays on), otherwise GPS, once a second, and keeps the screen on while listening. Heading comes from the rotation vector, at most 10 a second, remapped when the phone is held upright. It also opens the app's settings page, the location switch, and Google Maps in two-wheeler mode.
 
 ## GPS test
 
-Five walk slots are saved on the phone under `gpstest:<source>`. A walk in progress is saved every 3 seconds under `gpstest:<source>:current`, so a closed app keeps it (marked "app closed during this walk"). A walk is not counted if it is under 20 m, has under 5 good readings or had a fake GPS app on. The result uses `spread()` once 2 walks count. Start is allowed at ±12 m or better, or after 60 seconds with a warning. The shared text holds numbers, phone model and date only, never coordinates.
+Five walk slots are saved on the phone under `gpstest:<source>`. A walk in progress is saved every 3 seconds under `gpstest:<source>:current`, so a closed app keeps it (marked "app closed during this walk"). A walk is not counted if it is under 20 m, has under 5 good readings or had a fake GPS app on. The result uses `spread()` once 2 walks count. Start is allowed at ±12 m or better, or after 60 seconds with a warning. Each walk saves the provider it used (`fused` or `gps`). The shared text holds numbers, phone model, provider and date only, never coordinates. While the screen is open, the phone's Back button goes through `guardBack()`: during a walk it asks before saving the walk and leaving; it never closes the app from this screen.
 
 ## Rules that shape the design
 
