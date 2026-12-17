@@ -1,0 +1,161 @@
+import { useRef, useState } from 'react';
+import { Track, simplify, realWalk } from '../lib/geo.js';
+import { saveTrail, saveMedia, privacyProblem, me } from '../lib/trails.js';
+import { uid } from '../lib/db.js';
+import { defaultSource, DEMO_SPEEDUP } from '../lib/walk.js';
+import { useLive } from '../lib/useLive.js';
+import { useBack } from '../lib/useBack.js';
+import { metresText } from '../lib/format.js';
+import { LIMITS } from '../lib/limits.js';
+import Permission from '../Permission.jsx';
+import WalkMap from '../WalkMap.jsx';
+import { Snap } from '../Camera.jsx';
+import { places, name as signName } from '../lib/signs.js';
+
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/** Record a trail: names, wait for good GPS at the gate, walk with stop photos, arrive, review, save. */
+export default function Record({ back, done }) {
+  const [step, setStep] = useState('names');           // names, gate, walk, review
+  const [names, setNames] = useState({ place: '', gate: '', tower: '' });
+  const [source, setSource] = useState(defaultSource);
+  const [stops, setStops] = useState([]);              // { id, at, photo (data URL until saved), sign, note }
+  const [camera, setCamera] = useState(false);
+  const [error, setError] = useState('');
+  const [, redraw] = useState(0);
+  const rec = useRef(null);                            // { track, raw, startedAt, steps0 }
+  const live = useLive(step === 'names' ? null : source, (f) => {
+    const r = rec.current; if (!r) return;
+    r.raw.push(f); r.track.add(f); redraw((n) => n + 1);
+  });
+
+  useBack(() => leave());
+  function leave() {
+    if ((step === 'walk' || step === 'review') && !window.confirm('Throw away this recording and leave?')) return;
+    rec.current = null; back();
+  }
+
+  const problems = Object.fromEntries(Object.entries(names).map(([k, v]) => [k, privacyProblem(v)]));
+  const namesOk = Object.values(names).every((v) => v.trim()) && !Object.values(problems).some(Boolean);
+
+  function startWalk() {
+    rec.current = { track: new Track(), raw: [], startedAt: Date.now(), steps0: live.steps.current };
+    setStops([]); setStep('walk'); live.go();
+  }
+  const stepsNow = () => { const r = rec.current; return r && live.steps.current != null ? live.steps.current - (r.steps0 ?? 0) : null; };
+  function addStop({ photo, text }) {
+    const r = rec.current; setCamera(false); if (!r) return;
+    const sign = [...new Set(places(text || '').map(signName))].slice(0, 2).join(' · ');
+    setStops((s) => [...s, { id: uid(), at: Math.round(r.track.length), photo, sign, note: '' }]);
+  }
+  function arrive() { setStep('review'); }
+
+  async function save() {
+    const r = rec.current; setError('');
+    try {
+      const id = uid(), by = await me();
+      const saved = [];
+      for (const s of stops) saved.push({ id: s.id, at: s.at, sign: s.sign, note: s.note.trim(), photo: await saveMedia(s.photo) });
+      const t = {
+        id, place: names.place.trim(), gate: names.gate.trim(), tower: names.tower.trim(),
+        line: simplify(r.track.points).map((p) => ({ lat: p.lat, lng: p.lng })), stops: saved, inside: [],
+        createdBy: by, createdAt: Date.now(), demo: source === 'demo',
+        proof: { steps: stepsNow(), secs: Math.round((Date.now() - r.startedAt) / 1000), checks: realWalk(r.raw, stepsNow()), raw: r.raw },
+        checks: [],
+      };
+      await saveTrail(t); rec.current = null; done(id);
+    } catch (e) { setError(e.message); }
+  }
+
+  if (camera) return <Snap title={`Stop photo at ${metresText(rec.current?.track.length || 0)}`} onPhoto={addStop} onCancel={() => setCamera(false)} />;
+  const r = rec.current, len = r ? r.track.length : 0;
+  const secs = r ? Math.round((Date.now() - r.startedAt) / 1000) * (source === 'demo' ? DEMO_SPEEDUP : 1) : 0;
+  const checks = step === 'review' && r ? realWalk(r.raw, stepsNow()) : [];
+  const fakeGps = checks.some((c) => c.id === 'mock' && c.state === 'fail');
+  const tooShort = step === 'review' && (r?.track.points.length < 2 || len < LIMITS.minWalk);
+
+  return (
+    <main className="screen">
+      <header className="bar"><button className="link" onClick={leave}>← Back</button><h1>Record a trail</h1>{source === 'demo' && <span className="badge">DEMO</span>}</header>
+
+      {step === 'names' && (
+        <section className="actions">
+          <p className="muted">Stand at the society gate. You will walk to the tower entrance while the app records the path.</p>
+          {[['place', 'Society name', 'Green Park Society'], ['gate', 'Gate', 'Gate 2, near the school'], ['tower', 'Tower', 'Tower B']].map(([k, label, eg]) => (
+            <label key={k} className="field">{label}
+              <input value={names[k]} placeholder={eg} maxLength={60} onChange={(e) => setNames({ ...names, [k]: e.target.value })} />
+              {problems[k] && <span className="err">{problems[k]}</span>}
+            </label>
+          ))}
+          <p className="muted small">Never type a customer name, phone number or flat number. Trails end at the tower.</p>
+          <button className="big go" disabled={!namesOk} onClick={() => setStep('gate')}>Next: wait for GPS</button>
+          <button className="link" onClick={() => setSource(source === 'demo' ? defaultSource : 'demo')}>{source === 'demo' ? 'Use real GPS' : 'Use demo GPS (indoors or for showing)'}</button>
+        </section>
+      )}
+
+      {step !== 'names' && live.perm !== 'on' && <Permission perm={live.perm} source={source} onAllow={live.listen} onDemo={() => setSource('demo')} why="Recording a trail needs your precise location while the app is open." />}
+
+      {step === 'gate' && live.perm === 'on' && (
+        <section className="actions">
+          <Accuracy live={live} />
+          <p className="muted">Stand at {names.gate}. Start when GPS is ready (±{LIMITS.readyAcc} m or better).</p>
+          <button className="big go" disabled={live.state !== 'ready'} onClick={startWalk}>{live.state === 'ready' ? "I'm at the gate: start" : 'Wait for GPS ready'}</button>
+        </section>
+      )}
+
+      {step === 'walk' && (
+        <section className="actions">
+          <Accuracy live={live} />
+          <p className="rec-line">{clock(secs)} · {metresText(len)}{stepsNow() != null ? ` · ${stepsNow()} steps` : ''}</p>
+          <WalkMap walks={[]} live={r ? [...r.track.points] : null} />
+          <button className="big" onClick={() => setCamera(true)}>Add a stop photo</button>
+          <p className="muted small">Take a photo at each turn and at anything a rider should look for: a sign, a gate, a ramp.</p>
+          {stops.length > 0 && <Stops stops={stops} />}
+          <button className="big go" onClick={arrive}>I've arrived at {names.tower}</button>
+        </section>
+      )}
+
+      {step === 'review' && (
+        <section className="actions">
+          <h2>{names.gate} → {names.tower}</h2>
+          <WalkMap walks={[r ? [...r.track.points] : []]} />
+          <p>{metresText(len)}, {stops.length} stop photo{stops.length === 1 ? '' : 's'}.</p>
+          {stops.length > 0 && <Stops stops={stops} onNote={(id, note) => setStops((s) => s.map((x) => (x.id === id ? { ...x, note } : x)))} />}
+          <ul className="checks">{checks.map((c) => <li key={c.id} className={c.state}>{c.state === 'pass' ? '✓' : c.state === 'fail' ? '✗' : '–'} {c.text}</li>)}</ul>
+          {tooShort && <p className="err">The path is too short to save. Walk from the gate to the tower.</p>}
+          {fakeGps && <p className="err">A fake GPS app was on. This trail cannot be saved.</p>}
+          {error && <p className="err" role="alert">{error}</p>}
+          <button className="big go" disabled={tooShort || fakeGps} onClick={save}>Save trail</button>
+          <p className="muted small">It is saved as New. It becomes Checked when a second person follows it.</p>
+          <button className="link" onClick={() => setStep('walk')}>Keep walking</button>
+          <button className="link danger" onClick={leave}>Throw it away</button>
+        </section>
+      )}
+    </main>
+  );
+}
+
+export function Accuracy({ live }) {
+  const { fix, fresh, state, age } = live;
+  return (
+    <div className={`acc acc-${state}`} aria-live="polite">
+      <div className="acc-num">{fresh ? `±${fix.acc < 10 ? fix.acc.toFixed(1) : Math.round(fix.acc)} m` : '—'}</div>
+      <div className="acc-text">{state === 'ready' ? 'GPS ready' : state === 'wait' ? 'GPS still settling' : state === 'weak' ? 'GPS weak: move into the open' : fix ? `No new reading for ${age} s` : 'Waiting for GPS…'}</div>
+      {fix?.mock && <div className="acc-warn">A fake GPS app is on.</div>}
+    </div>
+  );
+}
+
+function Stops({ stops, onNote }) {
+  return (
+    <div className="stops">
+      {stops.map((s) => (
+        <figure key={s.id}>
+          <img src={s.photo} alt={`Stop at ${s.at} m`} />
+          <figcaption>{s.at} m{s.sign ? ` · ${s.sign}` : ''}</figcaption>
+          {onNote && <input className="note" aria-label={`Note for the stop at ${s.at} m`} placeholder="Note (optional)" maxLength={60} value={s.note} onChange={(e) => onNote(s.id, e.target.value)} />}
+        </figure>
+      ))}
+    </div>
+  );
+}

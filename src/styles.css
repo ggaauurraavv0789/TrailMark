@@ -64,3 +64,24 @@ h2 { font-size:1.1rem; }
 .facts { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; }
 .facts dt { color:var(--muted); }
 .actions { display:flex; flex-direction:column; gap:10px; }
+.cam { position:fixed; inset:0; background:#000; z-index:20; }
+.cam video { width:100%; height:100%; object-fit:cover; }
+.camtop { position:absolute; top:0; left:0; right:0; padding:calc(10px + env(safe-area-inset-top)) 14px 10px; display:flex; align-items:center; gap:12px; background:linear-gradient(#000a, #0000); }
+.cambot { position:absolute; bottom:0; left:0; right:0; padding:16px 14px calc(22px + env(safe-area-inset-bottom)); display:flex; justify-content:center; align-items:center; gap:16px; background:linear-gradient(#0000, #000a); min-height:120px; }
+.ghost { background:#0008; border:1px solid #fff6; color:#fff; border-radius:10px; min-height:44px; padding:6px 14px; cursor:pointer; }
+.shutter { width:76px; height:76px; border-radius:50%; border:5px solid #fff; background:#fff3; cursor:pointer; }
+.shutter:disabled { opacity:.4; }
+.camerr { position:absolute; top:40%; left:16px; right:16px; background:var(--slate); padding:16px; border-radius:var(--r); }
+.reticle { position:absolute; left:12%; right:12%; top:32%; height:22%; border:3px solid #fffc; border-radius:12px; }
+.field { display:flex; flex-direction:column; gap:4px; }
+.field input, .field textarea { font:inherit; color:var(--text); background:var(--slate); border:2px solid var(--line); border-radius:12px; min-height:52px; padding:10px 12px; }
+.field input:focus { border-color:var(--emerald); outline:none; }
+.field .err { color:var(--danger); font-size:.9rem; }
+.stops { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; }
+.stops figure { flex:none; width:110px; }
+.stops img { width:110px; height:82px; object-fit:cover; border-radius:10px; display:block; }
+.stops figcaption { font-size:.8rem; color:var(--muted); }
+.checks { list-style:none; padding:0; display:flex; flex-direction:column; gap:4px; }
+.checks .pass { color:var(--emerald); } .checks .fail { color:var(--danger); } .checks .skip { color:var(--muted); }
+.err { color:var(--danger); }
+.stops .note { width:110px; font:inherit; font-size:.8rem; color:var(--text); background:var(--slate); border:1px solid var(--line); border-radius:8px; padding:6px; margin-top:4px; min-height:36px; }

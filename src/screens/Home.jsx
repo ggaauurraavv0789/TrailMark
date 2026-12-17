@@ -19,12 +19,13 @@ export default function Home({ go }) {
         {trails?.map((t) => (
           <button key={t.id} className="trail-card" onClick={() => go('trail', t.id)}>
             <span className="tc-top"><b>{t.place}</b>{t.demo ? <span className="badge">DEMO</span> : <span className={`tag ${isChecked(t) ? 'tag-ok' : ''}`}>{isChecked(t) ? 'Checked' : 'New'}</span>}</span>
-            <span className="muted small">{t.gate} → {t.tower} · {metresText(trailLength(t))} · {(t.stops || []).length} photos</span>
+            <span className="muted small">{t.gate} → {t.tower} · {metresText(trailLength(t))} · {(t.stops || []).length} photo{(t.stops || []).length === 1 ? '' : 's'}</span>
           </button>
         ))}
       </section>
 
       <section className="home-tools">
+        <button className="big go" onClick={() => go('record')}>Record a trail</button>
         <button className="big" onClick={() => go('gps')}>GPS test</button>
         <p className="muted small">Walk one route 5 times to see how well GPS works there.</p>
       </section>

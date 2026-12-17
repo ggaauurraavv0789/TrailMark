@@ -21,7 +21,7 @@ export default function TrailDetails({ id, go, back }) {
       <dl className="facts">
         <dt>From</dt><dd>{t.gate}</dd>
         <dt>To</dt><dd>{t.tower}</dd>
-        <dt>Path</dt><dd>{metresText(trailLength(t))}, {(t.stops || []).length} stop photos{(t.inside || []).length ? `, ${(t.inside || []).length} inside` : ''}</dd>
+        <dt>Path</dt><dd>{metresText(trailLength(t))}, {(t.stops || []).length} stop photo{(t.stops || []).length === 1 ? '' : 's'}{(t.inside || []).length ? `, ${(t.inside || []).length} inside` : ''}</dd>
         <dt>State</dt><dd>{t.demo ? 'Demo trail, made up for showing the app' : isChecked(t) ? 'Checked by a second person' : 'New: not yet checked by a second person'}</dd>
         <dt>Made</dt><dd>{dateText(t.createdAt)}{t.makerName ? ` by ${t.makerName}` : ''}</dd>
       </dl>
