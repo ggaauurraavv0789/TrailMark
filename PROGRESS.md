@@ -1,6 +1,6 @@
 # Progress
 
-**Overall: about 16%.** Last updated 17 December 2026. This is a simple average of the parts below, so update both together.
+**Overall: about 21%.** Last updated 17 December 2026. This is a simple average of the parts below, so update both together.
 
 A part reaches 100% only after it works on a real Android phone. Passing tests on a computer counts for at most 70%.
 
@@ -8,7 +8,7 @@ A part reaches 100% only after it works on a real Android phone. Passing tests o
 |---|---|---|---|
 | 1 | Location maths | 70% | 8 tests pass with pretend GPS. Never tried with real GPS |
 | 2 | Sign reading | 60% | Worked in a browser earlier. ML Kit not tried on a phone |
-| 3 | APK build | 30% | Web build works. The APK has never been built or installed |
+| 3 | APK build | 100% | GitHub Actions builds trailmark.apk on every push. It installs and opens on Kunal's phone (model not recorded yet) |
 | 4 | GPS test screen | 10% | Comparison maths ready, no screen |
 | 5 | Live GPS, steps, compass | 0% | |
 | 6 | Record a trail | 10% | Cleaning and checks ready, no screen |
@@ -25,17 +25,16 @@ Website: built separately by Gaurav.
 
 ## Next
 
-1. Build and install the first APK, even with only the start screen
-2. Parts 5 and 4, then walk one route 5 times
-3. Parts 6, 7 and 8
-4. Parts 9 and 10
-5. Parts 12, 11, 13 and 14, as time allows
+1. Parts 5 and 4, then walk one route 5 times
+2. Parts 6, 7 and 8
+3. Parts 9 and 10
+4. Parts 12, 11, 13 and 14, as time allows
 
 Prototype round ends 20 December 2026.
 
 ## Not tested yet
 
-- Anything on a real phone
+- Anything on a real phone except opening the app
 - GPS beside tall towers
 - Hindi voice
 - Signs in poor light
@@ -46,3 +45,4 @@ Prototype round ends 20 December 2026.
 | Date | Change |
 |---|---|
 | 17 Dec | New start: location maths with tests, emerald icon, build moved to Node 24, Android project regenerated to match Capacitor 9 (Android 8 and newer) |
+| 17 Dec | First APK built by GitHub Actions and opened on Kunal's phone |
