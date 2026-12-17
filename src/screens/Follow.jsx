@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track, Guide, metres, bearing } from '../lib/geo.js';
-import { getTrail, getMedia } from '../lib/trails.js';
+import { getTrail, getMedia, saveTrail, me as myId } from '../lib/trails.js';
+import { secondPersonCheck, addCheck } from '../lib/checks.js';
 import { defaultSource, openMaps } from '../lib/walk.js';
 import { get, set } from '../lib/db.js';
 import { speak, buzz } from '../lib/device.js';
@@ -23,12 +24,13 @@ export default function Follow({ id, back, arrived }) {
   const [course, setCourse] = useState(null);    // direction of movement, when there is no compass
   const [lang, setLang] = useState('en');       // en, hi or off
   const [photo, setPhoto] = useState(null);      // { src, at, note } shown full screen
-  const track = useRef(new Track()), guide = useRef(null), prev = useRef(null), said = useRef(new Map());
+  const track = useRef(new Track()), guide = useRef(null), prev = useRef(null), said = useRef(new Map()), raw = useRef([]);
   useEffect(() => { get('voice', 'en').then(setLang); }, []);
   const pickLang = (l) => { setLang(l); set('voice', l); said.current = new Map(); };
 
   useEffect(() => { getTrail(id).then((t) => { setTrail(t); if (t) { guide.current = new Guide(t.line); setSource(t.demo ? 'demo' : defaultSource); } }); }, [id]);
   const live = useLive(source, (f) => {
+    raw.current.push(f);
     const n = track.current.add(f); if (!n || !guide.current) return;
     setMe(n); setG(guide.current.update(n));
     if (prev.current && metres(prev.current, n) > 3) { setCourse(bearing(prev.current, n)); prev.current = n; } else if (!prev.current) prev.current = n;
@@ -46,6 +48,13 @@ export default function Follow({ id, back, arrived }) {
     speak(c.text, lang);
     if (c.key === 'lost') buzz('wrong'); else if (c.key === 'arrived') buzz('right');
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** At the end: a walk by someone other than the maker is the second-person check. */
+  async function finish() {
+    const r = secondPersonCheck(trail, await myId(), raw.current, live.steps.current, Date.now(), { pretend: source === 'demo' });
+    if (r.counted) await saveTrail(addCheck(trail, r.check));
+    arrived(trail.id);
+  }
 
   /** The photo a rider most needs: the next stop ahead, or the one nearest the path when lost. */
   async function showPhoto() {
@@ -90,7 +99,7 @@ export default function Follow({ id, back, arrived }) {
         {heading == null && <p className="muted small">No compass yet: the radar turns once you start walking.</p>}
         {notStarted && toGate > 40 && <button className="big" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>Ride to the gate with Google Maps</button>}
         {(trail.stops || []).length > 0 && !g?.arrived && <button className="big" onClick={showPhoto}>Show me a photo</button>}
-        {g?.arrived ? <button className="big go" onClick={() => arrived(trail.id)}>I'm at the entrance</button> : <Accuracy live={live} />}
+        {g?.arrived ? <button className="big go" onClick={finish}>I'm at the entrance</button> : <Accuracy live={live} />}
         <div className="voice" role="group" aria-label="Voice">
           <span className="muted small">Voice</span>
           {[['en', 'English'], ['hi', 'हिंदी'], ['off', 'Off']].map(([k, label]) => <button key={k} className={`chip ${lang === k ? 'chip-on' : ''}`} aria-pressed={lang === k} onClick={() => pickLang(k)}>{label}</button>)}

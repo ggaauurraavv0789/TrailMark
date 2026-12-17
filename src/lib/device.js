@@ -23,6 +23,9 @@ export async function shareBundle(bundle, fileName) {
     await Share.share({ title: 'TRAILMARK trails', files: [uri] }); return;
   }
   const file = new File([json], fileName, { type: 'application/json' });
-  if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'TRAILMARK trails' }); return; }
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'TRAILMARK trails' }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }   // refused (for example, no recent tap): download instead
+  }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = fileName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }

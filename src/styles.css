@@ -107,3 +107,4 @@ h2 { font-size:1.1rem; }
 .sign-result { padding:14px 16px; border-radius:var(--r); border:2px solid var(--line); background:var(--slate); }
 .sign-right { border-color:var(--emerald); } .sign-wrong { border-color:var(--danger); } .sign-unsure { border-color:var(--warn); }
 .sign-result b { font-size:1.25rem; }
+.file-btn { display:flex; align-items:center; justify-content:center; text-align:center; }
