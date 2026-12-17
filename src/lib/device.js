@@ -6,7 +6,7 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 const native = Capacitor.isNativePlatform();
 export async function deviceInfo() {
-  try { const i = await Device.getInfo(); const s = `${i.manufacturer || ''} ${i.name || ''} ${i.model || ''}`; return { label: s.trim(), brand: /iqoo/i.test(s) ? 'iQOO' : i.manufacturer || '' }; } catch { return { label: '', brand: '' }; }
+  try { const i = await Device.getInfo(); const s = `${i.manufacturer || ''} ${i.name || ''} ${i.model || ''}`; const os = i.osVersion ? `${i.operatingSystem === 'android' ? 'Android' : i.operatingSystem} ${i.osVersion}` : ''; return { label: s.trim(), brand: /iqoo/i.test(s) ? 'iQOO' : i.manufacturer || '', os }; } catch { return { label: '', brand: '', os: '' }; }
 }
 export async function speak(text, lang) {
   const l = lang === 'hi' ? 'hi-IN' : 'en-IN';
