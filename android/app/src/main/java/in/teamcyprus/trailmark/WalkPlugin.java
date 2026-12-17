@@ -19,6 +19,7 @@ import android.os.Bundle;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.WindowManager;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -49,10 +50,26 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
     private final float[] upright = new float[9];
     private final float[] angles = new float[3];
 
+    // When on, the phone's Back button is sent to the screen as a "back" event instead of closing the app.
+    private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            notifyListeners("back", new JSObject());
+        }
+    };
+
     @Override
     public void load() {
         locations = (LocationManager) getContext().getSystemService(Context.LOCATION_SERVICE);
         sensors = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+        getActivity().runOnUiThread(() -> getActivity().getOnBackPressedDispatcher().addCallback(getActivity(), back));
+    }
+
+    @PluginMethod
+    public void guardBack(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> back.setEnabled(on));
+        call.resolve();
     }
 
     private boolean has(String permission) {

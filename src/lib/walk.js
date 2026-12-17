@@ -80,3 +80,11 @@ export async function locationState(source) {
     const s = await navigator.permissions?.query({ name: 'geolocation' }); return s?.state || 'prompt';
   } catch { return 'prompt'; }
 }
+
+/** While on, the phone's Back button calls `onBack` instead of closing the app. Returns a function that turns it off. */
+export function guardBack(onBack) {
+  if (!native) return () => {};
+  const h = Walk.addListener('back', onBack);
+  Walk.guardBack({ on: true }).catch(() => {});
+  return () => { Walk.guardBack({ on: false }).catch(() => {}); h.then((x) => x.remove()); };
+}

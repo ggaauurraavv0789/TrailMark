@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track } from '../lib/geo.js';
 import { get, set } from '../lib/db.js';
 import { deviceInfo } from '../lib/device.js';
-import { startWalk, locationState, openSettings, openLocationSettings, defaultSource, native, DEMO_SPEEDUP } from '../lib/walk.js';
+import { startWalk, guardBack, locationState, openSettings, openLocationSettings, defaultSource, native, DEMO_SPEEDUP } from '../lib/walk.js';
 import { WALKS, READY_M, accState, testResult, reportText } from '../lib/gpstest.js';
 import WalkMap, { WALK_COLOURS } from '../WalkMap.jsx';
 
@@ -35,6 +35,9 @@ export default function GpsTest({ onBack }) {
   const stopRef = useRef(null), recRef = useRef(null), stepsRef = useRef(null), savedAt = useRef(0);
 
   useEffect(() => { deviceInfo().then(setDevice); }, []);
+  // The phone's Back button goes through leave(), so a walk is never lost by accident.
+  const leaveRef = useRef(null);
+  useEffect(() => guardBack(() => leaveRef.current?.()), []);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
   // Load saved walks and check permission whenever the source changes.
@@ -87,6 +90,15 @@ export default function GpsTest({ onBack }) {
     }
     await set(key(source) + ':current', null);
   }
+  async function leave() {
+    const r = recRef.current;
+    if (r) {
+      if (!window.confirm(`Walk ${r.slot + 1} is still recording. Stop it, save it and leave?\n\nTap Cancel to keep walking.`)) return;
+      await stop(true);
+    }
+    onBack();
+  }
+  leaveRef.current = leave;
   async function clearAll() {
     if (!window.confirm('Delete all walks of this test and start again?')) return;
     const next = empty(); setWalks(next); setRedo(null); await set(key(source), next);
@@ -108,7 +120,7 @@ export default function GpsTest({ onBack }) {
   return (
     <main className="screen">
       <header className="bar">
-        <button className="link" onClick={onBack} disabled={!!rec}>← Back</button>
+        <button className="link" onClick={leave}>← Back</button>
         <h1>GPS test</h1>
         {source === 'demo' && <span className="badge">DEMO</span>}
       </header>
