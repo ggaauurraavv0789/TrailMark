@@ -39,6 +39,12 @@ test('shared text has the numbers but no coordinates', () => {
   expect(text).not.toMatch(/23\.0|72\.5/);            // the demo route's own position
 });
 
+test('shared text names the location provider', () => {
+  const walks = [walk(1), walk(2)].map((w) => ({ ...w, provider: 'fused' }));
+  expect(reportText({ walks, source: 'phone' })).toMatch(/Source: phone GPS, fused provider/);
+  expect(reportText({ walks: [walk(1), walk(2)], source: 'phone' })).toMatch(/provider not recorded/);
+});
+
 test('demo results are labelled', () => {
   expect(reportText({ walks: [walk(1), walk(2)], source: 'demo' })).toMatch(/DEMO ONLY/);
 });

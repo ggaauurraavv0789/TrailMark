@@ -69,20 +69,20 @@ export default function GpsTest({ onBack }) {
     setRec({ ...r });
     if (Date.now() - savedAt.current > 3000) {  // keep the walk safe in case the app is closed
       savedAt.current = Date.now();
-      set(key(source) + ':current', { slot: r.slot, walk: { raw: r.raw, steps: r.steps, startedAt: r.startedAt } });
+      set(key(source) + ':current', { slot: r.slot, walk: { raw: r.raw, steps: r.steps, startedAt: r.startedAt, provider: r.provider } });
     }
   }
 
   const nextSlot = redo ?? walks?.findIndex((w) => !w);
   function start() {
     if (nextSlot == null || nextSlot < 0) return;
-    recRef.current = { slot: nextSlot, raw: [], track: new Track(), startedAt: Date.now(), steps0: stepsRef.current, steps: stepsRef.current != null ? 0 : null };
+    recRef.current = { slot: nextSlot, raw: [], track: new Track(), startedAt: Date.now(), provider: sensors?.provider ?? null, steps0: stepsRef.current, steps: stepsRef.current != null ? 0 : null };
     setRec({ ...recRef.current }); stopRef.current?.go?.();
   }
   async function stop(keep = true) {
     const r = recRef.current; recRef.current = null; setRec(null);
     if (keep && r) {
-      const next = [...walks]; next[r.slot] = { raw: r.raw, steps: r.steps, startedAt: r.startedAt, endedAt: Date.now() };
+      const next = [...walks]; next[r.slot] = { raw: r.raw, steps: r.steps, startedAt: r.startedAt, endedAt: Date.now(), provider: r.provider };
       setWalks(next); setRedo(null); await set(key(source), next);
     }
     await set(key(source) + ':current', null);

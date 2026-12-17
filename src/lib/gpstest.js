@@ -52,7 +52,9 @@ export function reportText({ walks, device = {}, source = 'phone', date = new Da
     lines.push('Limits: good up to 8 m, usable up to 15 m (90% of points)');
   }
   lines.push(`Phone: ${device.label || 'unknown'}${device.os ? ` (${device.os})` : ''}`);
-  lines.push(`Source: ${source === 'phone' ? 'phone GPS' : source === 'browser' ? 'browser GPS' : 'demo'}`);
+  const providers = [...new Set(walks.filter(Boolean).map((w) => w.provider).filter(Boolean))];
+  const via = providers.length ? `${providers.join(' and ')} provider` : 'provider not recorded';
+  lines.push(`Source: ${source === 'phone' ? `phone GPS, ${via}` : source === 'browser' ? 'browser GPS' : 'demo'}`);
   lines.push(`Date: ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`);
   lines.push('');
   stats.forEach((s, i) => {
