@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { listTrails } from '../lib/trails.js';
+import { ensureDemoTrail } from '../lib/demo.js';
 import { trailLength, metresText, isChecked } from '../lib/format.js';
 
 export default function Home({ go }) {
@@ -27,6 +28,7 @@ export default function Home({ go }) {
       <section className="home-tools">
         <button className="big go" onClick={() => go('record')}>Record a trail</button>
         <button className="big" onClick={() => go('gps')}>GPS test</button>
+        <button className="big" onClick={async () => go('trail', await ensureDemoTrail())}>Try the demo trail</button>
         <p className="muted small">Walk one route 5 times to see how well GPS works there.</p>
       </section>
     </main>

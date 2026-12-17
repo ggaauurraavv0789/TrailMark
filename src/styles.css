@@ -85,3 +85,10 @@ h2 { font-size:1.1rem; }
 .checks .pass { color:var(--emerald); } .checks .fail { color:var(--danger); } .checks .skip { color:var(--muted); }
 .err { color:var(--danger); }
 .stops .note { width:110px; font:inherit; font-size:.8rem; color:var(--text); background:var(--slate); border:1px solid var(--line); border-radius:8px; padding:6px; margin-top:4px; min-height:36px; }
+.radar { width:100%; height:min(58vh, 460px); display:block; background:var(--slate); border-radius:var(--r); border:1px solid var(--line); }
+.say { padding:14px 16px; border-radius:var(--r); background:var(--slate); border:2px solid var(--line); }
+.say-big { font-size:1.6rem; font-weight:750; line-height:1.15; }
+.say-small { color:var(--muted); margin-top:4px; }
+.say-lost { border-color:var(--warn); } .say-lost .say-big { color:var(--warn); }
+.say-done { border-color:var(--emerald); } .say-done .say-big { color:var(--emerald); }
+.follow .acc { padding:10px 14px; } .follow .acc-num { font-size:1.4rem; }

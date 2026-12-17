@@ -2,6 +2,7 @@
 // 'phone' (WalkPlugin.java), 'browser' (navigator.geolocation) or 'demo' (pretend walk from sim.js).
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { fakeWalk, demoLine } from './sim.js';
+import { Line, bearing } from './geo.js';
 
 const Walk = registerPlugin('Walk');
 export const native = Capacitor.isNativePlatform();
@@ -50,6 +51,7 @@ function startBrowser(on) {
 // Pretend GPS: a fresh noisy walk of the demo route each time, played 5 times faster than real life.
 let demoRun = 0;
 export const DEMO_SPEEDUP = 5;
+const demo = new Line(demoLine);
 function startDemo(on) {
   const t0 = Date.now();
   let i = 0, n = 0, steps = 0, path = null, timer;
@@ -59,7 +61,8 @@ function startDemo(on) {
     const p = path[Math.min(i++, path.length - 1)];
     if (i <= path.length) { steps += 2; on.steps?.(steps); }
     on.fix?.({ ...p, t: t0 + n++ * 1000 });
-    on.heading?.((i * 3) % 360);
+    const ahead = demo.at(Math.min(demo.len, Math.max(0, i - 1) * 1.3 + 6)), here = demo.at(Math.max(0, i - 1) * 1.3);
+    on.heading?.(bearing(here, ahead));   // the demo walker faces along the route
   };
   timer = setInterval(tick, 1000 / DEMO_SPEEDUP);
   const stop = () => clearInterval(timer);

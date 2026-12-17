@@ -25,6 +25,7 @@ export default function TrailDetails({ id, go, back }) {
         <dt>State</dt><dd>{t.demo ? 'Demo trail, made up for showing the app' : isChecked(t) ? 'Checked by a second person' : 'New: not yet checked by a second person'}</dd>
         <dt>Made</dt><dd>{dateText(t.createdAt)}{t.makerName ? ` by ${t.makerName}` : ''}</dd>
       </dl>
+      <button className="big go" onClick={() => go('follow', t.id)}>Follow this trail</button>
       <button className="link danger" onClick={remove}>Delete this trail</button>
     </main>
   );
