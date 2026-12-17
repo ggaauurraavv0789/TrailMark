@@ -3,7 +3,8 @@ import { Track, simplify, realWalk } from '../lib/geo.js';
 import { saveTrail, saveMedia, privacyProblem, me, listGates } from '../lib/trails.js';
 import { checkCode } from '../lib/gatecode.js';
 import { uid } from '../lib/db.js';
-import { defaultSource, DEMO_SPEEDUP } from '../lib/walk.js';
+import { defaultSource, DEMO_SPEEDUP, scanWifi } from '../lib/walk.js';
+import { scramble } from '../lib/wifi.js';
 import { useLive } from '../lib/useLive.js';
 import { useBack } from '../lib/useBack.js';
 import { metresText } from '../lib/format.js';
@@ -59,7 +60,8 @@ export default function Record({ back, done }) {
     startWalk();
   }
   function startWalk() {
-    rec.current = { track: new Track(), raw: [], startedAt: Date.now(), steps0: live.steps.current };
+    rec.current = { track: new Track(), raw: [], startedAt: Date.now(), steps0: live.steps.current, wifi: {} };
+    const r0 = rec.current; scanWifi(source).then((w) => { r0.wifi.gate = w; });
     setStops([]); setStep('walk'); live.go();
   }
   const stepsNow = () => { const r = rec.current; return r && live.steps.current != null ? live.steps.current - (r.steps0 ?? 0) : null; };
@@ -68,7 +70,7 @@ export default function Record({ back, done }) {
     const sign = [...new Set(places(text || '').map(signName))].slice(0, 2).join(' · ');
     setStops((s) => [...s, { id: uid(), at: Math.round(r.track.length), photo, sign, note: '' }]);
   }
-  function arrive() { setStep('review'); }
+  function arrive() { const r = rec.current; if (r) scanWifi(source).then((w) => { r.wifi.tower = w; }); setStep('review'); }
 
   async function save() {
     const r = rec.current; setError('');
@@ -84,6 +86,7 @@ export default function Record({ back, done }) {
         createdBy: by, createdAt: Date.now(), demo: source === 'demo',
         proof: { gate: gateProof, steps: stepsNow(), secs: Math.round((Date.now() - r.startedAt) / 1000), checks: realWalk(r.raw, stepsNow()), raw: r.raw },
         checks: [],
+        wifi: { gate: await scramble(r.wifi.gate, id), tower: await scramble(r.wifi.tower, id) },
       };
       await saveTrail(t); rec.current = null; done(id);
     } catch (e) { setError(e.message); }

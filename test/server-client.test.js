@@ -48,7 +48,7 @@ test('upload sends the trail without the raw GPS, uploads each photo, checks the
 
 test('a check walk goes to the server, which decides', async () => {
   expect(await server.submitCheck('a1', [{ lat: 1, lng: 2, acc: 5, t: 1 }], 10)).toEqual({ ok: true, cover: 0.9 });
-  expect(calls.at(-1)).toEqual(['invoke', 'submit-check', { assignment_id: 'a1', raw: [{ lat: 1, lng: 2, acc: 5, t: 1 }], steps: 10 }]);
+  expect(calls.at(-1)).toEqual(['invoke', 'submit-check', { assignment_id: 'a1', raw: [{ lat: 1, lng: 2, acc: 5, t: 1 }], steps: 10, wifi: null }]);
 });
 
 test('points come from the server view', async () => { expect(await server.points()).toEqual({ released: 15, locked: 10 }); });

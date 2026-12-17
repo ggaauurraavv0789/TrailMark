@@ -67,6 +67,17 @@ test('submit-check: a walk somewhere else fails and the maker gets no points', a
   expect((await as('maker', "select state from points_ledger where trail_id = 'trail-f002' and reason = 'trail_checked'"))[0].state).toBe('cancelled');
 });
 
+test('submit-check: different Wi-Fi is noted but never fails an honest walk', async () => {
+  const h = (n) => Array.from({ length: 4 }, (_, i) => (n * 10 + i).toString(16).padStart(12, '0'));
+  await shareTrail('trail-f003', { proof: { wifi: { gate: h(1), tower: h(2) } } });
+  await assign({ trail_id: 'trail-f003' }, deps('maker'));
+  const a = await openAssignment('trail-f003');
+  const r = await submit({ assignment_id: a.id, ...walk(5), wifi: { gate: h(7), tower: [...h(8), 'not a hash'] } }, deps(a.checker === U.rider2 ? 'rider2' : 'maker'));
+  expect(r.body.ok).toBe(true);
+  const saved = (await as('server', 'select result from check_assignments where id = $1', [a.id]))[0].result;
+  expect(JSON.stringify(saved)).toMatch(/does not count against you/);
+});
+
 test('gate-register refuses private details and returns a secret once', async () => {
   expect((await registerGate({ place: 'Green Park', gate: 'Flat 402' }, deps('rider3'))).status).toBe(400);
   const r = await registerGate({ place: 'Green Park', gate: 'Gate 2' }, deps('rider3'));

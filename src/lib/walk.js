@@ -93,4 +93,6 @@ export function guardBack(onBack) {
 }
 
 /** Keeps the screen on (guard screen). */
+/** Nearby Wi-Fi routers [{ bssid, level }], or [] in a browser, the demo, or when the phone gives nothing. */
+export const scanWifi = (source) => (native && source === 'phone' ? Walk.wifiScan().then((r) => r.list || []).catch(() => []) : Promise.resolve([]));
 export const keepAwake = (on) => (native ? Walk.keepAwake({ on }).catch(() => {}) : Promise.resolve());

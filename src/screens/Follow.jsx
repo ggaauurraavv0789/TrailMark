@@ -6,7 +6,8 @@ import { LIMITS } from '../lib/limits.js';
 import { findRoute } from '../lib/route.js';
 import { serverReady, submitCheck } from '../lib/server.js';
 import { secondPersonCheck, addCheck } from '../lib/checks.js';
-import { defaultSource, openMaps } from '../lib/walk.js';
+import { defaultSource, openMaps, scanWifi } from '../lib/walk.js';
+import { scramble } from '../lib/wifi.js';
 import { get, set } from '../lib/db.js';
 import { speak, buzz } from '../lib/device.js';
 import { cue } from '../lib/voice.js';
@@ -37,13 +38,14 @@ export default function Follow({ id, back, arrived, other }) {
   const [others, setOthers] = useState([]);       // other trails to the same tower, for when the path is closed
   useEffect(() => { myId().then(setWho); }, []);
   useEffect(() => { if (trail) listTrails().then((all) => setOthers(all.filter((x) => x.id !== trail.id && x.tower === trail.tower && x.place === trail.place))); }, [trail?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const track = useRef(new Track()), guide = useRef(null), prev = useRef(null), said = useRef(new Map()), raw = useRef([]);
+  const track = useRef(new Track()), guide = useRef(null), prev = useRef(null), said = useRef(new Map()), raw = useRef([]), wifiGate = useRef(null);
   useEffect(() => { get('voice', 'en').then(setLang); }, []);
   const pickLang = (l) => { setLang(l); set('voice', l); said.current = new Map(); };
 
   useEffect(() => { getTrail(id).then((t) => { setTrail(t); if (t) { guide.current = new Guide(t.line); setSource(t.demo ? 'demo' : defaultSource); } }); }, [id]);
   const live = useLive(source, (f) => {
     raw.current.push(f);
+    if (raw.current.length === 1) wifiGate.current = scanWifi(source); // routers near the start, as a supporting signal
     const n = track.current.add(f); if (!n || !guide.current) return;
     setMe(n); setG(guide.current.update(n));
     if (prev.current && metres(prev.current, n) > 3) { setCourse(bearing(prev.current, n)); prev.current = n; } else if (!prev.current) prev.current = n;
@@ -64,11 +66,13 @@ export default function Follow({ id, back, arrived, other }) {
 
   /** At the end: a walk by someone other than the maker is the second-person check. */
   async function finish() {
-    const r = secondPersonCheck(trail, await myId(), raw.current, live.steps.current, Date.now(), { pretend: source === 'demo' });
+    const [g0, t0] = await Promise.all([wifiGate.current || [], scanWifi(source)]);
+    const wifi = { gate: await scramble(g0, trail.id), tower: await scramble(t0, trail.id) };
+    const r = secondPersonCheck(trail, await myId(), raw.current, live.steps.current, Date.now(), { pretend: source === 'demo', wifi });
     let t = r.counted && !detour?.points ? addCheck(trail, r.check) : trail;
     // A check the server gave you: the server reruns it and settles the points.
     if (serverReady && trail.checkAssignment && source !== 'demo' && !detour?.points) {
-      try { const s = await submitCheck(trail.checkAssignment, raw.current, live.steps.current); t = { ...t, serverCheck: { ok: s.ok, cover: s.cover, at: Date.now() }, checkAssignment: null }; }
+      try { const s = await submitCheck(trail.checkAssignment, raw.current, live.steps.current, wifi); t = { ...t, serverCheck: { ok: s.ok, cover: s.cover, at: Date.now() }, checkAssignment: null }; }
       catch (e) { t = { ...t, serverCheck: { error: e.message, at: Date.now() } }; }
     }
     if (t !== trail) await saveTrail(t);

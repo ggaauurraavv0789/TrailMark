@@ -14,6 +14,8 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.location.LocationRequest;
 import android.net.Uri;
+import android.net.wifi.ScanResult;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
@@ -21,6 +23,7 @@ import android.provider.Settings;
 import android.view.WindowManager;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -232,6 +235,32 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
             if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         });
+    }
+
+    /**
+     * Nearby Wi-Fi routers: hardware id (BSSID) and signal only, never network names.
+     * Returns the phone's latest scan and asks for a fresh one. Empty if Wi-Fi or location is off or refused.
+     */
+    @PluginMethod
+    public void wifiScan(PluginCall call) {
+        JSArray list = new JSArray();
+        try {
+            WifiManager wifi = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wifi != null && has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                wifi.startScan(); // may be skipped by Android's limit of 4 scans in 2 minutes; the last results are still used
+                for (ScanResult r : wifi.getScanResults()) {
+                    JSObject o = new JSObject();
+                    o.put("bssid", r.BSSID);
+                    o.put("level", r.level);
+                    list.put(o);
+                }
+            }
+        } catch (SecurityException e) {
+            // No permission: return an empty list, Wi-Fi is only a supporting signal.
+        }
+        JSObject out = new JSObject();
+        out.put("list", list);
+        call.resolve(out);
     }
 
     /** Keeps the screen on without GPS, for the guard's gate code screen. */

@@ -56,7 +56,7 @@ const toBlob = async (v) => (typeof v === 'string' ? (await fetch(v)).blob() : v
 export async function uploadTrail(t) {
   const c = await sb(), u = await user(); if (!u) throw new Error('Sign in first');
   const row = { id: t.id, place: t.place, gate: t.gate, tower: t.tower, line: t.line, stops: t.stops || [], inside: t.inside || [],
-    proof: t.proof ? { gate: t.proof.gate ?? null, steps: t.proof.steps, secs: t.proof.secs, checks: t.proof.checks } : null };
+    proof: t.proof ? { gate: t.proof.gate ?? null, steps: t.proof.steps, secs: t.proof.secs, checks: t.proof.checks, wifi: t.wifi ?? null } : null };
   const existing = must(await c.from('trails').select('id, owner').eq('id', t.id).maybeSingle());
   if (existing && existing.owner !== u.id) throw new Error('Someone else already shared this trail');
   if (existing) must(await c.from('trails').update({ place: row.place, gate: row.gate, tower: row.tower, stops: row.stops, inside: row.inside }).eq('id', t.id));
@@ -81,7 +81,7 @@ export async function downloadTrail(row, assignmentId = null) {
   for (const s of row.stops || []) if (s.photo) await getOrFetch(c, row.id, s.photo, false);
   for (const x of row.inside || []) if (x.media) await getOrFetch(c, row.id, x.media, x.kind === 'clip');
   const t = { id: row.id, place: row.place, gate: row.gate, tower: row.tower, line: row.line, stops: row.stops, inside: row.inside,
-    createdBy: row.owner === u?.id ? await me() : row.owner, createdAt: Date.parse(row.created_at) || Date.now(), checks: [], fromServer: true, checkAssignment: assignmentId };
+    createdBy: row.owner === u?.id ? await me() : row.owner, createdAt: Date.parse(row.created_at) || Date.now(), checks: [], wifi: row.proof?.wifi ?? null, fromServer: true, checkAssignment: assignmentId };
   return saveTrail(t);
 }
 async function getOrFetch(c, trailId, id, isClip) {
@@ -91,8 +91,8 @@ async function getOrFetch(c, trailId, id, isClip) {
 }
 
 /** Sends the walk for a check the server gave you. The server decides the result. */
-export async function submitCheck(assignmentId, raw, steps) {
-  return must(await (await sb()).functions.invoke('submit-check', { body: { assignment_id: assignmentId, raw, steps } }));
+export async function submitCheck(assignmentId, raw, steps, wifi = null) {
+  return must(await (await sb()).functions.invoke('submit-check', { body: { assignment_id: assignmentId, raw, steps, wifi } }));
 }
 
 /** Registers a gate on the server; returns the secret for the guard screen. */
