@@ -101,6 +101,18 @@ test('reports: fixed choices only, and nobody confirms their own', async () => {
 });
 
 test('only the owner of a trail can upload its photos', async () => {
-  await as('maker', "insert into storage.objects (bucket_id, name) values ('trail-media', 'trail-0001/photo-1')");
-  await expect(as('rider2', "insert into storage.objects (bucket_id, name) values ('trail-media', 'trail-0001/fake')")).rejects.toThrow(/row-level security/);
+  await as('maker', "insert into storage.objects (bucket_id, name) values ('trail-media', 'trail-0030/photo-1')");
+  await expect(as('rider2', "insert into storage.objects (bucket_id, name) values ('trail-media', 'trail-0030/fake')")).rejects.toThrow(/row-level security/);
+});
+
+test('the owner can replace files only while the trail is new', async () => {
+  const replace = (who, name) => as(who, "update storage.objects set owner = auth.uid() where bucket_id = 'trail-media' and name = $1 returning id", [name]);
+  expect((await replace('maker', 'trail-0030/photo-1')).length).toBe(1);        // new: allowed (an upload with upsert)
+  expect((await replace('rider2', 'trail-0030/photo-1')).length).toBe(0);       // not theirs
+  await as('server', "insert into storage.objects (bucket_id, name) values ('trail-media', 'trail-0001/photo-1')");
+  expect((await as('maker', "select status from trails where id = 'trail-0001'"))[0].status).toBe('checked');
+  expect((await replace('maker', 'trail-0001/photo-1')).length).toBe(0);        // checked: frozen
+  await expect(as('maker', "insert into storage.objects (bucket_id, name) values ('trail-media', 'trail-0001/photo-2')")).rejects.toThrow(/row-level security/);
+  expect((await as('maker', "delete from storage.objects where name = 'trail-0001/photo-1' returning id")).length).toBe(0);
+  expect((await as('maker', "delete from storage.objects where name = 'trail-0030/photo-1' returning id")).length).toBe(1);
 });
