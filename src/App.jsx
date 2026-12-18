@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Splash from './Splash.jsx';
 import Home from './screens/Home.jsx';
 import GpsTest from './screens/GpsTest.jsx';
 import TrailDetails from './screens/TrailDetails.jsx';
@@ -11,6 +12,11 @@ import Account from './screens/Account.jsx';
 
 // One screen at a time. `go(name, id)` opens a screen, `home()` returns to the trail list.
 export default function App() {
+  const [intro, setIntro] = useState(true);
+  return <>{intro && <Splash onDone={() => setIntro(false)} />}<Screens /></>;
+}
+
+function Screens() {
   const [at, setAt] = useState({ name: 'home' });
   const go = (name, id, extra) => setAt({ name, id, extra });
   const home = () => setAt({ name: 'home' });
