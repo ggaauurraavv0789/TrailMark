@@ -74,7 +74,7 @@ block  { id, place, pos, reason, by, at, confirmedBy: [], clearedAt }
 
 ## Screens
 
-`App.jsx` holds one screen at a time: Home (trail list, Record, GPS test, Open a shared trail, Try the demo trail), GPS test, Record, Trail details, Follow (radar), At the tower (`Inside.jsx`), 3D view, Guard (gate code) and Account (sign-in, points, checks for you). On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
+On every start `Splash.jsx` plays a short logo animation (about 4 seconds, 0.9 seconds with reduced motion, tap to skip) over the app. `App.jsx` holds one screen at a time: Home (a card with Record and Try the demo trail, the trail list, then tools: GPS test, Open a shared trail, Guard screen, Account), GPS test, Record, Trail details, Follow (radar), At the tower (`Inside.jsx`), 3D view, Guard (gate code) and Account (sign-in, points, checks for you). On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
 
 `useLive(source, onFix)` starts GPS for a screen, handles permission (`Permission.jsx`) and stops when the screen closes.
 
@@ -158,4 +158,4 @@ Known limits: the server trusts the phone's raw GPS, so a determined cheat with 
 
 ## Look
 
-Charcoal and emerald, defined at the top of `src/styles.css`. Emerald means "go" or "checked" only. Font: Schibsted Grotesk. Large buttons (at least 52 px), readable in sunlight, usable with one hand.
+Light theme in forest green and road gold, defined at the top of `src/styles.css`. Maps (radar, walks, 3D view) stay on a dark green background; the path still to walk is gold. Logo (house, road and rider) and wordmark in `src/brand/Logo.jsx`, line icons in `src/brand/Icons.jsx`; the same logo is the app icon. Fonts: Montserrat for headings, Schibsted Grotesk for text. Large buttons (at least 52 px), readable in sunlight, usable with one hand.

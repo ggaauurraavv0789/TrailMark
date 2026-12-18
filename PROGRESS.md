@@ -59,3 +59,4 @@ Prototype round ends 20 December 2026.
 | 18 Dec | next branch: limits file, saved trails, home, record, radar and follow, voice, tower clip and sign check, file sharing and second-person check, path reports. Browser and demo GPS only |
 | 18 Dec | full branch: arrival feedback, clip editing, rerouting over saved paths, gate code, Supabase server with tests, AI clip check, Wi-Fi as a soft signal, 3D view. Browser, demo GPS and fake server only |
 | 18 Dec | full branch fixes: trails and files locked once a check starts, stricter gate code, no points for copied paths or re-uploads, reports through the server with a nearby check, settable Gemini address. Tested with a local database and fake keys only |
+| 18 Dec | full branch: light redesign (theme, logo, splash animation, home screen, app icon). Browser only |
