@@ -13,7 +13,7 @@ export const PHRASES = {
     lost: (where) => `You have left the path. The path is ${WHERE.en[where]}.`,
     arrived: (tower) => `You have arrived at ${tower}.`,
     gate: () => 'Go to the gate first.',
-    start: (tower) => `Follow the green path to ${tower}.`,
+    start: (tower) => `Follow the yellow path to ${tower}.`,
   },
   hi: {
     soon: (side, m) => (side === 'back' ? `${round(m)} मीटर बाद पीछे मुड़ें` : `${round(m)} मीटर बाद ${SIDE.hi[side]} मुड़ें`),
@@ -21,7 +21,7 @@ export const PHRASES = {
     lost: (where) => `आप रास्ते से हट गए हैं। रास्ता ${WHERE.hi[where]} है।`,
     arrived: (tower) => `आप ${tower} पहुँच गए हैं।`,
     gate: () => 'पहले गेट पर जाएँ।',
-    start: (tower) => `हरे रास्ते पर ${tower} तक चलें।`,
+    start: (tower) => `पीले रास्ते पर ${tower} तक चलें।`,
   },
 };
 

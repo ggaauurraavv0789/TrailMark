@@ -6,11 +6,11 @@ export const DEMO_ID = 'demo-trail';
 
 // Simple drawn pictures, clearly marked as demo, instead of real photos.
 const picture = (title, line) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#1B2428"/>` +
-  `<rect x="20" y="20" width="600" height="440" rx="18" fill="none" stroke="#F2B35B" stroke-width="6" stroke-dasharray="18 12"/>` +
-  `<text x="320" y="210" font-family="sans-serif" font-size="52" font-weight="700" fill="#EDF3F1" text-anchor="middle">${title}</text>` +
-  `<text x="320" y="270" font-family="sans-serif" font-size="28" fill="#A6B5B3" text-anchor="middle">${line}</text>` +
-  `<text x="320" y="400" font-family="sans-serif" font-size="30" font-weight="700" fill="#F2B35B" text-anchor="middle">DEMO PHOTO</text></svg>`);
+  `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#14432E"/>` +
+  `<rect x="20" y="20" width="600" height="440" rx="18" fill="none" stroke="#F5B800" stroke-width="6" stroke-dasharray="18 12"/>` +
+  `<text x="320" y="210" font-family="sans-serif" font-size="52" font-weight="700" fill="#FFFFFF" text-anchor="middle">${title}</text>` +
+  `<text x="320" y="270" font-family="sans-serif" font-size="28" fill="#CFE2D7" text-anchor="middle">${line}</text>` +
+  `<text x="320" y="400" font-family="sans-serif" font-size="30" font-weight="700" fill="#F5B800" text-anchor="middle">DEMO PHOTO</text></svg>`);
 
 /** Adds the demo trail if it is missing, and returns its id. */
 export async function ensureDemoTrail() {

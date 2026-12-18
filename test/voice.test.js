@@ -5,7 +5,7 @@ const say = (g, ctx = {}, said = new Map(), lang = 'en') => { const c = cue(g, {
 
 test('says the start once, then each turn once at 35 m and once at the turn', () => {
   const said = new Map();
-  expect(say({ at: 0, turn: { side: 'right', in: 55 } }, {}, said)).toMatch(/Follow the green path/);
+  expect(say({ at: 0, turn: { side: 'right', in: 55 } }, {}, said)).toMatch(/Follow the yellow path/);
   expect(say({ at: 5, turn: { side: 'right', in: 50 } }, {}, said)).toBe(null);
   expect(say({ at: 22, turn: { side: 'right', in: 33 } }, {}, said)).toBe('In 30 metres, turn right');
   expect(say({ at: 25, turn: { side: 'right', in: 30 } }, {}, said)).toBe(null);

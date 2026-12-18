@@ -26,6 +26,7 @@
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/haptics": "^9.0.0",
     "@capacitor/share": "^9.0.2",
+    "@fontsource-variable/montserrat": "^5.3.1",
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
     "@supabase/supabase-js": "^2.120.1",
     "react": "^19.3.1",

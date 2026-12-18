@@ -21,18 +21,18 @@ export default function View3D({ id, back }) {
     const line = (pts, z = 0) => { g.beginPath(); pts.forEach((p, i) => { const q = P({ ...p, z }); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); };
 
     // Ground grid every 10 m, so distance can be judged.
-    const half = Math.ceil(s.span / 20) * 10; g.strokeStyle = '#2E3B40'; g.lineWidth = 1;
+    const half = Math.ceil(s.span / 20) * 10; g.strokeStyle = '#2B5040'; g.lineWidth = 1;
     for (let d = -half; d <= half; d += 10) {
       line([{ x: s.centre.x + d, y: s.centre.y - half }, { x: s.centre.x + d, y: s.centre.y + half }]); g.stroke();
       line([{ x: s.centre.x - half, y: s.centre.y + d }, { x: s.centre.x + half, y: s.centre.y + d }]); g.stroke();
     }
     // Other paths first, the chosen one on top.
     for (const p of [...s.paths].sort((a, b) => a.chosen - b.chosen)) {
-      line(p.pts); g.strokeStyle = p.chosen ? '#34D399' : '#7FB8E6'; g.lineWidth = p.chosen ? 4 : 2.5; g.lineJoin = g.lineCap = 'round';
+      line(p.pts); g.strokeStyle = p.chosen ? '#F5B800' : '#8CC8F0'; g.lineWidth = p.chosen ? 4 : 2.5; g.lineJoin = g.lineCap = 'round';
       g.globalAlpha = p.chosen ? 1 : 0.7; g.stroke(); g.globalAlpha = 1;
     }
     g.font = FONT; g.textAlign = 'center';
-    for (const gt of s.gates) { const q = P(gt.at); g.beginPath(); g.arc(q.x, q.y, 6, 0, 7); g.fillStyle = '#F2B35B'; g.fill(); g.fillText(gt.name, q.x, q.y + 20); }
+    for (const gt of s.gates) { const q = P(gt.at); g.beginPath(); g.arc(q.x, q.y, 6, 0, 7); g.fillStyle = '#FFFFFF'; g.fill(); g.fillText(gt.name, q.x, q.y + 20); }
     // Tower blocks, far ones first. Each face is shaded by which way it points.
     const blocks = s.towers.map((t) => ({ t, b: block(t.at), d: P(t.at).depth })).sort((a, b) => b.d - a.d);
     for (const { t, b } of blocks) {
@@ -40,9 +40,9 @@ export default function View3D({ id, back }) {
       const faces = b.faces.map((f, i) => ({ f, i, d: f.reduce((a, k) => a + pc[k].depth, 0) / 4 })).sort((a, b2) => b2.d - a.d);
       for (const { f, i } of faces) {
         g.beginPath(); f.forEach((k, j) => (j ? g.lineTo(pc[k].x, pc[k].y) : g.moveTo(pc[k].x, pc[k].y))); g.closePath();
-        g.fillStyle = i === 1 ? '#5B6B70' : i % 2 ? '#3E4C50' : '#46565B'; g.fill(); g.strokeStyle = '#A6B5B3'; g.lineWidth = 1; g.stroke();
+        g.fillStyle = i === 1 ? '#3A6B55' : i % 2 ? '#24493A' : '#2F5A47'; g.fill(); g.strokeStyle = '#7FA392'; g.lineWidth = 1; g.stroke();
       }
-      const top = P({ ...t.at, z: 34 }); g.fillStyle = '#EDF3F1'; g.fillText(t.name, top.x, top.y);
+      const top = P({ ...t.at, z: 34 }); g.fillStyle = '#FFFFFF'; g.fillText(t.name, top.x, top.y);
     }
   }, [s, turn, tilt]);
 
@@ -62,7 +62,7 @@ export default function View3D({ id, back }) {
           <button className="big" onClick={() => setTilt((v) => (v > 30 ? 0 : 55))}>{tilt > 30 ? 'Flat' : 'Tilted'}</button>
           <button className="big" onClick={() => setTurn((v) => (v + 45) % 360)}>Turn ⟳</button>
         </div>
-        <p className="muted">Green is this trail, blue are other trails of the same society. Drag to turn. Only recorded paths are shown. Tower blocks sit where paths end; their size and height are not measured.</p>
+        <p className="muted">Gold is this trail, blue are other trails of the same society. Drag to turn. Only recorded paths are shown. Tower blocks sit where paths end; their size and height are not measured.</p>
       </>}
     </main>
   );
