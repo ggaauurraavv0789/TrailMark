@@ -1,6 +1,12 @@
-// What to say while following, in English or Hindi, and when. Each cue is spoken once.
+// What to say while following or riding, in English or Hindi, and when. Each cue is spoken once.
+import { LIMITS as L } from './limits.js';
+
 const SIDE = { en: { left: 'left', right: 'right', back: 'back' }, hi: { left: 'बाएँ', right: 'दाएँ', back: 'पीछे' } };
+const EXIT_HI = ['', 'पहला', 'दूसरा', 'तीसरा', 'चौथा', 'पाँचवाँ', 'छठा'];
 const round = (m) => (m < 20 ? Math.round(m / 5) * 5 : Math.round(m / 10) * 10);
+const RIDE_EN = { left: 'turn left', right: 'turn right', keepLeft: 'keep left', keepRight: 'keep right', back: 'make a U-turn' };
+const RIDE_HI = { left: 'बाएँ मुड़ें', right: 'दाएँ मुड़ें', keepLeft: 'बाएँ रहें', keepRight: 'दाएँ रहें', back: 'यू-टर्न लें' };
+const far = (m, lang) => (m < 1000 ? `${round(m)} ${lang === 'hi' ? 'मीटर दूर' : 'metres away'}` : `${(m / 1000).toFixed(1)} ${lang === 'hi' ? 'किलोमीटर दूर' : 'kilometres away'}`);
 
 export const PHRASES = {
   en: {
@@ -12,6 +18,14 @@ export const PHRASES = {
     arrived: (tower) => `You have arrived at ${tower}.`,
     gate: () => 'Go to the gate first.',
     start: (tower) => `Follow the yellow path to ${tower}.`,
+    rideSoon: (t) => `In ${round(t.in)} metres, ${t.side === 'round' ? `take exit ${t.exit} at the roundabout` : RIDE_EN[t.side]}${t.road && t.side !== 'back' ? ` onto ${t.road}` : ''}`,
+    rideNow: (t) => (t.side === 'round' ? `Take exit ${t.exit} now` : `${RIDE_EN[t.side][0].toUpperCase()}${RIDE_EN[t.side].slice(1)} now`),
+    rideStart: () => 'Follow the yellow route to the gate.',
+    rideBehind: () => 'Turn around. The route starts behind you.',
+    rideNew: () => 'You have left the route. Finding a new one.',
+    rideArrow: (way, m) => `There is no route right now. ${{ around: 'The gate is behind you', ahead: 'The gate is straight ahead', left: 'The gate is on your left', right: 'The gate is on your right' }[way]}, ${far(m, 'en')}.`,
+    rideEnd: (way, m) => `The road ends here. ${{ around: 'The gate is behind you', ahead: 'The gate is straight ahead', left: 'The gate is on your left', right: 'The gate is on your right' }[way]}, ${far(m, 'en')}.`,
+    rideDone: () => "You've reached the gate. Now walking to the tower.",
   },
   hi: {
     soon: (side, m) => (side === 'back' ? `${round(m)} मीटर बाद पीछे मुड़ें` : `${round(m)} मीटर बाद ${SIDE.hi[side]} मुड़ें`),
@@ -22,6 +36,14 @@ export const PHRASES = {
     arrived: (tower) => `आप ${tower} पहुँच गए हैं।`,
     gate: () => 'पहले गेट पर जाएँ।',
     start: (tower) => `पीले रास्ते पर ${tower} तक चलें।`,
+    rideSoon: (t) => `${round(t.in)} मीटर बाद ${t.side === 'round' ? `गोल चक्कर पर ${EXIT_HI[t.exit] || `${t.exit} नंबर का`} रास्ता लें` : `${t.road && t.side !== 'back' ? `${t.road} पर ` : ''}${RIDE_HI[t.side]}`}`,
+    rideNow: (t) => (t.side === 'round' ? `अब ${EXIT_HI[t.exit] || `${t.exit} नंबर का`} रास्ता लें` : `अब ${RIDE_HI[t.side]}`),
+    rideStart: () => 'गेट तक पीले रास्ते पर चलें।',
+    rideBehind: () => 'वापस मुड़ें। रास्ता आपके पीछे से शुरू होता है।',
+    rideNew: () => 'आप रास्ते से हट गए हैं। नया रास्ता ढूँढ रहे हैं।',
+    rideArrow: (way, m) => `अभी कोई रास्ता नहीं मिला। ${{ around: 'गेट आपके पीछे है', ahead: 'गेट सामने है', left: 'गेट आपके बाएँ है', right: 'गेट आपके दाएँ है' }[way]}, ${far(m, 'hi')}।`,
+    rideEnd: (way, m) => `सड़क यहाँ ख़त्म होती है। ${{ around: 'गेट आपके पीछे है', ahead: 'गेट सामने है', left: 'गेट आपके बाएँ है', right: 'गेट आपके दाएँ है' }[way]}, ${far(m, 'hi')}।`,
+    rideDone: () => 'आप गेट पर पहुँच गए हैं। अब टावर तक पैदल चलें।',
   },
 };
 
@@ -49,4 +71,26 @@ export function cue(g, ctx, said, lang = 'en') {
     if (g.turn.in <= 35) return once('soon:' + id, P.soon(g.turn.side, g.turn.in));
   }
   return once('start', P.start(ctx.tower));
+}
+
+/**
+ * The same for Ride mode. r: the result of Ride.update(). ctx: { way: wayWord to the gate, now }.
+ * Like on the trail, each turn is said twice, but earlier because a rider is faster. Without a route the gate's direction is said once a minute.
+ */
+export function rideCue(r, ctx, said, lang = 'en') {
+  if (!r || r.arrived || lang === 'off') return null;
+  const P = PHRASES[lang] || PHRASES.en, now = ctx.now ?? Date.now();
+  const once = (key, text) => (said.has(key) ? null : { key, text });
+  if (r.state === 'asking') return r.off ? once(`ride:new:${r.trip}`, P.rideNew()) : null;
+  if (r.state !== 'route') {
+    const end = r.state === 'end', key = end ? 'ride:end' : 'ride:arrow', text = end ? P.rideEnd : P.rideArrow;
+    return now - (said.get(key) ?? -Infinity) < 60000 ? null : { key, text: text(ctx.way || 'ahead', r.gateFar), repeat: true };
+  }
+  if (r.behind) return once(`ride:behind:${r.trip}`, P.rideBehind());
+  if (r.turn && r.turn.in <= L.rideSoon) {
+    const id = `${r.trip}:${Math.round(r.turn.at)}`;
+    if (r.turn.in <= L.rideNow) return once('ride:now:' + id, P.rideNow(r.turn));
+    return once('ride:soon:' + id, P.rideSoon(r.turn));
+  }
+  return once('ride:start', P.rideStart());
 }

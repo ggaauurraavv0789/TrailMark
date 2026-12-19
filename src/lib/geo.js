@@ -57,12 +57,13 @@ export class Line {
  * shown: where to draw the person (on the route, unless lost or not there yet).
  * back: where to go when lost. Always the nearest place AHEAD of the furthest point walked, never the start again.
  * missed: the number of this missed turn while they walk straight on past it, or 0.
+ * coming: set it when the walk starts a little before the gate. Until they walk on from the gate, no warning about direction.
  * Pass sure: false when the person may be standing still: then no warning starts.
  * wrong: 0, or the number of this wrong-way stretch (1, 2, ...) while they walk back towards the gate.
  * arrived: stays true after arriving, until they are at the gate again.
  */
 export class Guide {
-  constructor(pts) { this.line = new Line(pts); this.turns = this.line.turns(); this.at = 0; this.max = 0; this.bad = 0; this.skip = 0; this.away = 0; this.off = 0; this.lost = this.joined = this.done = false; this.top = null; this.low = 0; this.prog = 0; this.against = 0; this.wrong = 0; this.count = 0; this.missed = this.misses = this.past = 0; this.seen = []; }
+  constructor(pts) { this.line = new Line(pts); this.turns = this.line.turns(); this.at = 0; this.max = 0; this.bad = 0; this.skip = 0; this.away = 0; this.off = 0; this.lost = this.joined = this.done = false; this.top = null; this.low = 0; this.prog = 0; this.against = 0; this.wrong = 0; this.count = 0; this.missed = this.misses = this.past = 0; this.seen = []; this.coming = false; this.least = Infinity; }
   update(p) {
     const line = this.line, c = this.corner(p), lim = Math.max(L.offPathMin, Math.min(L.offPathMax, (p.acc || 5) * L.offPathAccScale)) + (c?.room ?? 0);
     let n = line.near(p, this.at - L.searchBack, this.at + L.searchAhead), jumped = false;
@@ -70,7 +71,8 @@ export class Guide {
     // Near another part of the path: believe it after a few readings, or at once when already lost. Ahead comes first.
     if (this.lost) { const to = ahead.off <= lim ? ahead : any; if (to.off <= lim) { n = to; jumped = true; } }
     else if (n.off > lim && any.off <= lim) { if (++this.skip >= L.rejoinCount) { n = any; jumped = true; } } else this.skip = 0;
-    const still = p.sure === false || p.moving === false;
+    if (this.coming) { const d = metres(p, line.pts[0]); this.least = Math.min(this.least, d); if (d > this.least + L.gateAway) this.coming = false; }
+    const still = p.sure === false || p.moving === false || this.coming;
     this.seen.push({ p, off: any.off }); if (this.seen.length > 60) this.seen.shift();
     if (n.off > lim) {
       if (still || this.alongside(p, n, lim)) { this.off = n.off; return this.result(p, line, ahead); }      // not walking away: no warning starts here
@@ -140,7 +142,7 @@ export class Guide {
       if (now >= this.low + L.wrongWayClear) { this.wrong = this.against = 0; this.top = { at: now, p }; }
       return;
     }
-    if (p.sure === false || p.moving === false) { this.against = 0; this.top = { at: now, p }; return; }                       // standing still is never the wrong way
+    if (p.sure === false || p.moving === false || this.coming) { this.against = 0; this.top = { at: now, p }; return; }                       // standing still is never the wrong way
     const deg = this.angleOff(p), against = deg == null ? null : deg >= L.wrongAngle, back = this.top.at - now;
     this.against = against && now < before ? this.against + 1 : 0;
     const enough = this.against >= L.wrongCount ? L.wrongMin : L.wrongWay;

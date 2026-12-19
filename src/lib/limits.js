@@ -41,6 +41,7 @@ export const LIMITS = {
   sideAngle: 25,         // degrees: closer to the path's direction than this is walking along it
   sideGrow: 6,           // m: getting this much further away in sideSecs is leaving the path
   sideSecs: 8,           // s
+  gateAway: 8,           // m: after a ride, this much further from the gate than their closest means the walk has begun
   arriveLeft: 12,        // m: path left before arriving
   arriveMin: 22,         // m: distance to the tower point that counts as arrived, good GPS
   arriveMax: 30,         // m: same, weak GPS
@@ -62,6 +63,21 @@ export const LIMITS = {
   routeWait: 6,          // s: give up on an answer after this
   routeStray: 25,        // m: this far from the drawn route, a new one is needed
   routeMax: 3,           // a route longer than this many times the straight line (+150 m) is not used
+
+  // Riding to the gate (Ride). No steps here: only GPS speed and movement
+  rideOffer: 150,        // m: further than this from the gate, riding there is offered
+  rideOff: 40,           // m: this far from the road route...
+  rideOffCount: 3,       // ...for this many readings in a row while moving: ask for a new route
+  rideBack: 60,          // m: look this far back on the route; riding back most of it also needs a new route
+  rideAhead: 200,        // m: and this far ahead, for gaps in GPS at road speed
+  ridePassed: 3,         // m: a turn this far behind is done, so the next one is shown
+  rideBehind: 30,        // m: at the start of a route, riding the other way means turn around
+  rideSoon: 200,         // m: speak a turn this early...
+  rideNow: 40,           // m: ...and again this close
+  rideArrive: 30,        // m: this close to the start of the trail is the gate
+  rideArriveCount: 2,    // readings in a row
+  rideEnd: 15,           // m: road left before the route has ended
+  rideEndStray: 80,      // m: going this much further from the gate than where the road ended needs a new route
 
   // Stop photos while following
   stopPopup: 20,         // m: this close to a stop, its photo opens by itself

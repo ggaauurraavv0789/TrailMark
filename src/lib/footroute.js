@@ -5,9 +5,11 @@ import { Line, metres } from './geo.js';
 import { LIMITS as L } from './limits.js';
 
 export const SERVER = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
-let lastAsk = -Infinity;                                  // shared by every screen
+let lastAsk = -Infinity;                                  // shared by every screen, and by Ride mode
+/** The one request every 20 seconds that the whole app may make, walking or riding. */
+export const slot = { free: (t) => t - lastAsk >= L.routeEvery * 1000, take: (t) => { lastAsk = t; } };
 export const resetAsk = () => { lastAsk = -Infinity; };   // for tests
-const spot = (p) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`;
+export const spot = (p) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`;
 
 /** Asks for a walking route. Returns its points, or throws. */
 export async function askRoute(from, to, { fetchFn = fetch, signal } = {}) {
@@ -26,11 +28,11 @@ export class FootRoute {
     const n = this.line?.near(me);
     if (n && n.off <= L.routeStray) return { streets: true, points: [me, ...this.line.pts.filter((_, i) => this.line.s[i] > n.at)] };
     this.line = null;
-    if (online && !this.stop && this.now() - lastAsk >= L.routeEvery * 1000) this.ask(me, to);
+    if (online && !this.stop && slot.free(this.now())) this.ask(me, to);
     return { streets: false, points: [me, to] };
   }
   async ask(me, to) {
-    lastAsk = this.now();
+    slot.take(this.now());
     const c = this.stop = new AbortController(), timer = setTimeout(() => c.abort(), L.routeWait * 1000);
     try {
       const pts = [me, ...await askRoute(me, to, { fetchFn: this.fetchFn, signal: c.signal }), to].filter((p, i, a) => !i || metres(a[i - 1], p) > 0.5);
