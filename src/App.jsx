@@ -10,6 +10,8 @@ import Follow from './screens/Follow.jsx';
 import Inside from './screens/Inside.jsx';
 import Guard from './screens/Guard.jsx';
 import Account from './screens/Account.jsx';
+import Safety from './screens/Safety.jsx';
+import SafetyTest from './screens/SafetyTest.jsx';
 
 // One screen at a time. `go(name, id)` opens a screen, `home()` returns to the trail list.
 export default function App() {
@@ -29,6 +31,8 @@ function Screens() {
     case 'follow': return <Follow key={at.id} id={at.id} back={() => go('trail', at.id)} arrived={(id, extra) => go('inside', id, extra)} other={(id) => go('follow', id)} />;
     case 'inside': return <Inside key={at.id} id={at.id} pretend={!!at.extra?.pretend} fixes={at.extra?.fixes} back={() => go('follow', at.id)} done={(id) => go('trail', id)} />;
     case 'account': return <Account back={home} go={go} />;
+    case 'safety': return <Safety back={home} />;
+    case 'safetytest': return <SafetyTest key={at.id} kind={at.id} back={home} setup={() => go('safety')} />;
     case 'guard': return <Guard back={home} />;
     case 'view3d': return <View3D key={at.id} id={at.id} back={() => go('trail', at.id)} />;
     case 'trail': return <TrailDetails key={at.id} id={at.id} go={go} back={home} />;

@@ -19,6 +19,8 @@ export async function speak(text, lang) {
     else if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = l; const end = new Promise((ok) => { u.onend = u.onerror = ok; }); speechSynthesis.speak(u); await Promise.race([end, limit]); }
   } catch (e) { console.warn('voice', e); }
 }
+/** A long shake, for the Impact check-in countdown. */
+export const shake = () => Haptics.vibrate({ duration: 600 }).catch(() => {});
 export const buzz = (kind) => (kind === 'wrong' ? Haptics.notification({ type: NotificationType.Error }) : kind === 'right' ? Haptics.notification({ type: NotificationType.Success }) : Haptics.impact({ style: ImpactStyle.Light })).catch(() => {});
 export async function shareBundle(bundle, fileName) {
   const json = JSON.stringify(bundle);

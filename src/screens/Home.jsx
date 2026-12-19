@@ -57,7 +57,7 @@ export default function Home({ go }) {
         <button className="tool" onClick={() => go('account')}><IconUser /><span><b>{T('Account, points and checks')}</b><small>{T('Sign in to share trails and earn points')}</small></span><IconChevron /></button>
       </section>
       <p className="foot">Team Cyprus · iQOO Builders Cup 2026</p>
-      {menu && <Menu onClose={() => setMenu(false)} onSample={demo} />}
+      {menu && <Menu onClose={() => setMenu(false)} onSample={demo} go={go} />}
     </main>
   );
 }
