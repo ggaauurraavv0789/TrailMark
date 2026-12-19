@@ -39,6 +39,11 @@ test('turns on only with an address and a key', () => {
   expect(server.serverReady).toBe(true);
 });
 
+test('callers at the same moment share one sign-in client', async () => {
+  const [a, b] = await Promise.all([server.sb(), server.sb(), server.user(), server.onUser(() => {})]);
+  expect(a).toBe(b); expect(calls.filter((c) => c[0] === 'createClient').length).toBe(1);
+});
+
 test('upload sends the trail without the raw GPS, uploads each photo, checks the gate code, then asks for a checker', async () => {
   const photo = await trails.saveMedia('data:image/jpeg;base64,AAAA');
   const r = await server.uploadTrail({ id: 'trail-c001', place: 'Green Park', gate: 'Gate 2', tower: 'Tower B', line: [{ lat: 1, lng: 2 }, { lat: 1, lng: 3 }], stops: [{ id: 's', at: 1, photo }], inside: [], proof: { gate: { code: '123456', at: 5 }, steps: 9, secs: 60, checks: [], raw: [{ lat: 1 }] } });
@@ -102,7 +107,7 @@ test('server reports join the trail on the phone; your own carry this phone\'s i
 
 test('points come from the server view', async () => { expect(await server.points()).toEqual({ released: 15, locked: 10 }); });
 
-test('the clip check is a server call; the app never holds a Gemini key', async () => {
+test('the clip check is a server call; the app never holds the AI key', async () => {
   await server.clipCheck('trail-c001');
   expect(calls.at(-1)).toEqual(['invoke', 'clip-check', { trail_id: 'trail-c001' }]);
   const fs = await import('node:fs');

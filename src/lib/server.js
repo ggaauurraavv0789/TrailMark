@@ -1,6 +1,6 @@
 // The TRAILMARK server (Supabase). Off until VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set at build time.
 // The anon key is the public one Supabase makes for apps; the row rules in supabase/migrations protect the data.
-// Secret keys (service role, Gemini) live only on the server. File sharing works with or without the server.
+// Secret keys (service role, AI model) live only on the server. File sharing works with or without the server.
 import { Capacitor } from '@capacitor/core';
 import { getMedia, putMedia, saveTrail, me } from './trails.js';
 import { mergeReports } from './reports.js';
@@ -11,23 +11,25 @@ const URL_ = import.meta.env?.VITE_SUPABASE_URL, KEY = import.meta.env?.VITE_SUP
 export const serverReady = Boolean(URL_ && KEY);
 export const REDIRECT = 'in.teamcyprus.trailmark://login';
 const native = Capacitor.isNativePlatform();
-let client = null;
+let client = null;   // a promise, so two callers at the same moment share one client and one sign-in listener
 
 export async function sb() {
   if (!serverReady) throw new Error('The server is not set up yet');
-  if (!client) {
-    const { createClient } = await import('@supabase/supabase-js');
-    client = createClient(URL_, KEY, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: !native } });
-    if (native) {
-      const { App } = await import('@capacitor/app');
-      App.addListener('appUrlOpen', async ({ url }) => {
-        if (!url.startsWith(REDIRECT)) return;
-        const code = new URL(url.replace(REDIRECT, 'https://x/login')).searchParams.get('code');
-        if (code) await client.auth.exchangeCodeForSession(code);
-      });
-    }
-  }
+  client ||= connect().catch((e) => { client = null; throw e; });
   return client;
+}
+async function connect() {
+  const { createClient } = await import('@supabase/supabase-js');
+  const c = createClient(URL_, KEY, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: !native } });
+  if (native) {
+    const { App } = await import('@capacitor/app');
+    App.addListener('appUrlOpen', async ({ url }) => {
+      if (!url.startsWith(REDIRECT)) return;
+      const code = new URL(url.replace(REDIRECT, 'https://x/login')).searchParams.get('code');
+      if (code) await c.auth.exchangeCodeForSession(code);
+    });
+  }
+  return c;
 }
 const must = ({ data, error }) => { if (error) throw error; return data; };
 /** Calls a server function. On an error, throws with the server's own message (for example "Go within 25 m"). */
@@ -138,7 +140,7 @@ export async function registerGate(place, gate) {
   return must(await (await sb()).functions.invoke('gate-register', { body: { place, gate } }));
 }
 
-/** Gemini looks at the tower clip on the server. Advice only: yes, no or not_sure. */
+/** An AI model looks at the tower clip on the server. Advice only: yes, no or not_sure. */
 export async function clipCheck(trailId) {
   return must(await (await sb()).functions.invoke('clip-check', { body: { trail_id: trailId } }));
 }
