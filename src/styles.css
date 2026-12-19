@@ -107,7 +107,6 @@ pre { white-space:pre-wrap; font-size:.85rem; background:var(--card); border:1.5
 .sec-head { display:flex; align-items:center; gap:8px; }
 .count { background:var(--brand); color:var(--on-brand); font-size:.78rem; font-weight:800; border-radius:999px; padding:1px 9px; }
 .trail-card { text-align:left; display:flex; flex-direction:column; gap:6px; padding:14px 16px; min-height:64px; border-radius:var(--r); border:1.5px solid var(--line); background:var(--card); cursor:pointer; box-shadow:var(--shadow); transition:transform .12s ease; }
-.trail-card:active { transform:scale(.99); }
 .tc-top { display:flex; justify-content:space-between; align-items:center; gap:8px; font-family:var(--head); font-size:1.02rem; }
 .tc-route { display:flex; align-items:center; gap:8px; font-weight:600; min-width:0; }
 .tc-route span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -383,6 +382,27 @@ input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
 .find-none { display:flex; flex-direction:column; gap:8px; padding:18px 2px; overflow-wrap:anywhere; }
 .find-wait { cursor:default; } .find-wait i { display:block; height:13px; border-radius:7px; background:var(--line); } .find-wait > i { width:24px; height:24px; border-radius:50%; } .find-wait .find-text { gap:9px; } .find-wait .find-text i:first-child { width:58%; } .find-wait .find-text i:last-child { width:82%; height:10px; }
 .ride-done { display:flex; flex-direction:column; gap:10px; }
-@media (prefers-reduced-motion:no-preference) { .search { animation:tm-up .18s ease-out; } .find-wait i { animation:tm-wait 1.1s ease-in-out infinite alternate; } }
+@media (prefers-reduced-motion:no-preference) { .screen.search { animation:tm-up .18s ease-out; } .find-wait i { animation:tm-wait 1.1s ease-in-out infinite alternate; } }
 @keyframes tm-up { from { transform:translateY(28px); opacity:0; } to { transform:none; opacity:1; } }
 @keyframes tm-wait { to { opacity:.45; } }
+
+/* Quick tour */
+.tour { position:fixed; inset:0; z-index:35; overflow:auto; display:flex; flex-direction:column; gap:12px; padding:calc(14px + env(safe-area-inset-top)) max(20px, calc(50vw - 260px)) calc(20px + env(safe-area-inset-bottom)); background:var(--bg); }
+.tour-top { display:flex; align-items:center; justify-content:space-between; font-weight:650; } .tour-top .link { min-width:56px; min-height:48px; text-align:right; }
+.tour-bar { display:flex; gap:6px; } .tour-bar i { flex:1; height:5px; border-radius:3px; background:var(--line-2); } .tour-bar .on { background:var(--brand); }
+.tour-card { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:16px 4px; } .tour-card h1 { font-size:1.6rem; line-height:1.18; outline:none; } .tour-card p { color:var(--muted); font-size:1.08rem; max-width:400px; }
+.tour-pic { width:124px; height:124px; border-radius:50%; display:grid; place-items:center; background:var(--icon-bg); color:var(--brand); margin-bottom:10px; } .tour-pic .ico { width:56px; height:56px; }
+
+/* Home: the tools are quieter than the trails */
+.tools { gap:0; } .tools h2 { font-size:.92rem; color:var(--muted); margin-bottom:4px; }
+.tool { padding:10px 2px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; } .tool b { font-weight:650; }
+.tool > .ico:first-child { width:38px; height:38px; padding:9px; }
+
+/* Every button gives a little when pressed, and screens and boxes slide in. Nothing moves when the phone asks for less motion. */
+@media (prefers-reduced-motion:no-preference) {
+  button:not(:disabled), label.tool, summary { transition:transform .12s ease, background-color .15s ease, box-shadow .15s ease; }
+  button:active:not(:disabled), label.tool:active, summary:active { transform:scale(.98); }
+  .screen, .tour-card { animation:tm-in .18s ease-out; } .nav, .sheet-back, .tour { animation:tm-fade .18s ease-out; } .sheet { animation:tm-up .18s ease-out; }
+}
+@media (prefers-reduced-motion:reduce) { .big:active:not(:disabled) { transform:none; } }
+@keyframes tm-in { from { transform:translateY(10px); opacity:0; } to { transform:none; opacity:1; } }
