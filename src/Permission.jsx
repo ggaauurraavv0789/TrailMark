@@ -22,7 +22,7 @@ export default function Permission({ perm, source, onAllow, onDemo, why = 'This 
       {!busy && <button className="big go" onClick={onAllow}>{perm === 'ask' ? 'Allow location' : 'Try again'}</button>}
       {native && (perm === 'denied' || perm === 'approximate') && <button className="big" onClick={() => openSettings()}>Open settings</button>}
       {native && perm === 'off' && <button className="big" onClick={() => openLocationSettings()}>Turn on location</button>}
-      {!busy && perm !== 'ask' && source !== 'demo' && <button className="link" onClick={onDemo}>Use demo GPS instead</button>}
+      {!busy && perm !== 'ask' && source !== 'demo' && onDemo && <button className="link" onClick={onDemo}>Use demo GPS instead</button>}
     </section>
   );
 }

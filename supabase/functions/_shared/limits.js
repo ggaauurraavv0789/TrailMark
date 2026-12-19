@@ -46,6 +46,10 @@ export const LIMITS = {
   routeStray: 25,        // m: this far from the drawn route, a new one is needed
   routeMax: 3,           // a route longer than this many times the straight line (+150 m) is not used
 
+  // Stop photos while following
+  stopPopup: 20,         // m: this close to a stop, its photo opens by itself
+  stopGone: 40,          // m: past it by this much, the photo closes by itself
+
   // GPS test (spread)
   spreadGood: 8,         // m: 90% of points within this = good
   spreadUsable: 15,      // m: within this = usable, above = poor

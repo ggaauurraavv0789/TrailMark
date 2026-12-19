@@ -56,7 +56,7 @@ test('closing the screen while the map is still being built leaves nothing behin
 
 test('the follow view shows the canvas radar until the map is ready', () => {
   const html = renderToStaticMarkup(createElement(FollowMap, { line: new Line(demoLine), at: 0, me: demoLine[0], heading: 0, stops: [] }));
-  expect(html).toContain('class="radar"'); expect(html).toContain('map-hidden'); expect(html).not.toContain('Recentre');
+  expect(html).toContain('class="radar"'); expect(html).toContain('map-hidden'); expect(html).not.toContain('map-note');
 });
 
 test('the route is cut where the rider is: grey behind, gold ahead', () => {

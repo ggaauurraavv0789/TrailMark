@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Radar from './Radar.jsx';
 import { bearing } from './lib/geo.js';
 import { mapStyle, routeLayers, splitRoute, stopPoints, wayBack } from './lib/mapstyle.js';
+import { t } from './lib/i18n.js';
 import { startMap, MAP_RETRY } from './lib/mapwatch.js';
 
 const ZOOM = 18, PITCH = 50;
@@ -10,15 +11,16 @@ const PIN = '<svg viewBox="0 0 40 52" width="40" height="52" aria-hidden="true">
 const marker = (html, name) => { const d = document.createElement('div'); d.className = name; d.innerHTML = html; return d; };
 
 /**
- * Street map that turns with the rider, like a navigation app. Same props as Radar, which is shown
+ * Full-screen street map that turns with the rider, like a navigation app. Same props as Radar, which is shown
  * until the map is ready and whenever it cannot load, so following never depends on the internet.
+ * onFree(true) when the rider drags the map; recentreRef.current() brings it back.
  */
 export default function FollowMap(props) {
-  const { line, at, me, heading, stops, lost, way } = props;
+  const { line, at, me, heading, stops, lost, way, recentreRef, onFree } = props;
   const box = useRef(null), map = useRef(null), arrow = useRef(null), pin = useRef(null), seen = useRef(null), frame = useRef(0), held = useRef(false), following = useRef(true), latest = useRef(props);
   latest.current = props;
   const [mode, setMode] = useState('waiting');   // waiting, map or canvas
-  const [free, setFree] = useState(false);       // the rider moved the map themselves
+  const setFree = (on) => latest.current.onFree?.(on);   // the rider moved the map themselves
   const [attempt, setAttempt] = useState(0);
   const here = !!me;
 
@@ -29,6 +31,8 @@ export default function FollowMap(props) {
     const stop = startMap(async () => {
       const { Map, Marker, AttributionControl } = await import('./lib/maplib.js');
       const p = latest.current, m = new Map({ container: box.current, style: mapStyle, center: [p.me.lng, p.me.lat], zoom: ZOOM, pitch: PITCH, bearing: facing(p), maxPitch: 60, attributionControl: false, fadeDuration: 100 });
+      m.setPadding(padding(box.current));
+      m.on('resize', () => m.setPadding(padding(box.current)));
       m.addControl(new AttributionControl({ compact: false }), 'bottom-left');
       m.on('load', () => {
         const empty = { type: 'FeatureCollection', features: [] };
@@ -47,7 +51,7 @@ export default function FollowMap(props) {
     }, {
       online: () => navigator.onLine !== false,
       onReady: (m) => { map.current = m; following.current = true; held.current = false; seen.current = null; setFree(false); setMode('map'); },
-      onFail: () => { map.current = null; setMode('canvas'); retry = setTimeout(again, MAP_RETRY); window.addEventListener('online', again); },
+      onFail: () => { map.current = null; setFree(false); setMode('canvas'); retry = setTimeout(again, MAP_RETRY); window.addEventListener('online', again); },
     });
     return () => { clearTimeout(retry); window.removeEventListener('online', again); cancelAnimationFrame(frame.current); frame.current = 0; map.current = null; stop(); };
   }, [here, !!line, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -87,16 +91,20 @@ export default function FollowMap(props) {
     m.easeTo({ center: [s.lng, s.lat], bearing: s.hd, zoom: ZOOM, pitch: PITCH, duration: 500 });
   }
 
+  if (recentreRef) recentreRef.current = recentre;
+
   return (
     <div className="follow-map" data-mode={mode}>
       {/* MapLibre adds its own class names to the inner box, so React must not change that one. */}
-      <div className={mode === 'map' ? 'map-frame' : 'map-frame map-hidden'}><div ref={box} className="map-box" role="region" aria-label="Map of the path ahead" /></div>
+      <div className={mode === 'map' ? 'map-frame' : 'map-frame map-hidden'}><div ref={box} className="map-box" role="region" aria-label={t('Map of the path ahead')} /></div>
       {mode !== 'map' && <Radar {...props} />}
-      {mode === 'map' && free && <button className="recentre" onClick={recentre}>Recentre</button>}
-      {mode === 'canvas' && <p className="muted small map-note">Street map not available, showing the saved path.</p>}
+      {mode === 'canvas' && <p className="map-note">{t('No street map: showing the saved path')}</p>}
     </div>
   );
 }
+
+/** Keeps the rider below the middle, so more of the path ahead is seen. */
+const padding = (el) => ({ top: Math.round((el?.clientHeight || 800) * 0.32), bottom: Math.round((el?.clientHeight || 800) * 0.06), left: 0, right: 0 });
 
 /** Where they are going (or facing, when standing), or the direction of the path when there is none yet. */
 function facing({ heading, line, at }) {
