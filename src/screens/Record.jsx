@@ -4,7 +4,7 @@ import { Track, simplify, realWalk } from '../lib/geo.js';
 import { saveTrail, saveMedia, privacyProblem, me, listGates } from '../lib/trails.js';
 import { checkCode } from '../lib/gatecode.js';
 import { uid } from '../lib/db.js';
-import { defaultSource, DEMO_SPEEDUP, scanWifi } from '../lib/walk.js';
+import { defaultSource as source, scanWifi } from '../lib/walk.js';
 import { scramble } from '../lib/wifi.js';
 import { useLive } from '../lib/useLive.js';
 import { useBack } from '../lib/useBack.js';
@@ -22,7 +22,6 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 export default function Record({ back, done }) {
   const [step, setStep] = useState('names');           // names, gate, walk, review
   const [names, setNames] = useState({ place: '', gate: '', tower: '' });
-  const [source, setSource] = useState(defaultSource);
   const [stops, setStops] = useState([]);              // { id, at, photo (data URL until saved), sign, note }
   const [camera, setCamera] = useState(false);       // false, 'stop', 'lift' or 'clip'
   const [inside, setInside] = useState([]);          // { id, kind: 'clip' | 'photo', data, note }
@@ -85,7 +84,7 @@ export default function Record({ back, done }) {
       const t = {
         id, place: names.place.trim(), gate: names.gate.trim(), tower: names.tower.trim(),
         line: simplify(r.track.points).map((p) => ({ lat: p.lat, lng: p.lng })), stops: saved, inside: indoor,
-        createdBy: by, createdAt: Date.now(), demo: source === 'demo',
+        createdBy: by, createdAt: Date.now(), demo: false,
         proof: { gate: gateProof, startedAt: r.startedAt, endedAt: Date.now(), steps: stepsNow(), secs: Math.round((Date.now() - r.startedAt) / 1000), checks: realWalk(r.raw, stepsNow()), raw: r.raw },
         checks: [],
         wifi: { gate: await scramble(r.wifi.gate, id), tower: await scramble(r.wifi.tower, id) },
@@ -98,14 +97,14 @@ export default function Record({ back, done }) {
   if (camera === 'lift') return <Snap title={T('Lift or entrance photo')} onPhoto={({ photo }) => { setInside((x) => [...x, { id: uid(), kind: 'photo', data: photo, note: 'Lift' }]); setCamera(false); }} onCancel={() => setCamera(false)} />;
   if (camera === 'clip') return <ClipRecorder title={T('5 seconds: entrance to the lift')} onClip={(blob) => { setInside((x) => [...x.filter((y) => y.kind !== 'clip'), { id: uid(), kind: 'clip', data: blob, note: 'Entrance to the lift' }]); setCamera(false); }} onCancel={() => setCamera(false)} />;
   const r = rec.current, len = r ? r.track.length : 0;
-  const secs = r ? Math.round((Date.now() - r.startedAt) / 1000) * (source === 'demo' ? DEMO_SPEEDUP : 1) : 0;
+  const secs = r ? Math.round((Date.now() - r.startedAt) / 1000) : 0;
   const checks = step === 'review' && r ? realWalk(r.raw, stepsNow()) : [];
   const fakeGps = checks.some((c) => c.id === 'mock' && c.state === 'fail');
   const tooShort = step === 'review' && (r?.track.points.length < 2 || len < LIMITS.minWalk);
 
   return (
     <main className="screen">
-      <header className="bar"><button className="link" onClick={leave}>← {T('Back')}</button><h1>{T('Record a trail')}</h1>{source === 'demo' && <span className="badge">{T('DEMO')}</span>}</header>
+      <header className="bar"><button className="link" onClick={leave}>← {T('Back')}</button><h1>{T('Record a trail')}</h1></header>
 
       {step === 'names' && (
         <section className="actions">
@@ -118,11 +117,10 @@ export default function Record({ back, done }) {
           ))}
           <p className="muted small">{T('Never type a customer name, phone number or flat number. Trails end at the tower.')}</p>
           <button className="big go" disabled={!namesOk} onClick={() => setStep('gate')}>{T('Next: wait for GPS')}</button>
-          <button className="link" onClick={() => setSource(source === 'demo' ? defaultSource : 'demo')}>{source === 'demo' ? T('Use real GPS') : T('Use demo GPS (indoors or for showing)')}</button>
         </section>
       )}
 
-      {step !== 'names' && live.perm !== 'on' && <Permission perm={live.perm} source={source} onAllow={live.listen} onDemo={() => setSource('demo')} why={T('Recording a trail needs your precise location while the app is open.')} />}
+      {step !== 'names' && live.perm !== 'on' && <Permission perm={live.perm} source={source} onAllow={live.listen} why={T('Recording a trail needs your precise location while the app is open.')} />}
 
       {step === 'gate' && live.perm === 'on' && (
         <section className="actions">

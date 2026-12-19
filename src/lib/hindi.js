@@ -181,7 +181,6 @@ export const HI = {
   'Tower B': 'टावर B',
   'Never type a customer name, phone number or flat number. Trails end at the tower.': 'ग्राहक का नाम, फ़ोन नंबर या फ़्लैट नंबर कभी न लिखें। रास्ता टावर पर ख़त्म होता है।',
   'Next: wait for GPS': 'आगे: GPS का इंतज़ार',
-  'Use demo GPS (indoors or for showing)': 'डेमो GPS चलाएँ (घर के अंदर या दिखाने के लिए)',
   'Recording a trail needs your precise location while the app is open.': 'रास्ता रिकॉर्ड करने के लिए ऐप खुला रहते आपकी सटीक लोकेशन चाहिए।',
   'Stand at {gate}. Start when GPS is ready (±{n} m or better).': '{gate} पर खड़े हों। GPS तैयार होने पर शुरू करें (±{n} m या बेहतर)।',
   'Gate code from the guard (optional)': 'गार्ड से मिला गेट कोड (ज़रूरी नहीं)',
