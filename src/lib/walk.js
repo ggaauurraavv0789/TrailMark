@@ -93,6 +93,8 @@ export function guardBack(onBack) {
   return () => { Walk.guardBack({ on: false }).catch(() => {}); h.then((x) => x.remove()); };
 }
 
+/** Tells Android the theme chosen in the menu, so its own start screen matches next time (Android 12 and newer). */
+export const nightMode = (dark) => (native ? Walk.nightMode({ dark }).catch(() => {}) : Promise.resolve());
 /** Keeps the screen on (guard screen). */
 /** Nearby Wi-Fi routers [{ bssid, level }], or [] in a browser, the demo, or when the phone gives nothing. */
 export const scanWifi = (source) => (native && source === 'phone' ? Walk.wifiScan().then((r) => r.list || []).catch(() => []) : Promise.resolve([]));

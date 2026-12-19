@@ -1,6 +1,7 @@
 package in.teamcyprus.trailmark;
 
 import android.Manifest;
+import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -274,6 +275,17 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
     @PluginMethod
     public void keepAwake(PluginCall call) {
         keepScreenOn(Boolean.TRUE.equals(call.getBoolean("on", false)));
+        call.resolve();
+    }
+
+    /** The theme chosen in the app. Android 12 and newer remember it, so the start screen before the app loads matches. */
+    @PluginMethod
+    public void nightMode(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            UiModeManager modes = (UiModeManager) getContext().getSystemService(Context.UI_MODE_SERVICE);
+            int mode = Boolean.TRUE.equals(call.getBoolean("dark", false)) ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO;
+            if (modes != null) modes.setApplicationNightMode(mode);
+        }
         call.resolve();
     }
 

@@ -1,6 +1,7 @@
 // Light or dark. Follows the phone until someone chooses in the side menu; the choice is remembered.
 import { useEffect, useState } from 'react';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { nightMode } from './walk.js';
 
 const phone = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 const subs = new Set();
@@ -13,6 +14,7 @@ function apply() {
   if (typeof document !== 'undefined') { document.documentElement.dataset.theme = t; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#0B1F17' : '#F3F6F2'); }
   // The clock and icons at the top of the phone must stay readable.
   if (Capacitor.isNativePlatform()) SystemBars.setStyle({ style: t === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
+  if (choice) nightMode(t === 'dark');
   subs.forEach((f) => f(t));
 }
 export function setTheme(t) { choice = t; try { localStorage.setItem('theme', t); } catch { /* not saved */ } apply(); }
