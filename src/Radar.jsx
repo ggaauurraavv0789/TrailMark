@@ -1,36 +1,46 @@
 import { useEffect, useRef } from 'react';
 import { project } from './lib/radar.js';
+import { DRAW, useTheme } from './lib/theme.js';
+import { T } from './lib/i18n.js';
 
-const RING = [20, 40];
+const SPAN = 62;   // metres from the rider to the nearest side of the screen, on a phone
 
 /**
- * Heading-up radar drawn from our own recorded path (no map tiles, works offline).
+ * The map without internet: our own recorded path drawn in the street map's style. Turns with the rider.
  * line: Line of the trail; at: metres along it; me: {lat,lng}; heading: degrees; stops: [{at}]; way: points of the dashed line back to the path.
  */
 export default function Radar({ line, at, me, heading, stops = [], lost, way }) {
-  const ref = useRef(null);
+  const ref = useRef(null), theme = useTheme();
   useEffect(() => {
-    const c = ref.current; if (!c) return;
-    const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
-    c.width = w * dpr; c.height = h * dpr;
-    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    const cx = w / 2, cy = h * 0.58, k = (Math.min(w, h) * 0.42) / RING[1];
-    const P = (p) => ({ X: cx + p.x * k, Y: cy - p.y * k });
-    g.font = '13px "Schibsted Grotesk Variable", sans-serif'; g.textAlign = 'left';
-    for (const r of RING) { g.beginPath(); g.arc(cx, cy, r * k, 0, 7); g.strokeStyle = '#2B5040'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#B9CFC4'; g.fillText(`${r} m`, cx + 4, cy - r * k - 4); }
-    if (!me) return;
-    const hd = heading ?? 0, step = 2, from = Math.max(0, at - 60), to = Math.min(line.len, at + 120);
-    const part = (a, b) => { const out = []; for (let m = a; m < b; m += step) out.push(line.at(m)); out.push(line.at(b)); return project(out, me, hd).map(P); };
-    const stroke = (pts, colour, width, dash = []) => { if (pts.length < 2) return; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.X, p.Y) : g.moveTo(p.X, p.Y))); g.strokeStyle = colour; g.lineWidth = width; g.setLineDash(dash); g.lineCap = g.lineJoin = 'round'; g.stroke(); g.setLineDash([]); };
-    stroke(part(from, at), '#4D7464', 6);           // walked
-    stroke(part(at, to), '#F5B800', 8);             // still to walk
-    for (const s of stops) { if (s.at < at - 5 || s.at > to) continue; const p = P(project([line.at(s.at)], me, hd)[0]); g.beginPath(); g.arc(p.X, p.Y, 7, 0, 7); g.fillStyle = '#FFFFFF'; g.fill(); }
-    const end = P(project([line.at(line.len)], me, hd)[0]);
-    g.fillStyle = '#FFFFFF'; g.fillRect(end.X - 9, end.Y - 9, 18, 18); g.fillStyle = '#0F2E22'; g.font = '700 12px sans-serif'; g.textAlign = 'center'; g.fillText('T', end.X, end.Y + 4);
-    if (lost && way) stroke(project(way, me, hd).map(P), '#FF8A65', 4, [10, 8]);
-    // You: an arrow pointing up, which is the way they walk (or the phone faces, when standing).
-    g.beginPath(); g.moveTo(cx, cy - 18); g.lineTo(cx + 12, cy + 12); g.lineTo(cx, cy + 5); g.lineTo(cx - 12, cy + 12); g.closePath();
-    g.fillStyle = lost ? '#FF8A65' : '#FFFFFF'; g.fill(); g.strokeStyle = '#0F2E22'; g.lineWidth = 2; g.stroke();
-  }, [line, at, me, heading, stops, lost, way]);
-  return <canvas ref={ref} className="radar" role="img" aria-label="Radar: the path ahead, with you in the middle facing up" />;
+    const c = ref.current; if (!c) return undefined;
+    const draw = () => {
+      const K = DRAW[theme], dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+      c.width = w * dpr; c.height = h * dpr;
+      const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = K.ground; g.fillRect(0, 0, w, h);
+      if (!me) return;
+      const cx = w / 2, cy = h * 0.63, k = Math.min(w, 560) / 2 / SPAN, hd = heading ?? 0;
+      const P = (p) => ({ X: cx + p.x * k, Y: cy - p.y * k });
+      const stroke = (pts, colour, width, dash = []) => { if (pts.length < 2) return; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.X, p.Y) : g.moveTo(p.X, p.Y))); g.strokeStyle = colour; g.lineWidth = width; g.setLineDash(dash); g.lineCap = dash.length ? 'butt' : 'round'; g.lineJoin = 'round'; g.stroke(); g.setLineDash([]); };
+      // A quiet grid, 20 m apart and fixed to the ground, so movement and distance can be seen.
+      const o = line.at(0), north = (n, e) => ({ lat: o.lat + n / 111195, lng: o.lng + e / (111195 * Math.cos(o.lat * Math.PI / 180)) });
+      const mn = Math.round((me.lat - o.lat) * 111195 / 20) * 20, me_ = Math.round((me.lng - o.lng) * 111195 * Math.cos(o.lat * Math.PI / 180) / 20) * 20, far = Math.ceil(h / k / 20) * 20;
+      for (let d = -far; d <= far; d += 20) for (const ends of [[north(mn + d, me_ - far), north(mn + d, me_ + far)], [north(mn - far, me_ + d), north(mn + far, me_ + d)]]) stroke(project(ends, me, hd).map(P), K.grid, 1);
+      const part = (a, b) => { const out = []; for (let m = a; m < b; m += 2) out.push(line.at(m)); out.push(line.at(b)); return project(out, me, hd).map(P); };
+      stroke(part(0, at), K.walked, 10);
+      const todo = part(at, line.len); stroke(todo, K.edge, 16); stroke(todo, K.route, 11);
+      if (lost && way) stroke(project(way, me, hd).map(P), K.back, 5, [9, 7]);
+      for (const s of stops) { const p = P(project([line.at(s.at)], me, hd)[0]); g.beginPath(); g.arc(p.X, p.Y, 7, 0, 7); g.fillStyle = K.stop; g.fill(); g.strokeStyle = K.stopEdge; g.lineWidth = 3; g.stroke(); }
+      // The tower: the same gold pin as on the street map.
+      const end = P(project([line.at(line.len)], me, hd)[0]);
+      g.save(); g.translate(end.X - 20, end.Y - 50);
+      g.fillStyle = K.route; g.strokeStyle = K.edge; g.lineWidth = 2.5; const pin = new Path2D('M20 50 C20 50 37 31 37 19 A17 17 0 0 0 3 19 C3 31 20 50 20 50 Z'); g.fill(pin); g.stroke(pin);
+      g.fillStyle = '#14432E'; g.fillRect(13, 12, 14, 15); g.fillStyle = K.route; for (const [x, y] of [[16, 15], [21.5, 15], [16, 20.5], [21.5, 20.5]]) g.fillRect(x, y, 2.8, 3);
+      g.restore();
+      // You: pointing up, which is the way they walk (or the phone faces, when standing).
+      const you = new Path2D('M0 -20 L17 18 L0 9 L-17 18 Z'); g.save(); g.translate(cx, cy); g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#FFFFFF'; g.stroke(you); g.fillStyle = lost ? '#C2410C' : '#14432E'; g.fill(you); g.restore();
+    };
+    draw();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(draw) : null; ro?.observe(c); return () => ro?.disconnect();
+  }, [line, at, me, heading, stops, lost, way, theme]);
+  return <canvas ref={ref} className="radar" role="img" aria-label={T('Map of the path ahead, with you in the middle')} />;
 }

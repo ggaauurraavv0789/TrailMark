@@ -53,7 +53,7 @@ export default function Inside({ id, back, done, pretend = false, fixes = [] }) 
     <main className="screen">
       <header className="bar"><button className="link" onClick={back}>← Back</button><h1>At {t.tower}</h1>{t.demo && <span className="badge">DEMO</span>}</header>
       <CheckNote t={t} who={who} />
-      <p className="muted">GPS is weak inside, so the radar stops here. Use the clip and photos to find the lift.</p>
+      <p className="muted">GPS is weak inside, so the map stops here. Use the clip and photos to find the lift.</p>
       {inside.length === 0 && <p>No clip or lift photo was saved for this tower yet.</p>}
       {inside.map((x) => (
         <figure key={x.id}>

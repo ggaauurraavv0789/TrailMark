@@ -4,7 +4,8 @@ import { get, set } from '../lib/db.js';
 import { deviceInfo } from '../lib/device.js';
 import { startWalk, guardBack, locationState, defaultSource, DEMO_SPEEDUP } from '../lib/walk.js';
 import { WALKS, READY_M, accState, testResult, reportText } from '../lib/gpstest.js';
-import WalkMap, { WALK_COLOURS } from '../WalkMap.jsx';
+import WalkMap from '../WalkMap.jsx';
+import { DRAW, useTheme } from '../lib/theme.js';
 import Permission from '../Permission.jsx';
 
 const empty = () => Array(WALKS).fill(null);
@@ -22,6 +23,7 @@ async function load(source) {
 }
 
 export default function GpsTest({ onBack }) {
+  const theme = useTheme();
   const [source, setSource] = useState(defaultSource);
   const [walks, setWalks] = useState(null);           // 5 slots, null = not walked
   const [perm, setPerm] = useState('checking');       // checking, ask, starting, on, denied, approximate, off, unsupported, failed
@@ -170,7 +172,7 @@ export default function GpsTest({ onBack }) {
         <ol className="walks">
           {stats.map((s, i) => (
             <li key={i} className={rec?.slot === i ? 'now' : ''}>
-              <span className="dot" style={{ background: WALK_COLOURS[i] }} />
+              <span className="dot" style={{ background: DRAW[theme].walks[i] }} />
               <span className="w-name">Walk {i + 1}</span>
               <span className="w-info">
                 {rec?.slot === i ? 'recording…' : !s ? 'not walked yet' : `${Math.round(s.length)} m · ${clock(s.secs)} · ±${metres(s.acc)} m`}
@@ -206,9 +208,9 @@ export default function GpsTest({ onBack }) {
 function Result({ result, used, done }) {
   if (!result) return <p className="muted result-wait">The result appears after 2 walks. Walk all {WALKS} for the final result.</p>;
   const say = {
-    good: 'GPS here is steady enough for the radar to show the path as planned.',
-    usable: 'GPS here wanders a bit. The radar will need wider limits on this route.',
-    poor: 'GPS here wanders too much. The radar as designed would mislead a rider on this route.',
+    good: 'GPS here is steady enough for the map to show the path as planned.',
+    usable: 'GPS here wanders a bit. The map will need wider limits on this route.',
+    poor: 'GPS here wanders too much. The map as designed would mislead a rider on this route.',
   }[result.verdict];
   return (
     <section className={`result result-${result.verdict}`}>
