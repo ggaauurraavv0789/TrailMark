@@ -13,3 +13,7 @@ export const IconTarget = () => <I><circle cx="12" cy="12" r="6.5" /><circle cx=
 export const IconWarn = () => <I><path d="M12 4L2.8 19.5h18.4z" /><path d="M12 10v4.2M12 17h.01" /></I>;
 export const IconVoice = () => <I><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /></I>;
 export const IconMute = () => <I><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5z" /><path d="M16 9.5l5 5M21 9.5l-5 5" /></I>;
+export const IconMenu = () => <I d="M4 7h16M4 12h16M4 17h16" />;
+export const IconMoon = () => <I d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />;
+export const IconLanguage = () => <I><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 2.6 3 15.4 0 18M12 3c-3 2.6-3 15.4 0 18" /></I>;
+export const IconInfo = () => <I><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></I>;

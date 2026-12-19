@@ -3,12 +3,15 @@ import { listTrails } from '../lib/trails.js';
 import { ensureDemoTrail } from '../lib/demo.js';
 import { importTrail } from '../lib/share.js';
 import { trailLength, metresText, isChecked } from '../lib/format.js';
+import { T } from '../lib/i18n.js';
+import Menu from '../Menu.jsx';
 import { HouseMark, Wordmark } from '../brand/Logo.jsx';
-import { IconRecord, IconSignal, IconFile, IconPlay, IconUser, IconShield, IconChevron, IconPin } from '../brand/Icons.jsx';
+import { IconRecord, IconSignal, IconFile, IconMenu, IconUser, IconShield, IconChevron, IconPin } from '../brand/Icons.jsx';
 
 export default function Home({ go }) {
   const [trails, setTrails] = useState(null);
   const [msg, setMsg] = useState('');
+  const [menu, setMenu] = useState(false);
   async function openFile(e) {
     const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
     try { const t = await importTrail(JSON.parse(await f.text())); go('trail', t.id); }
@@ -19,6 +22,7 @@ export default function Home({ go }) {
   return (
     <main className="screen home">
       <header className="home-head">
+        <button className="icon-btn" onClick={() => setMenu(true)} aria-label={T('Open the menu')}><IconMenu /></button>
         <HouseMark className="home-mark" />
         <Wordmark />
         <button className="icon-btn" onClick={() => go('account')} aria-label="Account, points and checks"><IconUser /></button>
@@ -29,7 +33,6 @@ export default function Home({ go }) {
         <h1>Find the right tower, first time.</h1>
         <p className="hero-sub">Follow a path someone has walked, and a second person has checked.</p>
         <button className="big gold" onClick={() => go('record')}><IconRecord />Record a trail</button>
-        <button className="big ghost-light" onClick={demo}><IconPlay />Try the demo trail</button>
       </section>
 
       <section className="trails" aria-label="Trails on this phone">
@@ -54,6 +57,7 @@ export default function Home({ go }) {
         <button className="tool" onClick={() => go('account')}><IconUser /><span><b>Account, points and checks</b><small>Sign in to share trails and earn points</small></span><IconChevron /></button>
       </section>
       <p className="foot">Team Cyprus · iQOO Builders Cup 2026</p>
+      {menu && <Menu onClose={() => setMenu(false)} onSample={demo} />}
     </main>
   );
 }

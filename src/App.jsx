@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { onLang, getLang } from './lib/i18n.js';
 import Splash from './Splash.jsx';
 import Home from './screens/Home.jsx';
 import GpsTest from './screens/GpsTest.jsx';
@@ -13,6 +14,8 @@ import Account from './screens/Account.jsx';
 // One screen at a time. `go(name, id)` opens a screen, `home()` returns to the trail list.
 export default function App() {
   const [intro, setIntro] = useState(true);
+  const [, setLang] = useState(getLang);              // a new language redraws every screen
+  useEffect(() => onLang(setLang), []);
   return <>{intro && <Splash onDone={() => setIntro(false)} />}<Screens /></>;
 }
 
