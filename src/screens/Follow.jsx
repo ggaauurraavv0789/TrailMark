@@ -20,7 +20,7 @@ import { FootRoute } from '../lib/footroute.js';
 import Permission from '../Permission.jsx';
 import FollowMap from '../FollowMap.jsx';
 import { ClipPlayer } from '../Clip.jsx';
-import { T } from '../lib/i18n.js';
+import { T, Tmade, getLang } from '../lib/i18n.js';
 import { instruction } from '../lib/instruction.js';
 import { IconClose, IconTarget, IconWarn, IconVoice, IconMute } from '../brand/Icons.jsx';
 
@@ -49,7 +49,7 @@ export default function Follow({ id, back, arrived, other }) {
   useEffect(() => { myId().then(setWho); }, []);
   useEffect(() => { if (trail) listTrails().then((all) => setOthers(all.filter((x) => x.id !== trail.id && x.tower === trail.tower && x.place === trail.place))); }, [trail?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const track = useRef(new Track()), guide = useRef(null), mover = useRef(new Motion()), street = useRef(null), said = useRef(new Map()), raw = useRef([]), wifiGate = useRef(null);
-  useEffect(() => { get('voice', 'en').then(setLang); }, []);
+  useEffect(() => { get('voice', getLang()).then(setLang); }, []);
   const pickLang = (l) => { setLang(l); set('voice', l); said.current = new Map(g?.joined ? [['start', 0]] : []); };   // repeat the current advice in the new language
 
   useEffect(() => { getTrail(id).then((x) => { setTrail(x); if (x) { guide.current = new Guide(x.line); setSource(x.demo ? 'demo' : defaultSource); } }); }, [id]);
@@ -118,20 +118,20 @@ export default function Follow({ id, back, arrived, other }) {
       let r = makeReport({ kind, what, at: g?.at ?? 0, pos: me, by: who, pretend: source === 'demo' }), extra = '';
       if (online && source !== 'demo') {
         try { const s = await sendReport(trail.id, r, raw.current); r = { ...r, pos: s.pos, server: true }; }
-        catch (e) { extra = ` Not sent to the server (${e.message}), so it is saved on this phone only.`; }
+        catch (e) { extra = ` ${T('Not sent to the server ({why}), so it is saved on this phone only.', { why: Tmade(e.message) })}`; }
       }
-      await saveReports([...(trail.reports || []), r], `Reported: ${label(r)}. A second rider nearby must confirm it. It ends after ${kind === 'closed' ? LIMITS.closedHours : LIMITS.hazardHours} hours.${extra}`);
-    } catch (e) { flash(e.message); }
+      await saveReports([...(trail.reports || []), r], `${T('Reported: {what}. A second rider nearby must confirm it. It ends after {n} hours.', { what: T(label(r)), n: kind === 'closed' ? LIMITS.closedHours : LIMITS.hazardHours })}${extra}`);
+    } catch (e) { flash(Tmade(e.message)); }
   }
   async function reply(r, yes) {
     const out = answer(r, { by: who, pos: me, yes, pretend: source === 'demo' });
-    if (out.error) { setSkip((x) => [...x, r.id]); flash(out.error); return; }
+    if (out.error) { setSkip((x) => [...x, r.id]); flash(Tmade(out.error)); return; }
     // A report on the server is answered there: the server checks you are near it now.
     if (r.server && online) {
       try { await sendAnswer(r.id, yes, raw.current); }
-      catch (e) { setSkip((x) => [...x, r.id]); flash(e.message); return; }
+      catch (e) { setSkip((x) => [...x, r.id]); flash(Tmade(e.message)); return; }
     }
-    await saveReports((trail.reports || []).map((x) => (x.id === r.id ? out : x)), yes ? 'Thanks: confirmed.' : 'Thanks: marked as gone.');
+    await saveReports((trail.reports || []).map((x) => (x.id === r.id ? out : x)), yes ? T('Thanks: confirmed.') : T('Thanks: marked as gone.'));
   }
 
   // Near a stop its photo opens by itself, once. Closing it, or walking on, keeps it closed.

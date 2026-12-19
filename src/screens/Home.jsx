@@ -3,7 +3,7 @@ import { listTrails } from '../lib/trails.js';
 import { ensureDemoTrail } from '../lib/demo.js';
 import { importTrail } from '../lib/share.js';
 import { trailLength, metresText, isChecked } from '../lib/format.js';
-import { T } from '../lib/i18n.js';
+import { T, Tn, Tmade } from '../lib/i18n.js';
 import Menu from '../Menu.jsx';
 import { HouseMark, Wordmark } from '../brand/Logo.jsx';
 import { IconRecord, IconSignal, IconFile, IconMenu, IconUser, IconShield, IconChevron, IconPin } from '../brand/Icons.jsx';
@@ -15,7 +15,7 @@ export default function Home({ go }) {
   async function openFile(e) {
     const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
     try { const t = await importTrail(JSON.parse(await f.text())); go('trail', t.id); }
-    catch (err) { setMsg(err instanceof SyntaxError ? 'This file could not be read. Is it a TRAILMARK trail?' : err.message); }
+    catch (err) { setMsg(err instanceof SyntaxError ? T('This file could not be read. Is it a TRAILMARK trail?') : Tmade(err.message)); }
   }
   useEffect(() => { listTrails().then(setTrails).catch(() => setTrails([])); }, []);
   const demo = async () => go('trail', await ensureDemoTrail());
@@ -25,36 +25,36 @@ export default function Home({ go }) {
         <button className="icon-btn" onClick={() => setMenu(true)} aria-label={T('Open the menu')}><IconMenu /></button>
         <HouseMark className="home-mark" />
         <Wordmark />
-        <button className="icon-btn" onClick={() => go('account')} aria-label="Account, points and checks"><IconUser /></button>
+        <button className="icon-btn" onClick={() => go('account')} aria-label={T('Account, points and checks')}><IconUser /></button>
       </header>
 
       <section className="hero-card">
-        <p className="eyebrow">Maps stop at the gate</p>
-        <h1>Find the right tower, first time.</h1>
-        <p className="hero-sub">Follow a path someone has walked, and a second person has checked.</p>
-        <button className="big gold" onClick={() => go('record')}><IconRecord />Record a trail</button>
+        <p className="eyebrow">{T('Maps stop at the gate')}</p>
+        <h1>{T('Find the right tower, first time.')}</h1>
+        <p className="hero-sub">{T('Follow a path someone has walked, and a second person has checked.')}</p>
+        <button className="big gold" onClick={() => go('record')}><IconRecord />{T('Record a trail')}</button>
       </section>
 
-      <section className="trails" aria-label="Trails on this phone">
-        <div className="sec-head"><h2>Your trails</h2>{trails?.length > 0 && <span className="count">{trails.length}</span>}</div>
-        {trails == null && <p className="muted">Loading…</p>}
-        {trails?.length === 0 && <div className="empty"><IconPin /><p>No trails yet. Record one from a society gate to a tower.</p></div>}
+      <section className="trails" aria-label={T('Trails on this phone')}>
+        <div className="sec-head"><h2>{T('Your trails')}</h2>{trails?.length > 0 && <span className="count">{trails.length}</span>}</div>
+        {trails == null && <p className="muted">{T('Loading…')}</p>}
+        {trails?.length === 0 && <div className="empty"><IconPin /><p>{T('No trails yet. Record one from a society gate to a tower.')}</p></div>}
         {trails?.map((t) => (
           <button key={t.id} className="trail-card" onClick={() => go('trail', t.id)}>
-            <span className="tc-top"><b>{t.place}</b>{t.demo ? <span className="badge">DEMO</span> : <span className={`tag ${isChecked(t) ? 'tag-ok' : ''}`}>{isChecked(t) ? 'Checked' : 'New'}</span>}</span>
+            <span className="tc-top"><b>{t.place}</b>{t.demo ? <span className="badge">{T('DEMO')}</span> : <span className={`tag ${isChecked(t) ? 'tag-ok' : ''}`}>{isChecked(t) ? T('Checked') : T('New')}</span>}</span>
             <span className="tc-route"><span>{t.gate}</span><i aria-hidden="true" /><span>{t.tower}</span></span>
-            <span className="muted small">{metresText(trailLength(t))} · {(t.stops || []).length} photo{(t.stops || []).length === 1 ? '' : 's'}</span>
+            <span className="muted small">{metresText(trailLength(t))} · {Tn((t.stops || []).length, '{n} photo', '{n} photos')}</span>
           </button>
         ))}
       </section>
 
-      <section className="tools" aria-label="More">
-        <h2>Tools</h2>
-        <button className="tool" onClick={() => go('gps')}><IconSignal /><span><b>GPS test</b><small>Walk a route 5 times to see how well GPS works there</small></span><IconChevron /></button>
-        <label className="tool file-btn"><IconFile /><span><b>Open a shared trail</b><small>A trail file sent by another rider</small></span><IconChevron /><input type="file" accept=".json,application/json" onChange={openFile} hidden /></label>
+      <section className="tools" aria-label={T('More')}>
+        <h2>{T('Tools')}</h2>
+        <button className="tool" onClick={() => go('gps')}><IconSignal /><span><b>{T('GPS test')}</b><small>{T('Walk a route 5 times to see how well GPS works there')}</small></span><IconChevron /></button>
+        <label className="tool file-btn"><IconFile /><span><b>{T('Open a shared trail')}</b><small>{T('A trail file sent by another rider')}</small></span><IconChevron /><input type="file" accept=".json,application/json" onChange={openFile} hidden /></label>
         {msg && <p className="err" role="alert">{msg}</p>}
-        <button className="tool" onClick={() => go('guard')}><IconShield /><span><b>Guard screen</b><small>For the gate guard's phone</small></span><IconChevron /></button>
-        <button className="tool" onClick={() => go('account')}><IconUser /><span><b>Account, points and checks</b><small>Sign in to share trails and earn points</small></span><IconChevron /></button>
+        <button className="tool" onClick={() => go('guard')}><IconShield /><span><b>{T('Guard screen')}</b><small>{T("For the gate guard's phone")}</small></span><IconChevron /></button>
+        <button className="tool" onClick={() => go('account')}><IconUser /><span><b>{T('Account, points and checks')}</b><small>{T('Sign in to share trails and earn points')}</small></span><IconChevron /></button>
       </section>
       <p className="foot">Team Cyprus · iQOO Builders Cup 2026</p>
       {menu && <Menu onClose={() => setMenu(false)} onSample={demo} />}

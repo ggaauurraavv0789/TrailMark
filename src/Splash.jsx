@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { T } from './lib/i18n.js';
 import { HouseMark, Wordmark } from './brand/Logo.jsx';
 
 const FULL = 4300, CALM = 900;
@@ -17,7 +18,7 @@ export default function Splash({ onDone }) {
     <div className={`splash ${calm ? 'calm' : ''} ${leaving ? 'leaving' : ''}`} onClick={skip} role="presentation">
       <HouseMark className="splash-mark" />
       <Wordmark tagline className="splash-word" />
-      <span className="sr-only" role="status">TRAILMARK is starting</span>
+      <span className="sr-only" role="status">{T('TRAILMARK is starting')}</span>
     </div>
   );
 }

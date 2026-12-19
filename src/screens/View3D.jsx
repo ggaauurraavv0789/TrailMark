@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { T } from '../lib/i18n.js';
 import { getTrail, listTrails } from '../lib/trails.js';
 import { DRAW, useTheme } from '../lib/theme.js';
 import { camera, scene, block } from '../lib/view3d.js';
@@ -53,17 +54,17 @@ export default function View3D({ id, back }) {
 
   return (
     <main className="screen">
-      <header className="bar"><button className="link" onClick={back}>← Back</button><h1>3D view</h1></header>
-      {trails && !s && <p>No recorded path to show.</p>}
+      <header className="bar"><button className="link" onClick={back}>← {T('Back')}</button><h1>{T('3D view')}</h1></header>
+      {trails && !s && <p>{T('No recorded path to show.')}</p>}
       {s && <>
-        <canvas ref={ref} className="view3d" aria-label="Tilted 3D view of the recorded paths and towers"
+        <canvas ref={ref} className="view3d" aria-label={T('Tilted 3D view of the recorded paths and towers')}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up} />
         <div className="row">
-          <button className="big" onClick={() => setTurn((v) => (v + 315) % 360)}>⟲ Turn</button>
-          <button className="big" onClick={() => setTilt((v) => (v > 30 ? 0 : 55))}>{tilt > 30 ? 'Flat' : 'Tilted'}</button>
-          <button className="big" onClick={() => setTurn((v) => (v + 45) % 360)}>Turn ⟳</button>
+          <button className="big" onClick={() => setTurn((v) => (v + 315) % 360)}>⟲ {T('Turn')}</button>
+          <button className="big" onClick={() => setTilt((v) => (v > 30 ? 0 : 55))}>{tilt > 30 ? T('Flat') : T('Tilted')}</button>
+          <button className="big" onClick={() => setTurn((v) => (v + 45) % 360)}>{T('Turn')} ⟳</button>
         </div>
-        <p className="muted">Gold is this trail, blue are other trails of the same society. Drag to turn. Only recorded paths are shown. Tower blocks sit where paths end; their size and height are not measured.</p>
+        <p className="muted">{T('Gold is this trail, blue are other trails of the same society. Drag to turn. Only recorded paths are shown. Tower blocks sit where paths end; their size and height are not measured.')}</p>
       </>}
     </main>
   );

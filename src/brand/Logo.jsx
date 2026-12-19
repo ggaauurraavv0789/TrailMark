@@ -1,5 +1,6 @@
 // TRAILMARK brand, drawn as SVG so the splash can animate each part. Colours: forest green and road gold.
 // On the dark theme the green parts turn pale, so they stay visible. --logo and --logo-in are set in styles.css.
+import { T } from '../lib/i18n.js';
 const FOREST = 'var(--logo)', INNER = 'var(--logo-in)', GOLD = '#F5B800';
 
 /** The house, road and rider. Parts have class names so the splash can move them. */
@@ -52,9 +53,9 @@ function LetterA() {
 /** TRAILMARK in the logo style. `tagline` adds the line under it. */
 export function Wordmark({ tagline = false, className = '' }) {
   return (
-    <div className={`wordmark ${className}`} role="img" aria-label={tagline ? 'TRAILMARK. GPS finds the building. TRAILMARK remembers the way in.' : 'TRAILMARK'}>
+    <div className={`wordmark ${className}`} role="img" aria-label={tagline ? `TRAILMARK. ${T('GPS finds the building. TRAILMARK remembers the way in.')}` : 'TRAILMARK'}>
       <div className="wm-word" aria-hidden="true"><span>TR</span><LetterA /><span>ILMARK</span></div>
-      {tagline && <p className="wm-tag" aria-hidden="true">GPS finds the building. TRAILMARK remembers the way in.</p>}
+      {tagline && <p className="wm-tag" aria-hidden="true">{T('GPS finds the building. TRAILMARK remembers the way in.')}</p>}
     </div>
   );
 }

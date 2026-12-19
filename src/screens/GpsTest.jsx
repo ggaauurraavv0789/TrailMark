@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { T, Tmade } from '../lib/i18n.js';
 import { Track } from '../lib/geo.js';
 import { get, set } from '../lib/db.js';
 import { deviceInfo } from '../lib/device.js';
@@ -96,14 +97,14 @@ export default function GpsTest({ onBack }) {
   async function leave() {
     const r = recRef.current;
     if (r) {
-      if (!window.confirm(`Walk ${r.slot + 1} is still recording. Stop it, save it and leave?\n\nTap Cancel to keep walking.`)) return;
+      if (!window.confirm(`${T('Walk {n} is still recording. Stop it, save it and leave?', { n: r.slot + 1 })}\n\n${T('Tap Cancel to keep walking.')}`)) return;
       await stop(true);
     }
     onBack();
   }
   leaveRef.current = leave;
   async function clearAll() {
-    if (!window.confirm('Delete all walks of this test and start again?')) return;
+    if (!window.confirm(T('Delete all walks of this test and start again?'))) return;
     const next = empty(); setWalks(next); setRedo(null); await set(key(source), next);
   }
   const { stats, used, result } = useMemo(() => (walks ? testResult(walks) : { stats: [], used: [], result: null }), [walks]);
@@ -111,7 +112,7 @@ export default function GpsTest({ onBack }) {
   async function copy() {
     try { await navigator.clipboard.writeText(report); }
     catch { const t = document.createElement('textarea'); t.value = report; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
-    setCopied('Copied. Paste it into a message or a note.'); setTimeout(() => setCopied(''), 4000);
+    setCopied(T('Copied. Paste it into a message or a note.')); setTimeout(() => setCopied(''), 4000);
   }
 
   const age = fix ? Math.round((now - fix.seen) / 1000) : null;
@@ -123,12 +124,12 @@ export default function GpsTest({ onBack }) {
   return (
     <main className="screen">
       <header className="bar">
-        <button className="link" onClick={leave}>← Back</button>
-        <h1>GPS test</h1>
-        {source === 'demo' && <span className="badge">DEMO</span>}
+        <button className="link" onClick={leave}>← {T('Back')}</button>
+        <h1>{T('GPS test')}</h1>
+        {source === 'demo' && <span className="badge">{T('DEMO')}</span>}
       </header>
 
-      <p className="muted">Pick a route of 100 to 300 m outside, ideally between towers. Walk it {WALKS} times, starting and ending at the same spots. This tells us how well GPS works there.</p>
+      <p className="muted">{T('Pick a route of 100 to 300 m outside, ideally between towers. Walk it {n} times, starting and ending at the same spots. This tells us how well GPS works there.', { n: WALKS })}</p>
 
       {perm !== 'on' && <Permission perm={perm} source={source} onAllow={listen} onDemo={() => setSource('demo')} />}
 
@@ -136,32 +137,32 @@ export default function GpsTest({ onBack }) {
         <section className={`acc acc-${state}`} aria-live="polite">
           <div className="acc-num">{fresh ? `±${metres(fix.acc)} m` : '—'}</div>
           <div className="acc-text">
-            {state === 'ready' && 'GPS ready'}
-            {state === 'wait' && `Wait: needs ±${READY_M} m or better`}
-            {state === 'weak' && 'GPS weak: move away from walls and roofs'}
-            {state === 'none' && (fix ? `No new reading for ${age} s` : 'Waiting for GPS… stand in the open')}
+            {state === 'ready' && T('GPS ready')}
+            {state === 'wait' && T('Wait: needs ±{n} m or better', { n: READY_M })}
+            {state === 'weak' && T('GPS weak: move away from walls and roofs')}
+            {state === 'none' && (fix ? T('No new reading for {s} s', { s: age }) : T('Waiting for GPS… stand in the open'))}
           </div>
-          {fix?.mock && <div className="acc-warn">A fake GPS app is on. Turn it off for a real test.</div>}
-          {sensors && !sensors.steps && <div className="acc-small">Step counter off, so steps are not counted. The test still works.</div>}
+          {fix?.mock && <div className="acc-warn">{T('A fake GPS app is on. Turn it off for a real test.')}</div>}
+          {sensors && !sensors.steps && <div className="acc-small">{T('Step counter off, so steps are not counted. The test still works.')}</div>}
         </section>
       )}
 
       {perm === 'on' && walks && (rec ? (
         <section className="rec">
-          <button className="big stop" onClick={() => stop(true)}>Stop walk {rec.slot + 1}</button>
-          <p className="rec-line">{clock(secs)} · {Math.round(rec.track.length)} m{rec.steps != null ? ` · ${rec.steps} steps` : ''}</p>
-          <p className="muted small">Keep the app open and the screen on while you walk.</p>
-          <button className="link" onClick={() => stop(false)}>Throw this walk away</button>
+          <button className="big stop" onClick={() => stop(true)}>{T('Stop walk {n}', { n: rec.slot + 1 })}</button>
+          <p className="rec-line">{clock(secs)} · {Math.round(rec.track.length)} m{rec.steps != null ? ` · ${T('{n} steps', { n: rec.steps })}` : ''}</p>
+          <p className="muted small">{T('Keep the app open and the screen on while you walk.')}</p>
+          <button className="link" onClick={() => stop(false)}>{T('Throw this walk away')}</button>
         </section>
       ) : nextSlot >= 0 ? (
         <section className="rec">
           {state === 'ready'
-            ? <button className="big go" onClick={start}>{redo != null ? `Walk ${redo + 1} again` : `Start walk ${nextSlot + 1}`}</button>
-            : <button className="big" disabled>Wait for GPS ready</button>}
-          {state !== 'ready' && waited > 60 && <button className="link" onClick={start}>Start anyway (the result may be poor)</button>}
-          {redo != null && <button className="link" onClick={() => setRedo(null)}>Cancel redo</button>}
+            ? <button className="big go" onClick={start}>{redo != null ? T('Walk {n} again', { n: redo + 1 }) : T('Start walk {n}', { n: nextSlot + 1 })}</button>
+            : <button className="big" disabled>{T('Wait for GPS ready')}</button>}
+          {state !== 'ready' && waited > 60 && <button className="link" onClick={start}>{T('Start anyway (the result may be poor)')}</button>}
+          {redo != null && <button className="link" onClick={() => setRedo(null)}>{T('Cancel redo')}</button>}
         </section>
-      ) : <p className="done">All {WALKS} walks done. Tap Redo on a walk to walk it again.</p>)}
+      ) : <p className="done">{T('All {n} walks done. Tap Redo on a walk to walk it again.', { n: WALKS })}</p>)}
 
       {walks && (done > 0 || rec) && <>
         <WalkMap walks={stats.map((s) => s?.points)} live={rec ? [...rec.track.points] : null} best={result?.ref} />
@@ -173,13 +174,13 @@ export default function GpsTest({ onBack }) {
           {stats.map((s, i) => (
             <li key={i} className={rec?.slot === i ? 'now' : ''}>
               <span className="dot" style={{ background: DRAW[theme].walks[i] }} />
-              <span className="w-name">Walk {i + 1}</span>
+              <span className="w-name">{T('Walk {n}', { n: i + 1 })}</span>
               <span className="w-info">
-                {rec?.slot === i ? 'recording…' : !s ? 'not walked yet' : `${Math.round(s.length)} m · ${clock(s.secs)} · ±${metres(s.acc)} m`}
-                {s?.problem && <em> · not counted: {s.problem}</em>}
-                {s?.interrupted && !s.problem && <em> · app closed during this walk</em>}
+                {rec?.slot === i ? T('recording…') : !s ? T('not walked yet') : `${Math.round(s.length)} m · ${clock(s.secs)} · ±${metres(s.acc)} m`}
+                {s?.problem && <em> · {T('not counted: {why}', { why: Tmade(s.problem) })}</em>}
+                {s?.interrupted && !s.problem && <em> · {T('app closed during this walk')}</em>}
               </span>
-              {s && !rec && <button className="small-btn" onClick={() => setRedo(i)}>Redo</button>}
+              {s && !rec && <button className="small-btn" onClick={() => setRedo(i)}>{T('Redo')}</button>}
             </li>
           ))}
         </ol>
@@ -187,18 +188,18 @@ export default function GpsTest({ onBack }) {
 
       {walks && done > 0 && !rec && (
         <section className="share">
-          <button className="big" onClick={copy}>Copy result</button>
+          <button className="big" onClick={copy}>{T('Copy result')}</button>
           {copied && <p className="ok" role="status">{copied}</p>}
-          <details><summary>See what will be copied</summary><pre>{report}</pre></details>
-          <button className="link danger" onClick={clearAll}>Delete all walks and start again</button>
+          <details><summary>{T('See what will be copied')}</summary><pre>{report}</pre></details>
+          <button className="link danger" onClick={clearAll}>{T('Delete all walks and start again')}</button>
         </section>
       )}
 
       {!rec && (
         <p className="muted small source">
           {source === 'demo'
-            ? <>Using pretend GPS, {DEMO_SPEEDUP}× faster than walking. <button className="link" onClick={() => setSource(defaultSource)}>Use real GPS</button></>
-            : <>Indoors or just showing someone? <button className="link" onClick={() => setSource('demo')}>Use demo GPS</button></>}
+            ? <>{T('Using pretend GPS, {n}× faster than walking.', { n: DEMO_SPEEDUP })} <button className="link" onClick={() => setSource(defaultSource)}>{T('Use real GPS')}</button></>
+            : <>{T('Indoors or just showing someone?')} <button className="link" onClick={() => setSource('demo')}>{T('Use demo GPS')}</button></>}
         </p>
       )}
     </main>
@@ -206,7 +207,7 @@ export default function GpsTest({ onBack }) {
 }
 
 function Result({ result, used, done }) {
-  if (!result) return <p className="muted result-wait">The result appears after 2 walks. Walk all {WALKS} for the final result.</p>;
+  if (!result) return <p className="muted result-wait">{T('The result appears after 2 walks. Walk all {n} for the final result.', { n: WALKS })}</p>;
   const say = {
     good: 'GPS here is steady enough for the map to show the path as planned.',
     usable: 'GPS here wanders a bit. The map will need wider limits on this route.',
@@ -214,9 +215,9 @@ function Result({ result, used, done }) {
   }[result.verdict];
   return (
     <section className={`result result-${result.verdict}`}>
-      <div className="result-word">{result.verdict === 'good' ? 'Good' : result.verdict === 'usable' ? 'Usable' : 'Poor'}</div>
-      <p>90% of points were within <b>{metres(result.worst)} m</b> of your best walk; half were within {metres(result.typical)} m.</p>
-      <p className="muted small">{say} Good is up to 8 m, usable up to 15 m. {done < WALKS ? `From ${used} walks so far; walk all ${WALKS} for the final result.` : `From ${used} of ${WALKS} walks.`}</p>
+      <div className="result-word">{T(result.verdict === 'good' ? 'Good' : result.verdict === 'usable' ? 'Usable' : 'Poor')}</div>
+      <p>{T('90% of points were within {worst} m of your best walk; half were within {typical} m.', { worst: metres(result.worst), typical: metres(result.typical) })}</p>
+      <p className="muted small">{T(say)} {T('Good is up to 8 m, usable up to 15 m.')} {done < WALKS ? T('From {used} walks so far; walk all {n} for the final result.', { used, n: WALKS }) : T('From {used} of {n} walks.', { used, n: WALKS })}</p>
     </section>
   );
 }

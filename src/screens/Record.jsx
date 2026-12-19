@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { T, Tn, Tmade } from '../lib/i18n.js';
 import { Track, simplify, realWalk } from '../lib/geo.js';
 import { saveTrail, saveMedia, privacyProblem, me, listGates } from '../lib/trails.js';
 import { checkCode } from '../lib/gatecode.js';
@@ -38,7 +39,7 @@ export default function Record({ back, done }) {
 
   useBack(() => leave());
   function leave() {
-    if ((step === 'walk' || step === 'review') && !window.confirm('Throw away this recording and leave?')) return;
+    if ((step === 'walk' || step === 'review') && !window.confirm(T('Throw away this recording and leave?'))) return;
     rec.current = null; back();
   }
 
@@ -50,11 +51,11 @@ export default function Record({ back, done }) {
     setCodeErr('');
     const code = gateCode.replace(/\D/g, ''), at = Date.now();
     if (!code) { setGateProof({ code: null, at, result: 'none' }); startWalk(); return; }
-    if (code.length !== 6) { setCodeErr('The code has 6 digits.'); return; }
+    if (code.length !== 6) { setCodeErr(T('The code has 6 digits.')); return; }
     const norm = (x) => x.trim().toLowerCase();
     const local = (await listGates()).find((g) => norm(g.place) === norm(names.place) && norm(g.gate) === norm(names.gate));
     if (local) {
-      if (!(await checkCode(local.secret, code, at / 1000))) { setCodeErr("That code does not match. Look at the guard's screen and type the code shown now."); return; }
+      if (!(await checkCode(local.secret, code, at / 1000))) { setCodeErr(T("That code does not match. Look at the guard's screen and type the code shown now.")); return; }
       // This phone holds the gate's secret, so it could make any code: the code cannot prove the maker was at the gate.
       setGateProof({ code, at, result: 'own_gate', gateId: local.id });
     } else setGateProof({ code, at, result: 'server' });
@@ -93,9 +94,9 @@ export default function Record({ back, done }) {
     } catch (e) { setError(e.message); }
   }
 
-  if (camera === 'stop') return <Snap title={`Stop photo at ${metresText(rec.current?.track.length || 0)}`} onPhoto={addStop} onCancel={() => setCamera(false)} />;
-  if (camera === 'lift') return <Snap title="Lift or entrance photo" onPhoto={({ photo }) => { setInside((x) => [...x, { id: uid(), kind: 'photo', data: photo, note: 'Lift' }]); setCamera(false); }} onCancel={() => setCamera(false)} />;
-  if (camera === 'clip') return <ClipRecorder title="5 seconds: entrance to the lift" onClip={(blob) => { setInside((x) => [...x.filter((y) => y.kind !== 'clip'), { id: uid(), kind: 'clip', data: blob, note: 'Entrance to the lift' }]); setCamera(false); }} onCancel={() => setCamera(false)} />;
+  if (camera === 'stop') return <Snap title={T('Stop photo at {m}', { m: metresText(rec.current?.track.length || 0) })} onPhoto={addStop} onCancel={() => setCamera(false)} />;
+  if (camera === 'lift') return <Snap title={T('Lift or entrance photo')} onPhoto={({ photo }) => { setInside((x) => [...x, { id: uid(), kind: 'photo', data: photo, note: 'Lift' }]); setCamera(false); }} onCancel={() => setCamera(false)} />;
+  if (camera === 'clip') return <ClipRecorder title={T('5 seconds: entrance to the lift')} onClip={(blob) => { setInside((x) => [...x.filter((y) => y.kind !== 'clip'), { id: uid(), kind: 'clip', data: blob, note: 'Entrance to the lift' }]); setCamera(false); }} onCancel={() => setCamera(false)} />;
   const r = rec.current, len = r ? r.track.length : 0;
   const secs = r ? Math.round((Date.now() - r.startedAt) / 1000) * (source === 'demo' ? DEMO_SPEEDUP : 1) : 0;
   const checks = step === 'review' && r ? realWalk(r.raw, stepsNow()) : [];
@@ -104,47 +105,47 @@ export default function Record({ back, done }) {
 
   return (
     <main className="screen">
-      <header className="bar"><button className="link" onClick={leave}>← Back</button><h1>Record a trail</h1>{source === 'demo' && <span className="badge">DEMO</span>}</header>
+      <header className="bar"><button className="link" onClick={leave}>← {T('Back')}</button><h1>{T('Record a trail')}</h1>{source === 'demo' && <span className="badge">{T('DEMO')}</span>}</header>
 
       {step === 'names' && (
         <section className="actions">
-          <p className="muted">Stand at the society gate. You will walk to the tower entrance while the app records the path.</p>
-          {[['place', 'Society name', 'Green Park Society'], ['gate', 'Gate', 'Gate 2, near the school'], ['tower', 'Tower', 'Tower B']].map(([k, label, eg]) => (
+          <p className="muted">{T('Stand at the society gate. You will walk to the tower entrance while the app records the path.')}</p>
+          {[['place', T('Society name'), T('Green Park Society')], ['gate', T('Gate'), T('Gate 2, near the school')], ['tower', T('Tower'), T('Tower B')]].map(([k, label, eg]) => (
             <label key={k} className="field">{label}
               <input value={names[k]} placeholder={eg} maxLength={60} onChange={(e) => setNames({ ...names, [k]: e.target.value })} />
-              {problems[k] && <span className="err">{problems[k]}</span>}
+              {problems[k] && <span className="err">{Tmade(problems[k])}</span>}
             </label>
           ))}
-          <p className="muted small">Never type a customer name, phone number or flat number. Trails end at the tower.</p>
-          <button className="big go" disabled={!namesOk} onClick={() => setStep('gate')}>Next: wait for GPS</button>
-          <button className="link" onClick={() => setSource(source === 'demo' ? defaultSource : 'demo')}>{source === 'demo' ? 'Use real GPS' : 'Use demo GPS (indoors or for showing)'}</button>
+          <p className="muted small">{T('Never type a customer name, phone number or flat number. Trails end at the tower.')}</p>
+          <button className="big go" disabled={!namesOk} onClick={() => setStep('gate')}>{T('Next: wait for GPS')}</button>
+          <button className="link" onClick={() => setSource(source === 'demo' ? defaultSource : 'demo')}>{source === 'demo' ? T('Use real GPS') : T('Use demo GPS (indoors or for showing)')}</button>
         </section>
       )}
 
-      {step !== 'names' && live.perm !== 'on' && <Permission perm={live.perm} source={source} onAllow={live.listen} onDemo={() => setSource('demo')} why="Recording a trail needs your precise location while the app is open." />}
+      {step !== 'names' && live.perm !== 'on' && <Permission perm={live.perm} source={source} onAllow={live.listen} onDemo={() => setSource('demo')} why={T('Recording a trail needs your precise location while the app is open.')} />}
 
       {step === 'gate' && live.perm === 'on' && (
         <section className="actions">
           <Accuracy live={live} />
-          <p className="muted">Stand at {names.gate}. Start when GPS is ready (±{LIMITS.readyAcc} m or better).</p>
-          <label className="field">Gate code from the guard (optional)
+          <p className="muted">{T('Stand at {gate}. Start when GPS is ready (±{n} m or better).', { gate: names.gate, n: LIMITS.readyAcc })}</p>
+          <label className="field">{T('Gate code from the guard (optional)')}
             <input value={gateCode} inputMode="numeric" maxLength={7} placeholder="123 456" onChange={(e) => setGateCode(e.target.value)} />
             {codeErr && <span className="err">{codeErr}</span>}
           </label>
-          <p className="muted small">If the guard has the TRAILMARK guard screen, ask for the code. It shows you were really at this gate.</p>
-          <button className="big go" disabled={live.state !== 'ready'} onClick={checkGateAndStart}>{live.state === 'ready' ? "I'm at the gate: start" : 'Wait for GPS ready'}</button>
+          <p className="muted small">{T('If the guard has the TRAILMARK guard screen, ask for the code. It shows you were really at this gate.')}</p>
+          <button className="big go" disabled={live.state !== 'ready'} onClick={checkGateAndStart}>{live.state === 'ready' ? T("I'm at the gate: start") : T('Wait for GPS ready')}</button>
         </section>
       )}
 
       {step === 'walk' && (
         <section className="actions">
           <Accuracy live={live} />
-          <p className="rec-line">{clock(secs)} · {metresText(len)}{stepsNow() != null ? ` · ${stepsNow()} steps` : ''}</p>
+          <p className="rec-line">{clock(secs)} · {metresText(len)}{stepsNow() != null ? ` · ${T('{n} steps', { n: stepsNow() })}` : ''}</p>
           <WalkMap walks={[]} live={r ? [...r.track.points] : null} />
-          <button className="big" onClick={() => setCamera('stop')}>Add a stop photo</button>
-          <p className="muted small">Take a photo at each turn and at anything a rider should look for: a sign, a gate, a ramp.</p>
+          <button className="big" onClick={() => setCamera('stop')}>{T('Add a stop photo')}</button>
+          <p className="muted small">{T('Take a photo at each turn and at anything a rider should look for: a sign, a gate, a ramp.')}</p>
           {stops.length > 0 && <Stops stops={stops} />}
-          <button className="big go" onClick={arrive}>I've arrived at {names.tower}</button>
+          <button className="big go" onClick={arrive}>{T("I've arrived at {tower}", { tower: names.tower })}</button>
         </section>
       )}
 
@@ -152,24 +153,24 @@ export default function Record({ back, done }) {
         <section className="actions">
           <h2>{names.gate} → {names.tower}</h2>
           <WalkMap walks={[r ? [...r.track.points] : []]} />
-          <p>{metresText(len)}, {stops.length} stop photo{stops.length === 1 ? '' : 's'}.</p>
+          <p>{metresText(len)}, {Tn(stops.length, '{n} stop photo', '{n} stop photos')}</p>
           {stops.length > 0 && <Stops stops={stops} onNote={(id, note) => setStops((s) => s.map((x) => (x.id === id ? { ...x, note } : x)))} />}
-          <h2>Inside the tower</h2>
-          <p className="muted small">GPS is weak inside, so the next rider needs pictures. Record 5 seconds from the entrance towards the lift, and take a photo of the lift.</p>
-          {inside.length > 0 && <div className="inside">{inside.map((x) => <figure key={x.id}>{x.kind === 'clip' ? <ClipPlayer blob={x.data} label="Entrance clip" /> : <img src={x.data} alt="Lift" />}<figcaption className="muted small">{x.note}</figcaption></figure>)}</div>}
-          <button className="big" onClick={() => setCamera('clip')}>{inside.some((x) => x.kind === 'clip') ? 'Record the clip again' : 'Record a 5-second clip'}</button>
-          <button className="big" onClick={() => setCamera('lift')}>Take a lift photo</button>
+          <h2>{T('Inside the tower')}</h2>
+          <p className="muted small">{T('GPS is weak inside, so the next rider needs pictures. Record 5 seconds from the entrance towards the lift, and take a photo of the lift.')}</p>
+          {inside.length > 0 && <div className="inside">{inside.map((x) => <figure key={x.id}>{x.kind === 'clip' ? <ClipPlayer blob={x.data} label={T('Entrance clip')} /> : <img src={x.data} alt={T('Lift')} />}<figcaption className="muted small">{Tmade(x.note)}</figcaption></figure>)}</div>}
+          <button className="big" onClick={() => setCamera('clip')}>{inside.some((x) => x.kind === 'clip') ? T('Record the clip again') : T('Record a 5-second clip')}</button>
+          <button className="big" onClick={() => setCamera('lift')}>{T('Take a lift photo')}</button>
           <ul className="checks">
-            {gateProof && <li className="skip">{gateProof.result === 'own_gate' ? "– This phone shows this gate's codes, so the code does not count" : gateProof.result === 'server' ? '– Gate code saved, the server checks it later' : '– No gate code'}</li>}
+            {gateProof && <li className="skip">{gateProof.result === 'own_gate' ? `– ${T("This phone shows this gate's codes, so the code does not count")}` : gateProof.result === 'server' ? `– ${T('Gate code saved, the server checks it later')}` : `– ${T('No gate code')}`}</li>}
           </ul>
-          <ul className="checks">{checks.map((c) => <li key={c.id} className={c.state}>{c.state === 'pass' ? '✓' : c.state === 'fail' ? '✗' : '–'} {c.text}</li>)}</ul>
-          {tooShort && <p className="err">The path is too short to save. Walk from the gate to the tower.</p>}
-          {fakeGps && <p className="err">A fake GPS app was on. This trail cannot be saved.</p>}
-          {error && <p className="err" role="alert">{error}</p>}
-          <button className="big go" disabled={tooShort || fakeGps} onClick={save}>Save trail</button>
-          <p className="muted small">It is saved as New. It becomes Checked when a second person follows it.</p>
-          <button className="link" onClick={() => setStep('walk')}>Keep walking</button>
-          <button className="link danger" onClick={leave}>Throw it away</button>
+          <ul className="checks">{checks.map((c) => <li key={c.id} className={c.state}>{c.state === 'pass' ? '✓' : c.state === 'fail' ? '✗' : '–'} {Tmade(c.text)}</li>)}</ul>
+          {tooShort && <p className="err">{T('The path is too short to save. Walk from the gate to the tower.')}</p>}
+          {fakeGps && <p className="err">{T('A fake GPS app was on. This trail cannot be saved.')}</p>}
+          {error && <p className="err" role="alert">{Tmade(error)}</p>}
+          <button className="big go" disabled={tooShort || fakeGps} onClick={save}>{T('Save trail')}</button>
+          <p className="muted small">{T('It is saved as New. It becomes Checked when a second person follows it.')}</p>
+          <button className="link" onClick={() => setStep('walk')}>{T('Keep walking')}</button>
+          <button className="link danger" onClick={leave}>{T('Throw it away')}</button>
         </section>
       )}
     </main>
@@ -181,8 +182,8 @@ export function Accuracy({ live }) {
   return (
     <div className={`acc acc-${state}`} aria-live="polite">
       <div className="acc-num">{fresh ? `±${fix.acc < 10 ? fix.acc.toFixed(1) : Math.round(fix.acc)} m` : '—'}</div>
-      <div className="acc-text">{state === 'ready' ? 'GPS ready' : state === 'wait' ? 'GPS still settling' : state === 'weak' ? 'GPS weak: move into the open' : fix ? `No new reading for ${age} s` : 'Waiting for GPS…'}</div>
-      {fix?.mock && <div className="acc-warn">A fake GPS app is on.</div>}
+      <div className="acc-text">{state === 'ready' ? T('GPS ready') : state === 'wait' ? T('GPS still settling') : state === 'weak' ? T('GPS weak: move into the open') : fix ? T('No new reading for {s} s', { s: age }) : T('Waiting for GPS…')}</div>
+      {fix?.mock && <div className="acc-warn">{T('A fake GPS app is on.')}</div>}
     </div>
   );
 }
@@ -192,9 +193,9 @@ function Stops({ stops, onNote }) {
     <div className="stops">
       {stops.map((s) => (
         <figure key={s.id}>
-          <img src={s.photo} alt={`Stop at ${s.at} m`} />
+          <img src={s.photo} alt={T('Stop at {m} m', { m: s.at })} />
           <figcaption>{s.at} m{s.sign ? ` · ${s.sign}` : ''}</figcaption>
-          {onNote && <input className="note" aria-label={`Note for the stop at ${s.at} m`} placeholder="Note (optional)" maxLength={60} value={s.note} onChange={(e) => onNote(s.id, e.target.value)} />}
+          {onNote && <input className="note" aria-label={T('Note for the stop at {m} m', { m: s.at })} placeholder={T('Note (optional)')} maxLength={60} value={s.note} onChange={(e) => onNote(s.id, e.target.value)} />}
         </figure>
       ))}
     </div>

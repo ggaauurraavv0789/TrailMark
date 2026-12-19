@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { T } from './lib/i18n.js';
 import { useCamera } from './Camera.jsx';
 
 export const CLIP_SECONDS = 5;
@@ -22,11 +23,11 @@ export function ClipRecorder({ title, onClip, onCancel }) {
   }
   return (
     <div className="cam"><video ref={ref} playsInline muted />
-      {(err || !supported) && <p className="camerr">{err || 'This phone cannot record clips here. Take a photo instead.'}</p>}
-      <div className="camtop"><button className="ghost" onClick={onCancel}>Close</button><b>{title}</b></div>
+      {(err || !supported) && <p className="camerr">{err || T('This phone cannot record clips here. Take a photo instead.')}</p>}
+      <div className="camtop"><button className="ghost" onClick={onCancel}>{T('Close')}</button><b>{title}</b></div>
       <div className="cambot">{left == null
-        ? <button className="shutter rec-dot" aria-label={`Record a ${CLIP_SECONDS}-second clip`} disabled={!ready || !supported} onClick={start} />
-        : <p className="clip-left">Recording… {left}</p>}</div>
+        ? <button className="shutter rec-dot" aria-label={T('Record a 5-second clip')} disabled={!ready || !supported} onClick={start} />
+        : <p className="clip-left">{T('Recording…')} {left}</p>}</div>
     </div>
   );
 }
