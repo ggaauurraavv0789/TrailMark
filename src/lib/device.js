@@ -20,8 +20,10 @@ export async function speak(text, lang) {
   } catch (e) { console.warn('voice', e); }
 }
 /** A long shake, for the Impact check-in countdown. */
-export const shake = () => Haptics.vibrate({ duration: 600 }).catch(() => {});
-export const buzz = (kind) => (kind === 'wrong' ? Haptics.notification({ type: NotificationType.Error }) : kind === 'right' ? Haptics.notification({ type: NotificationType.Success }) : Haptics.impact({ style: ImpactStyle.Light })).catch(() => {});
+export const shake = () => (mayBuzz() ? Haptics.vibrate({ duration: 600 }).catch(() => {}) : Promise.resolve());
+// A browser refuses to vibrate before the first tap, and logs a warning.
+const mayBuzz = () => native || navigator.userActivation?.hasBeenActive !== false;
+export const buzz = (kind) => (!mayBuzz() ? Promise.resolve() : kind === 'wrong' ? Haptics.notification({ type: NotificationType.Error }) : kind === 'right' ? Haptics.notification({ type: NotificationType.Success }) : Haptics.impact({ style: ImpactStyle.Light })).catch(() => {});
 export async function shareBundle(bundle, fileName) {
   const json = JSON.stringify(bundle);
   if (native) {

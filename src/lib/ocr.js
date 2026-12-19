@@ -9,7 +9,7 @@ async function web() {
     const { createWorker, PSM } = await import('tesseract.js');
     const base = new URL('ocr/', document.baseURI).href;
     const w = await createWorker('eng', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, gzip: false, workerBlobURL: false });
-    await w.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
+    await w.setParameters({ tessedit_pageseg_mode: PSM.AUTO, user_defined_dpi: '300' });
     return w;
   })().catch((e) => { worker = null; throw e; });
   return worker;
