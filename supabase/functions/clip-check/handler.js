@@ -94,7 +94,8 @@ export async function handler({ trail_id }, { userId, store, env, fetchFn, timeo
   if (!env.get('GEMINI_API_KEY')) return reply(503, { error: 'The AI check is not set up yet' });
   try { geminiTarget(env); } catch (e) { console.error(e); return reply(503, { error: 'The AI check settings on the server are not valid' }); }
   const t = typeof trail_id === 'string' ? await store.trail(trail_id) : null;
-  if (!t) return reply(404, { error: 'Trail not found' });
+  // The answer describes the clip, so only people who may see the clip can ask. Others are told the same as for no trail.
+  if (!t || !(t.owner === userId || await store.isChecker(t.id, userId))) return reply(404, { error: 'Trail not found' });
   const clip = (t.inside || []).find((x) => x.kind === 'clip' && x.media);
   if (!clip) return reply(400, { error: 'This trail has no clip' });
   if ((await store.countClipChecks(userId, Date.now() - 86400e3)) >= DAILY_LIMIT) return reply(429, { error: 'Too many AI checks today. Try tomorrow.' });

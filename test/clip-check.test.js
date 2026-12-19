@@ -19,6 +19,7 @@ const saved = async () => (await as('server', 'select count(*)::int as n from cl
 const store = () => ({
   trail: async (id) => (await as('server', 'select * from trails where id = $1', [id]))[0] ?? null,
   download: async () => new Blob([new Uint8Array([1, 2, 3])], { type: 'video/webm;codecs=vp9' }),
+  isChecker: async (id, u) => (await as('server', "select 1 from check_assignments where trail_id = $1 and checker = $2 and state <> 'expired'", [id, u])).length > 0,
   countClipChecks: async (u, since) => Number((await as('server', 'select count(*) as n from clip_checks where asked_by = $1 and created_at >= $2', [u, new Date(since)]))[0].n),
   insertClipCheck: (r) => as('server', 'insert into clip_checks (trail_id, asked_by, answer, reason, model) values ($1, $2, $3, $4, $5) returning id', [r.trail_id, r.asked_by, r.answer, r.reason, r.model]),
 });
@@ -28,6 +29,8 @@ beforeAll(async () => {
   ({ as } = await startDb());
   await as('maker', 'insert into trails (id, place, gate, tower, line, inside) values ($1, $2, $3, $4, $5, $6)', ['trail-clip1', 'Green Park', 'Gate 2', 'Tower B', JSON.stringify(demoLine), JSON.stringify([{ id: 'c', kind: 'clip', media: 'clip-1' }])]);
   await as('maker', 'insert into trails (id, place, gate, tower, line) values ($1, $2, $3, $4, $5)', ['trail-noclip', 'Green Park', 'Gate 2', 'Tower B', JSON.stringify(demoLine)]);
+  // Riders 2 and 3 were picked to check both trails, so they may see the clip.
+  for (const id of ['trail-clip1', 'trail-noclip']) for (const who of [U.rider2, U.rider3]) await as('server', "insert into check_assignments (trail_id, checker, state) values ($1, $2, 'failed')", [id, who]);
 }, 60000);
 
 test('without a Gemini key the check is simply off', async () => {
@@ -108,7 +111,7 @@ test('advice only: the trail status, checks and points never change', async () =
   await ask('rider2', { answer: 'no', reason: 'Sign says Tower D' });
   expect((await as('server', "select status, gate_code_ok from trails where id = 'trail-clip1'"))[0]).toEqual({ status: 'new', gate_code_ok: null });
   expect((await as('server', 'select count(*)::int as n from points_ledger'))[0].n).toBe(0);
-  expect((await as('server', 'select count(*)::int as n from check_assignments'))[0].n).toBe(0);
+  expect((await as('server', "select count(*)::int as n from check_assignments where state <> 'failed'"))[0].n).toBe(0);   // as set up above
 });
 
 test('only the maker and the asker can read the advice; riders cannot write it', async () => {
@@ -122,4 +125,10 @@ test('no clip, unknown trail and the daily limit', async () => {
   expect((await handler({ trail_id: 'missing-x' }, { userId: U.rider2, store: store(), env: env(), fetchFn: gemini({}) })).status).toBe(404);
   for (let i = 0; i < DAILY_LIMIT; i++) await ask('rider3', { answer: 'yes' });
   expect((await ask('rider3', { answer: 'yes' })).status).toBe(429);
+});
+
+test('someone who may not see the clip gets no advice about it', async () => {
+  await as('server', "update check_assignments set state = 'expired' where trail_id = 'trail-clip1' and checker = $1", [U.rider2]);
+  let asked = 0; const r = await handler({ trail_id: 'trail-clip1' }, { userId: U.rider2, store: store(), env: env(), fetchFn: async () => { asked++; } });
+  expect(r).toEqual({ status: 404, body: { error: 'Trail not found' } }); expect(asked).toBe(0);
 });

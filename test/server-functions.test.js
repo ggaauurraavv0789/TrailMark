@@ -210,3 +210,12 @@ test('serve(): signed-out callers and bad requests are turned away', async () =>
   expect((await ok(new Request('http://x', { method: 'POST', body: 'not json' }))).status).toBe(400);
   expect(await (await ok(new Request('http://x', { method: 'POST', body: '{}' }))).json()).toEqual({ ok: true });
 });
+
+test('assign-checker: a check that ran out of time does not keep the trail waiting', async () => {
+  await shareTrail('trail-late', { line: moved(0.2) });
+  expect((await assign({ trail_id: 'trail-late' }, deps('maker'))).body.assigned).toBe(true);
+  const first = (await openAssignment('trail-late')).checker;
+  await as('server', "update check_assignments set expires_at = now() - interval '1 minute' where trail_id = 'trail-late'");
+  const r = await assign({ trail_id: 'trail-late' }, deps('maker')), next = await openAssignment('trail-late');
+  expect(r.body.reason ?? '').not.toMatch(/already waiting/); expect(next?.checker ?? 'nobody free').not.toBe(first);
+});
