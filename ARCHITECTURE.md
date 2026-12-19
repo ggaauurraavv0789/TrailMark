@@ -57,7 +57,7 @@ The interface is React inside Capacitor, so one codebase gives an Android app an
 | `Track` | Live cleaning: ignores fixes worse than 30 m and impossible jumps, then smooths |
 | `simplify` | Removes points that do not change the path's shape |
 | `Line` | Distance along a path, nearest point, real turns |
-| `Guide` | Follows a rider: distance left, next turn, off the path, arrived |
+| `Guide` | Follows a rider: distance left, next turn, missed turn, wrong way, off the path, arrived |
 | `spread` | GPS test: how far apart several walks of one route are |
 | `realWalk` | Checks a recording for fake GPS, gaps, impossible speed and missing steps |
 | `confirms` | Checks that a second person walked the trail from gate to tower and made each turn, in order |
@@ -72,8 +72,11 @@ The interface is React inside Capacitor, so one codebase gives an Android app an
 | 19 Dec | Wrong way: `wrongWay` 15 m, or `wrongMin` 5 m with `wrongCount` 3 readings against the path (`wrongAngle` 120 degrees), ends after `wrongWayClear` 5 m. `awayCount` 3 | Warnings came too late. Hostel trail, 100 pretend walks each, GPS noise 3 m and 6 m: turning back is now noticed after typically 14 and 16 m (19 and 23 before), at worst 18 and 24 m. Standing still for 5 minutes gives 0 false warnings (6 and 80 before) |
 | 19 Dec | `moveSpeed` 0.8 m/s, `stillSpeed` 0.5 m/s, `courseStep` 5 m, `courseMix` 0.5 | Above 0.8 m/s the arrow uses the walking direction, below 0.5 m/s the compass. In pretend walks the arrow is typically 6 to 7 degrees off |
 | 19 Dec | `routeEvery` 20 s, `routeWait` 6 s, `stopPopup` 20 m, `stopGone` 40 m | One route request in 20 seconds at most. A stop photo opens within 20 m and closes by itself after 40 m |
+| 19 Dec | Steps: `stepSecs` 8 s, `stepsWalking` 4, `rideSpeed` 2.2 m/s. Without a step counter: `realMove` 10 m in `realSecs` 12 s, `stopSecs` 6 s | GPS wanders while you stand. Fewer than 4 steps in 8 seconds is standing still and no warning starts, unless faster than 2.2 m/s (a scooter). 300 pretend 5-minute stands in weak GPS: 0 false wrong-way warnings, also when the phone reports a made-up speed (282 before) |
+| 19 Dec | Missed turn: `missedPast` 8 m (`missedRough` 12 m when the phone gives no direction), `missedCount` 2, `missedWithin` 35 degrees, `missedOff` 8 m | Walking straight on past a turn is now noticed after 17 m on average, 20 m in weak GPS (33 and 36 before), 300 pretend walks each. The 8 m is about 12 m really walked, because the smoothed position trails behind. No false alarms on walks along the path |
+| 19 Dec | `sideRoom` 12 m, `sideAcc` 8 m, `sideAngle` 25 degrees, `sideGrow` 6 m in `sideSecs` 8 s, `cornerRoom` 8 m, `cornerGrow` 3 m | In weak GPS someone walking along the path and not getting further away gets more room. Hostel trail, 15 m to the side: false "left the path" 14 and 15 of 300 (95 and 106 before). Really leaving is noticed as before: 33 m at 90 degrees, 43 m at 45, 53 m at 30 (52 before) |
 
-Still weak: a missed turn is noticed only after about 35 m (worst 47 m), because the first 22 m look like GPS error. In weak GPS (6 m noise) a walk 15 m to the side still gets a false "left the path" in about 3 of 10 walks.
+Still weak: on a made-up trail with six turns, a walk 15 m to the side in weak GPS still gets a false "left the path" in about 1 of 5 walks. Phones that give no walking direction notice a missed turn after about 23 m in weak GPS. A phone with neither speed nor steps still gave a false wrong-way warning in up to 4 of 300 stands.
 
 Turn rule results, out of 100 pretend walks each: on the path 100, 15 m to the left 97 and right 99, demo trail 100, no turns 100 (all the same as before the rule). Short cuts across two 60 m corners: cutting 40 m off each passes 0, 30 m passes 3, 20 m passes 73. When the trail itself is recorded with GPS noise, 7 and 26 of the two larger cuts still pass, so the rule stops most big short cuts, not all.
 
@@ -132,9 +135,13 @@ Fixed choices only (`CHOICES` in `reportrules.js`). When signed in and the trail
 
 ## Live walk (`walk.js` and `WalkPlugin.java`)
 
-`startWalk(source, handlers)` gives `fix`, `steps` and `heading` from one of three sources: `phone` (the plugin), `browser` (`navigator.geolocation`) or `demo` (a pretend walk from `sim.js`, 5 times faster than real). It returns a function that stops everything. Errors carry a code: `denied`, `approximate`, `off`, `unsupported` or `failed`.
+`startWalk(source, handlers)` gives `fix`, `steps` (total so far), `step` (each single step, sooner than the total) and `heading` from one of three sources: `phone` (the plugin), `browser` (`navigator.geolocation`) or `demo` (a pretend walk from `sim.js`, 5 times faster than real). It returns a function that stops everything. Errors carry a code: `denied`, `approximate`, `off`, `unsupported` or `failed`.
 
 The plugin asks for location, then for physical activity (steps, Android 10+; the walk carries on if refused). It uses the fused provider on Android 12+ when present (with a high-accuracy `LocationRequest`, so real GPS stays on), otherwise GPS, once a second, and keeps the screen on while listening. Heading comes from the rotation vector, at most 10 a second, remapped when the phone is held upright. It also opens the app's settings page, the location switch, and Google Maps in two-wheeler mode.
+
+`Motion` (`motion.js`) decides whether the person is walking, from steps when the phone counts them (`StepLog`) and otherwise from a real move of 10 m. `Guide` starts no warning while they stand.
+
+Before the page loads, Android shows a plain screen in the splash colour (`res/values/colors.xml`, `res/values-night/colors.xml`; keep them the same as `--splash` in `styles.css`). `nightMode` in the plugin tells Android 12 and newer which theme was chosen in the menu.
 
 ## GPS test
 
