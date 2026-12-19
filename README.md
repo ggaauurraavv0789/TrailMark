@@ -8,7 +8,7 @@ Built by Team Cyprus for the iQOO Builders Cup, India Edition 2026 (Productivity
 
 ## Get the app
 
-**[Download trailmark-full.apk](https://github.com/ggaauurraavv0789/TrailMark/releases/download/full-apk/trailmark-full.apk)** on an Android phone (Android 8 or newer) and open it. Android asks you to allow installing from your browser.
+**[Download trailmark.apk](https://github.com/ggaauurraavv0789/TrailMark/releases/download/prototype/trailmark.apk)** on an Android phone (Android 8 or newer) and open it. Android asks you to allow installing from your browser.
 
 **No society nearby?** Open the side menu and tap **Try a sample walk (simulated)**, then **Follow this trail** and **Ride to the gate**. It needs no internet, no sign-in and no permission, and takes about a minute and a half. The route is made up and the GPS is simulated.
 
@@ -48,7 +48,7 @@ npm run dev
 
 ## Build the APK
 
-GitHub Actions builds an APK on every push and puts it under **Releases**. Each branch is a separate app: `full` is this one (`trailmark-full.apk`), `next` is an earlier version without the server (`trailmark-next.apk`), and `main` is only the GPS test (`trailmark.apk`). The optional server is explained in [docs/server-setup.md](docs/server-setup.md), and how everything fits together in [ARCHITECTURE.md](ARCHITECTURE.md).
+Every push to `main` builds `trailmark.apk` with GitHub Actions and puts it under **Releases**. The optional server is explained in [docs/server-setup.md](docs/server-setup.md), and how everything fits together in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 To build on your own computer, install Android Studio (with JDK 21), then:
 

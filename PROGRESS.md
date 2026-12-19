@@ -1,6 +1,6 @@
 # Progress
 
-**Overall: about 54%.** Last updated 20 December 2026. These numbers describe the `full` branch (app "TRAILMARK full", `trailmark-full.apk`). `main` holds only the GPS test (tag `gps-test`); `next` holds parts 1 to 11 without the server. This is a simple average of the parts below, so update both together.
+**Overall: about 54%.** Last updated 20 December 2026. These numbers describe the app on `main` (`trailmark.apk`). The GPS test alone is kept at the tag `gps-test`. This is a simple average of the parts below, so update both together.
 
 A part reaches 100% only after it works on a real Android phone. Passing tests on a computer counts for at most 70%.
 
@@ -31,9 +31,9 @@ Website: built separately by Gaurav.
 
 ## Next
 
-1. Kunal: install the final trailmark-full.apk and go through the sample walk with mobile data and Wi-Fi off
+1. Kunal: install the final trailmark.apk and go through the sample walk with mobile data and Wi-Fi off
 2. Kunal: walk one route 5 times with the GPS test and send the copied result
-3. Kunal: follow the campus trail again with the new trailmark-full.apk: street map, walking at the road edge, turning back for 15 m, and once with mobile data off
+3. Kunal: follow the campus trail again with the new trailmark.apk: street map, walking at the road edge, turning back for 15 m, and once with mobile data off
 4. Kunal: try Google sign-in and a server check on two phones. The two GitHub variables are set, so the app now has the server switched on
 5. Change limits in `src/lib/limits.js` after real walks, and write down why
 
@@ -70,7 +70,7 @@ Prototype round ends 20 December 2026.
 - Google sign-in from the app, and uploads, checks and reports sent from a phone (the live server itself passed with temporary users and pretend walks)
 - AI clip check with a real tower clip
 - Google sign-in coming back to the app, the Wi-Fi scan, the guard screen staying awake
-- On the next and full builds: camera, clip recording, Hindi voice on the phone, Google Maps opening, sharing a file between two phones, opening a shared file
+- On a phone: camera, clip recording, Hindi voice on the phone, Google Maps opening, sharing a file between two phones, opening a shared file
 - GPS beside tall towers
 - Hindi voice
 - Signs in poor light
@@ -84,15 +84,16 @@ Prototype round ends 20 December 2026.
 | 17 Dec | First APK built by GitHub Actions and opened on Kunal's phone |
 | 17 Dec | GPS test screen and Android plugin for live GPS, steps and compass. Tried in a browser with demo GPS only |
 | 17 Dec | High-accuracy GPS request on Android 12+, provider in Copy result, phone Back button asks before leaving a walk |
-| 18 Dec | next branch: limits file, saved trails, home, record, radar and follow, voice, tower clip and sign check, file sharing and second-person check, path reports. Browser and demo GPS only |
-| 18 Dec | full branch: arrival feedback, clip editing, rerouting over saved paths, gate code, Supabase server with tests, AI clip check, Wi-Fi as a soft signal, 3D view. Browser, demo GPS and fake server only |
-| 18 Dec | full branch fixes: trails and files locked once a check starts, stricter gate code, no points for copied paths or re-uploads, reports through the server with a nearby check, settable address for the AI model. Tested with a local database and fake keys only |
-| 18 Dec | full branch: light redesign (theme, logo, splash animation, home screen, app icon). Browser only |
-| 19 Dec | full branch, after the campus walk: wider off-path and arrival limits, pointer snaps to the path, wrong-way warning, street map (MapLibre, OpenFreeMap) with the radar as offline fallback. Second-person path limit 15 to 20 m, and each turn must be made. Clip check goes through a model service, with a 20 second limit. Tables and functions loaded into the real Supabase project and tested there with temporary users |
-| 19 Dec | full branch: arrow follows the walking direction, quicker wrong-way warning, rejoin ahead with a walking route, full-screen follow map with automatic stop photos. Then dark theme, dark street map, new offline map, side menu (theme, language, sample walk, About) and Hindi for the whole app. Pretend walks and browser only |
-| 19 Dec | full branch: steps tell walking from standing, missed-turn warning, fewer false off-path warnings in weak GPS, start screen in the theme's colour, demo GPS removed from Record, About says when the position is sent out. Pretend walks and browser only |
-| 20 Dec | full branch: Ride mode to the gate with turn-by-turn road directions, switching to the trail at the gate. Step counting is asked for, with a reason, when walking starts. Pretend rides and browser only |
-| 20 Dec | full branch: the map shows a scooter rider, or a person who stands, walks or runs, in a round marker with a direction beam. Pretend walks and browser only |
-| 20 Dec | full branch: rules from a notice board as chips, Gate Brief by voice at the gate, night rule card, gate-to-tower timer, rules and a Day/Night switch on the sample walk. Drawn notice, pretend walks and browser only |
-| 20 Dec | full branch: impact check-in (prototype) for Ride mode: crash logic, 20 second countdown, SMS and call to family and store, help card, setup and two tests in the menu. Pretend rides, a fake phone side and browser only |
-| 20 Dec | full branch, polish: the sample walk shows ride, gate, rules, night card, trail, photo and arrival offline. Every permission has a reason first and can be refused. Hindi made consistent. Buttons no longer cover the night card on small phones. The Account screen made two sign-in clients at once, now one. APK without emulator processors. Browser only |
+| 18 Dec | Limits file, saved trails, home, record, radar and follow, voice, tower clip and sign check, file sharing and second-person check, path reports. Browser and demo GPS only |
+| 18 Dec | Arrival feedback, clip editing, rerouting over saved paths, gate code, Supabase server with tests, AI clip check, Wi-Fi as a soft signal, 3D view. Browser, demo GPS and fake server only |
+| 18 Dec | Fixes: trails and files locked once a check starts, stricter gate code, no points for copied paths or re-uploads, reports through the server with a nearby check, settable address for the AI model. Tested with a local database and fake keys only |
+| 18 Dec | Light redesign (theme, logo, splash animation, home screen, app icon). Browser only |
+| 19 Dec | After the campus walk: wider off-path and arrival limits, pointer snaps to the path, wrong-way warning, street map (MapLibre, OpenFreeMap) with the radar as offline fallback. Second-person path limit 15 to 20 m, and each turn must be made. Clip check goes through a model service, with a 20 second limit. Tables and functions loaded into the real Supabase project and tested there with temporary users |
+| 19 Dec | Arrow follows the walking direction, quicker wrong-way warning, rejoin ahead with a walking route, full-screen follow map with automatic stop photos. Then dark theme, dark street map, new offline map, side menu (theme, language, sample walk, About) and Hindi for the whole app. Pretend walks and browser only |
+| 19 Dec | Steps tell walking from standing, missed-turn warning, fewer false off-path warnings in weak GPS, start screen in the theme's colour, demo GPS removed from Record, About says when the position is sent out. Pretend walks and browser only |
+| 20 Dec | Ride mode to the gate with turn-by-turn road directions, switching to the trail at the gate. Step counting is asked for, with a reason, when walking starts. Pretend rides and browser only |
+| 20 Dec | The map shows a scooter rider, or a person who stands, walks or runs, in a round marker with a direction beam. Pretend walks and browser only |
+| 20 Dec | Rules from a notice board as chips, Gate Brief by voice at the gate, night rule card, gate-to-tower timer, rules and a Day/Night switch on the sample walk. Drawn notice, pretend walks and browser only |
+| 20 Dec | Impact check-in (prototype) for Ride mode: crash logic, 20 second countdown, SMS and call to family and store, help card, setup and two tests in the menu. Pretend rides, a fake phone side and browser only |
+| 20 Dec | Polish: the sample walk shows ride, gate, rules, night card, trail, photo and arrival offline. Every permission has a reason first and can be refused. Hindi made consistent. Buttons no longer cover the night card on small phones. The Account screen made two sign-in clients at once, now one. APK without emulator processors. Browser only |
+| 20 Dec | Final release: the whole app moved to `main` as trailmark.apk. The opening animation plays in full on the first launch and for 1.5 seconds after that. Browser only |

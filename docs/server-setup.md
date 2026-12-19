@@ -1,6 +1,6 @@
 # Setting up the server
 
-The `full` app works without a server: recording, following, file sharing and the guard screen all stay on the phone. These steps turn on Google sign-in, shared trails, server-chosen checkers, points and the AI clip check.
+The app works without a server: recording, following, file sharing and the guard screen all stay on the phone. These steps turn on Google sign-in, shared trails, server-chosen checkers, points and the AI clip check.
 
 Keep every key in a password manager. Never paste a key into a chat, an issue, a commit or a file in this repository.
 
@@ -104,8 +104,8 @@ Only the repository owner (Gaurav) can open Settings. Send him these two steps; 
 
 ## 6. Build and try it
 
-1. Push any change to the `full` branch, or open **Actions → the latest full build → Re-run all jobs**.
-2. Install the new `trailmark-full.apk` from the `full` release.
+1. Push any change to the `main` branch, or open **Actions → the latest build of main → Re-run all jobs**.
+2. Install the new `trailmark.apk` from the `TRAILMARK prototype` release.
 3. Home → **Account** should now show **Sign in with Google** instead of "not set up".
 
 A first test with two phones and two Google accounts:
