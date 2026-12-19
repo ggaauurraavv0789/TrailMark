@@ -5,9 +5,9 @@ import { StepLog } from './motion.js';
 
 /**
  * Live GPS for a screen: permission, latest reading, steps and heading.
- * `onFix` is called with every reading. Listening stops when the screen closes.
+ * `onFix` is called with every reading. opts go to startWalk(). Listening stops when the screen closes.
  */
-export function useLive(source, onFix) {
+export function useLive(source, onFix, opts) {
   const [perm, setPerm] = useState('checking');
   const [fix, setFix] = useState(null);
   const [heading, setHeading] = useState(null);
@@ -27,7 +27,7 @@ export function useLive(source, onFix) {
         heading: setHeading,
         info: setInfo,
         error: (e) => { stopRef.current?.(); stopRef.current = null; setPerm(e.code || 'failed'); },
-      });
+      }, opts);
       setPerm((p) => (p === 'starting' ? 'on' : p));
     } catch (e) { setPerm(e.code || 'failed'); }
   }

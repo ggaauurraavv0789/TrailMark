@@ -6,7 +6,7 @@ import { LIMITS } from '../lib/limits.js';
 import { findRoute } from '../lib/route.js';
 import { serverReady, submitCheck, reportsOnline, sendReport, sendAnswer, pullReports } from '../lib/server.js';
 import { secondPersonCheck, addCheck } from '../lib/checks.js';
-import { defaultSource, openMaps, scanWifi } from '../lib/walk.js';
+import { defaultSource, openMaps, scanWifi, stepsState, askSteps } from '../lib/walk.js';
 import { scramble } from '../lib/wifi.js';
 import { get, set } from '../lib/db.js';
 import { speak, buzz } from '../lib/device.js';
@@ -47,7 +47,8 @@ export default function Follow({ id, back, arrived, other }) {
   const [online, setOnline] = useState(false);     // signed in and the trail is on the server: reports go there
   const [detour, setDetour] = useState(null);     // null, a route from findRoute(), or 'none'
   const [ride, setRide] = useState(null);         // riding to the gate: the latest Ride result
-  const riding = useRef(null), pace = useRef(null), steps0 = useRef(0);   // the Ride; steps before the trail started
+  const [explain, setExplain] = useState(false);  // "Count your steps?"
+  const riding = useRef(null), pace = useRef(null), steps0 = useRef(0), asked = useRef(false);   // the Ride; steps before the trail started
   const [others, setOthers] = useState([]);       // other trails to the same tower, for when the path is closed
   useEffect(() => { myId().then(setWho); }, []);
   useEffect(() => { if (trail) listTrails().then((all) => setOthers(all.filter((x) => x.id !== trail.id && x.tower === trail.tower && x.place === trail.place))); }, [trail?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -71,7 +72,7 @@ export default function Follow({ id, back, arrived, other }) {
     if (raw.current.length === 1) wifiGate.current = scanWifi(source); // routers near the start, as a supporting signal
     const n = track.current.add(f), m = mover.current.update(f, n, live.recentSteps()); if (!n || !guide.current) return;
     setMe(n); setMotion(m); setG(guide.current.update({ ...n, ...m }));
-  });
+  }, { askSteps: false });
   useEffect(() => { if (live.perm === 'on' && source === 'demo') live.go(); }, [live.perm, source]); // eslint-disable-line react-hooks/exhaustive-deps
   const trailLine = useMemo(() => guide.current?.line, [trail, detour]); // eslint-disable-line react-hooks/exhaustive-deps
   const gateOnly = useMemo(() => trail && new Line([trail.line[0], trail.line[0]]), [trail]);      // no road route: just the gate's pin
@@ -115,7 +116,14 @@ export default function Follow({ id, back, arrived, other }) {
     if (/^ride:(new|behind)/.test(c.key)) buzz('wrong');
   }, [ride]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Trail mode starts: ask once for the step counter, and say why first. Riding does not need it.
   const farOff = !!me && !!trail && !g?.joined && !detour?.points && source !== 'demo' && metres(me, trail.line[0]) > LIMITS.rideOffer;
+  useEffect(() => {
+    if (!g || isRide || farOff || asked.current) return;
+    asked.current = true;
+    (async () => { if (!(await get('stepsAsked', false)) && (await stepsState(source)) === 'prompt') setExplain(true); })().catch(() => {});
+  }, [g, isRide, farOff]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function stepsAnswer(yes) { setExplain(false); await set('stepsAsked', true); if (yes) await askSteps(); }
 
   // Speak each new instruction once, and buzz when leaving the path or arriving.
   useEffect(() => {
@@ -187,7 +195,7 @@ export default function Follow({ id, back, arrived, other }) {
     return undefined;
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useBack(() => { if (reporting) setReporting(false); else if (popup) setPopup(null); else if (live.perm !== 'on') back(); else setAsking((x) => !x); });
+  useBack(() => { if (explain) stepsAnswer(false); else if (reporting) setReporting(false); else if (popup) setPopup(null); else if (live.perm !== 'on') back(); else setAsking((x) => !x); });
 
   if (trail === undefined) return <main className="screen"><p className="muted">{T('Loading…')}</p></main>;
   if (!trail) return <main className="screen"><button className="link" onClick={back}>← {T('Back')}</button><p>{T('This trail is no longer on the phone.')}</p></main>;
@@ -206,7 +214,7 @@ export default function Follow({ id, back, arrived, other }) {
   if (live.perm !== 'on' && !['idle', 'checking', 'starting'].includes(live.perm)) return (
     <main className="screen">
       <header className="bar"><button className="link" onClick={back}>← {T('Back')}</button><h1>{trail.tower}</h1></header>
-      <Permission perm={live.perm} source={source} onAllow={live.listen} why={T('Following a trail needs your precise location while the app is open.')} />
+      <Permission follow perm={live.perm} source={source} onAllow={live.listen} why={T('Following a trail needs your precise location while the app is open.')} />
     </main>
   );
 
@@ -274,6 +282,10 @@ export default function Follow({ id, back, arrived, other }) {
           </div>
         ))}
         <button className="big" onClick={() => setReporting(false)}>{T('Cancel')}</button>
+      </Sheet>}
+      {explain && <Sheet title={T('Count your steps?')} onClose={() => stepsAnswer(false)}>
+        <p>{T('Steps tell the app whether you are walking or standing still, so it gives fewer false warnings. Android calls this "physical activity". The app also works without it.')}</p>
+        <button className="big go" onClick={() => stepsAnswer(true)}>{T('Allow step counting')}</button><button className="big" onClick={() => stepsAnswer(false)}>{T('Not now')}</button>
       </Sheet>}
       {asking && <Sheet title={isRide ? T('Stop the ride?') : T('Stop following?')} onClose={() => setAsking(false)}>
         <div className="row"><button className="big" onClick={() => setAsking(false)}>{T('Keep going')}</button><button className="big stop" onClick={back}>{T('Stop')}</button></div>

@@ -48,6 +48,7 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
     private SensorManager sensors;
     private LocationListener listener;
     private boolean running = false;
+    private boolean counting = false;
     private float firstSteps = -1;
     private long lastHeading = 0;
     private final float[] rot = new float[9];
@@ -100,11 +101,14 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
         }
     }
 
+    private boolean mayCountSteps() {
+        return Build.VERSION.SDK_INT < 29 || has(Manifest.permission.ACTIVITY_RECOGNITION);
+    }
+
     // Steps need their own permission on Android 10 and newer. The walk carries on if it is refused.
+    // With askSteps false nothing is asked here: the follow screen explains first and then calls askSteps().
     private void askForSteps(PluginCall call) {
-        if (Build.VERSION.SDK_INT >= 29
-            && !has(Manifest.permission.ACTIVITY_RECOGNITION)
-            && getPermissionState("activity") != PermissionState.DENIED) {
+        if (Boolean.TRUE.equals(call.getBoolean("askSteps", true)) && !mayCountSteps() && getPermissionState("activity") != PermissionState.DENIED) {
             requestPermissionForAlias("activity", call, "afterSteps");
         } else {
             begin(call);
@@ -114,6 +118,41 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
     @PermissionCallback
     private void afterSteps(PluginCall call) {
         begin(call);
+    }
+
+    /** { state }: granted, prompt, denied, or none when the phone has no step sensor. Never asks. */
+    @PluginMethod
+    public void stepsState(PluginCall call) {
+        JSObject out = new JSObject();
+        boolean sensor = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null || sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) != null;
+        out.put("state", !sensor ? "none" : mayCountSteps() ? "granted" : getPermissionState("activity") == PermissionState.DENIED ? "denied" : "prompt");
+        call.resolve(out);
+    }
+
+    /** Asks for the physical activity permission. If allowed, steps are counted from now on in the walk that is running. */
+    @PluginMethod
+    public void askSteps(PluginCall call) {
+        if (mayCountSteps()) afterAskSteps(call);
+        else requestPermissionForAlias("activity", call, "afterAskSteps");
+    }
+
+    @PermissionCallback
+    private void afterAskSteps(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("steps", running && countSteps());
+        call.resolve(out);
+    }
+
+    /** Starts the step sensors if they are allowed and not already on. */
+    private boolean countSteps() {
+        if (counting || !mayCountSteps()) return counting;
+        firstSteps = -1;
+        Sensor counter = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+        if (counter != null) counting = sensors.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL);
+        // The counter may report up to 10 seconds late. The detector tells of each step within about 2 seconds.
+        Sensor detector = sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);
+        if (detector != null) counting |= sensors.registerListener(this, detector, SensorManager.SENSOR_DELAY_NORMAL);
+        return counting;
     }
 
     private void begin(PluginCall call) {
@@ -158,15 +197,7 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
             call.reject("Location permission was refused", "denied");
             return;
         }
-        firstSteps = -1;
-        boolean steps = false;
-        if (Build.VERSION.SDK_INT < 29 || has(Manifest.permission.ACTIVITY_RECOGNITION)) {
-            Sensor counter = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
-            if (counter != null) steps = sensors.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL);
-            // The counter may report up to 10 seconds late. The detector tells of each step within about 2 seconds.
-            Sensor detector = sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);
-            if (detector != null) sensors.registerListener(this, detector, SensorManager.SENSOR_DELAY_NORMAL);
-        }
+        boolean steps = countSteps();
         Sensor rotation = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         boolean compass = rotation != null && sensors.registerListener(this, rotation, SensorManager.SENSOR_DELAY_UI);
         keepScreenOn(true);
@@ -234,7 +265,7 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
         listener = null;
         sensors.unregisterListener(this);
         keepScreenOn(false);
-        running = false;
+        running = counting = false;
     }
 
     private void keepScreenOn(boolean on) {

@@ -14,14 +14,15 @@ const fail = (code, message) => Object.assign(new Error(message), { code });
 /**
  * Starts listening. Returns a function that stops everything.
  * on: { fix({lat,lng,acc,speed,course,t,mock}), steps(count so far), step() for each single step, heading(deg), error(err) }
+ * askSteps: false does not ask for physical activity here; the screen explains it first and then calls askSteps().
  */
-export async function startWalk(source, on) {
-  if (source === 'phone') return startPhone(on);
+export async function startWalk(source, on, opts) {
+  if (source === 'phone') return startPhone(on, opts);
   if (source === 'demo') return startDemo(on);
   return startBrowser(on);
 }
 
-async function startPhone(on) {
+async function startPhone(on, { askSteps = true } = {}) {
   const hs = await Promise.all([
     Walk.addListener('fix', (f) => on.fix?.(f)),
     Walk.addListener('steps', (s) => on.steps?.(s.count)),
@@ -30,7 +31,7 @@ async function startPhone(on) {
   ]);
   const off = () => hs.forEach((h) => h.remove());
   try {
-    const info = await Walk.start();
+    const info = await Walk.start({ askSteps });
     on.info?.(info);
   } catch (e) {
     off();
@@ -75,6 +76,11 @@ function startDemo(on) {
 export const openSettings = () => (native ? Walk.openSettings() : Promise.resolve());
 export const openLocationSettings = () => (native ? Walk.openLocationSettings() : Promise.resolve());
 export const openMaps = (lat, lng) => (native ? Walk.openMaps({ lat, lng }) : window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=two-wheeler`));
+
+/** May steps be counted? 'granted', 'prompt', 'denied', or 'none' when there is nothing to ask (no sensor, a browser or the demo). Never asks. */
+export const stepsState = (source) => (native && source === 'phone' ? Walk.stepsState().then((r) => r.state).catch(() => 'none') : Promise.resolve('none'));
+/** Asks for the physical activity permission. Following goes on the same if it is refused. */
+export const askSteps = () => Walk.askSteps().then((r) => !!r.steps).catch(() => false);
 
 /** 'granted', 'prompt' or 'denied' for location, without asking. */
 export async function locationState(source) {
