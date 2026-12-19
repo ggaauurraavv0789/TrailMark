@@ -1,7 +1,7 @@
 // Walking direction, wrong way, rejoining ahead, and the polite walking route back to the path.
 import { beforeEach, expect, test } from 'vitest';
 import { Guide, Line, Track, bearing, metres, turnAngle } from '../src/lib/geo.js';
-import { Motion, StepLog, facingOf } from '../src/lib/motion.js';
+import { Motion, Gait, StepLog, facingOf } from '../src/lib/motion.js';
 import { FootRoute, SERVER, resetAsk } from '../src/lib/footroute.js';
 import { fakeWalk, rng } from '../src/lib/sim.js';
 
@@ -99,6 +99,30 @@ test('after arriving, walking away never brings back directions; starting again 
   expect(r.arrived).toBe(true);
   for (let y = 200; y <= 400; y += 5) { r = at(M(80, y)); expect(r).toMatchObject({ arrived: true, lost: false, wrong: 0 }); }
   for (let i = 0; i < 4; i++) r = at(M(0, 0)); expect(r).toMatchObject({ arrived: false, lost: false });
+});
+
+// The person on the map. parts: [speed, seconds]; noise: how much the phone's speed jumps about.
+const people = (parts, { noise = 0.3, seed = 3, g = new Gait() } = {}) => { const r = rng(seed); let t = 0; return parts.flatMap(([v, secs]) => Array.from({ length: secs }, () => { t += 1000; return g.update({ moving: v > 0, speed: Math.max(0, v + (r() * 2 - 1) * noise) }, t); })); };
+const story = (a) => a.filter((x, i) => x !== a[i - 1]).join(' ');
+
+test('the person on the map: stands, walks, runs after a few seconds, walks again, stands', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const a = people([[0, 10], [1.3, 30], [3.2, 30], [1.3, 30], [0, 10]], { seed }); expect(story(a)).toBe('stand walk run walk stand');
+    const run = a.indexOf('run'); expect(run).toBeGreaterThanOrEqual(43); expect(run).toBeLessThanOrEqual(48); expect(a.indexOf('walk', run)).toBeLessThanOrEqual(79); expect(a.lastIndexOf('walk')).toBeLessThanOrEqual(102);
+  }
+});
+
+test('no flicker around the running speed, and one bad reading changes nothing', () => {
+  for (let seed = 1; seed <= 30; seed++) for (const v of [1.9, 2.25, 2.6]) expect(story(people([[v, 300]], { seed })).split(' ').length, `${v} m/s, seed ${seed}`).toBeLessThanOrEqual(3);      // stand, walk and at most one run
+  const g = new Gait(), a = [...Array(40)].map((_, i) => g.update({ moving: i !== 20, speed: i === 30 || i === 31 ? 9 : 1.3 }, i * 1000)); expect(story(a)).toBe('stand walk');
+  // Between the two limits it stays what it was.
+  expect(story(people([[1.3, 20], [2.25, 60]], { noise: 0.2 }))).toBe('stand walk'); expect(story(people([[3, 20], [2.25, 60]], { noise: 0.2 }))).toBe('stand run');
+  expect(people([[3, 20], [0, 5]]).slice(22)).toEqual(['stand', 'stand', 'stand']);      // stopping shows at once
+});
+
+test('in weak GPS with steps: a walker walks, someone standing stands', () => {
+  const who = (raw, steps) => { const t = new Track(), m = new Motion(), g = new Gait(); return raw.map((f) => { const n = t.add(f), mo = m.update(f, n, steps); return n && g.update(mo, n.t); }).filter(Boolean).slice(5); }, r = rng(5);
+  for (let seed = 1; seed <= 20; seed++) { expect(new Set(who(fakeWalk([M(0, 0), M(0, 150)], { noise: 6, seed }), 14))).toEqual(new Set(['walk'])); expect(new Set(who(still(M(0, 0), 300, seed).map((f) => ({ ...f, speed: r() * 1.6 })), 0))).toEqual(new Set(['stand'])); }
 });
 
 // The shared routing server. Never called for real here.

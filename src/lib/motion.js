@@ -11,13 +11,13 @@ export class Motion {
   /**
    * f: the GPS reading; n: the smoothed position, or null when the reading was dropped.
    * steps: steps taken in the last `stepSecs` seconds, or null when this phone counts none.
-   * Returns { moving, sure, rough, course }. sure: really moving, so a warning may be given. rough: the phone gave no direction.
+   * Returns { moving, speed, sure, rough, course }. sure: really moving, so a warning may be given. rough: the phone gave no direction.
    */
   update(f, n, steps = null) {
     if (!n) return this.now();
     this.trail.push(n); while (this.trail.length > 2 && n.t - this.trail[0].t > 15000) this.trail.shift();
     const told = Number.isFinite(f.speed) && f.speed >= 0, v = told ? f.speed : this.measured(n);
-    this.v = this.v == null ? v : (this.v + v) / 2;
+    this.speed = v; this.v = this.v == null ? v : (this.v + v) / 2;
     const was = this.moving;
     this.moving = this.v > (was ? L.stillSpeed : L.moveSpeed);
     if (steps != null && steps < L.stepsWalking && this.v <= L.rideSpeed) this.moving = false;
@@ -33,7 +33,7 @@ export class Motion {
     }
     return this.now();
   }
-  now() { return { moving: this.moving, sure: this.moving && this.far, rough: !!this.rough, course: this.vec ? (Math.atan2(this.vec.x, this.vec.y) / rad + 360) % 360 : null }; }
+  now() { return { moving: this.moving, speed: this.speed ?? 0, sure: this.moving && this.far, rough: !!this.rough, course: this.vec ? (Math.atan2(this.vec.x, this.vec.y) / rad + 360) % 360 : null }; }
 
   /** Speed from where they were about 8 seconds ago, for phones that do not give one. */
   measured(n) { const a = this.trail.find((p) => n.t - p.t <= 8000) || this.trail[0], s = (n.t - a.t) / 1000; return s >= 3 ? metres(a, n) / s : 0; }
@@ -45,6 +45,27 @@ export class Motion {
   }
   /** Direction from the last place at least a few metres away. */
   pathDirection(n) { for (let i = this.trail.length - 2; i >= 0; i--) if (metres(this.trail[i], n) >= L.courseStep) return bearing(this.trail[i], n); return null; }
+}
+
+/**
+ * Which person to show on the map: 'stand', 'walk' or 'run'. The middle speed of the last seconds decides, so one bad reading changes
+ * nothing, and a new one must last a moment before it is shown, so it does not flicker.
+ */
+export class Gait {
+  constructor() { this.last = []; this.want = this.shown = 'stand'; this.since = 0; }
+  /** m: what Motion said; t: time of the reading in ms. */
+  update({ moving, speed }, t) {
+    const want = this.wanted(moving, speed, t);
+    if (want !== this.want) { this.want = want; this.since = t; }
+    if (want !== this.shown && t - this.since >= (want === 'stand' || (want === 'walk' && this.shown === 'stand') ? L.gaitStep : L.gaitHold) * 1000) this.shown = want;
+    return this.shown;
+  }
+  wanted(moving, speed, t) {
+    if (!moving) { this.last = []; return 'stand'; }
+    this.last.push({ t, v: speed }); while (t - this.last[0].t > L.gaitSecs * 1000) this.last.shift();
+    const v = this.last.map((x) => x.v).sort((a, b) => a - b), mid = v[v.length >> 1];
+    return mid > (this.shown === 'run' ? L.walkAgain : L.runSpeed) ? 'run' : 'walk';
+  }
 }
 
 /**

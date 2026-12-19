@@ -59,6 +59,13 @@ export const LIMITS = {
   courseStep: 5,         // m: when GPS gives no direction, work it out over at least this distance
   courseMix: 0.5,        // share of each new direction, to smooth it
 
+  // The person on the map (Gait)
+  runSpeed: 2.5,         // m/s: faster than this for a few seconds is running
+  walkAgain: 2,          // m/s: slower than this is walking again; the gap between the two stops flicker
+  gaitSecs: 6,           // s: the middle speed of this long decides
+  gaitHold: 3,           // s: running or walking again must last this long before it is shown
+  gaitStep: 1,           // s: the same for stopping, and for starting to walk
+
   // Walking route back to the path (FootRoute)
   routeEvery: 20,        // s: at most one request this often, for the whole app
   routeWait: 6,          // s: give up on an answer after this
