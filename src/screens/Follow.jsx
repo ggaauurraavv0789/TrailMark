@@ -9,8 +9,8 @@ import { secondPersonCheck, addCheck } from '../lib/checks.js';
 import { defaultSource, openMaps, scanWifi, stepsState, askSteps } from '../lib/walk.js';
 import { scramble } from '../lib/wifi.js';
 import { get, set } from '../lib/db.js';
-import { speak, buzz } from '../lib/device.js';
-import { cue, rideCue, PHRASES } from '../lib/voice.js';
+import { speak, buzz, speechMs } from '../lib/device.js';
+import { cue, rideCue, gateBrief, speakGateBrief, briefFits, PHRASES } from '../lib/voice.js';
 import { useLive } from '../lib/useLive.js';
 import { useBack } from '../lib/useBack.js';
 import { metresText } from '../lib/format.js';
@@ -20,6 +20,7 @@ import { FootRoute } from '../lib/footroute.js';
 import { Ride, Speed } from '../lib/ride.js';
 import Permission from '../Permission.jsx';
 import FollowMap from '../FollowMap.jsx';
+import { RuleChips, NightCard, DayNight, TimeBadge, useNight } from '../Rules.jsx';
 import { ClipPlayer } from '../Clip.jsx';
 import { T, Tmade, getLang } from '../lib/i18n.js';
 import { instruction, rideInstruction } from '../lib/instruction.js';
@@ -50,12 +51,19 @@ export default function Follow({ id, back, arrived, other }) {
   const [ride, setRide] = useState(null);         // riding to the gate: the latest Ride result
   const [explain, setExplain] = useState(false);  // "Count your steps?"
   const riding = useRef(null), gait = useRef(new Gait()), pace = useRef(null), steps0 = useRef(0), asked = useRef(false);   // the Ride; steps before the trail started
+  const [brief, setBrief] = useState('wait');     // the Gate Brief: wait, due, on (being spoken) or done
+  const timer = useRef({ from: null, to: null });  // gate to tower: starts with the Gate Brief, never during the ride
+  const talk = useRef({ n: 0, busy: false }), moving = useRef(false);
+  const { night, setNight } = useNight(trail);
   const [others, setOthers] = useState([]);       // other trails to the same tower, for when the path is closed
   useEffect(() => { myId().then(setWho); }, []);
   useEffect(() => { if (trail) listTrails().then((all) => setOthers(all.filter((x) => x.id !== trail.id && x.tower === trail.tower && x.place === trail.place))); }, [trail?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const track = useRef(new Track()), guide = useRef(null), mover = useRef(new Motion()), street = useRef(null), said = useRef(new Map()), raw = useRef([]), wifiGate = useRef(null);
   useEffect(() => { get('voice', getLang()).then(setLang); }, []);
-  const pickLang = (l) => { setLang(l); set('voice', l); said.current = new Map(g?.joined ? [['start', 0]] : []); };   // repeat the current advice in the new language
+  /** Everything spoken goes through here, so the Gate Brief knows when it is quiet. */
+  function talking(speech) { const n = ++talk.current.n; talk.current.busy = true; return speech.then(() => { if (n === talk.current.n) talk.current.busy = false; return n === talk.current.n; }); }
+  const speakNow = (text, l = lang) => talking(speak(text, l));
+  const pickLang = (l) => { setLang(l); set('voice', l); if (brief === 'on') setBrief('due'); said.current = new Map(g?.joined ? [['start', 0]] : []); };   // repeat the current advice in the new language
 
   useEffect(() => { getTrail(id).then((x) => { setTrail(x); if (x) { guide.current = new Guide(x.line); setSource(x.demo ? 'demo' : defaultSource); } }); }, [id]);
   // Other riders' reports from the server, when signed in. Without internet the saved ones are used.
@@ -74,14 +82,16 @@ export default function Follow({ id, back, arrived, other }) {
     const n = track.current.add(f), m = mover.current.update(f, n, live.recentSteps()); if (!n || !guide.current) return;
     setMe(n); setMotion(m); setPose(gait.current.update(m, n.t)); setG(guide.current.update({ ...n, ...m }));
   }, { askSteps: false });
-  useEffect(() => { if (live.perm === 'on' && source === 'demo') live.go(); }, [live.perm, source]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The sample walker listens to the Gate Brief at the gate, like a rider would, and then walks.
+  const hold = !moving.current && brief !== 'done' && lang !== 'off' && !!gateBrief(trail?.rules, lang, night);
+  useEffect(() => { if (live.perm === 'on' && source === 'demo' && !hold && !moving.current) { moving.current = true; live.go(); } }, [live.perm, source, hold]); // eslint-disable-line react-hooks/exhaustive-deps
   const trailLine = useMemo(() => guide.current?.line, [trail, detour]); // eslint-disable-line react-hooks/exhaustive-deps
   const gateOnly = useMemo(() => trail && new Line([trail.line[0], trail.line[0]]), [trail]);      // no road route: just the gate's pin
   const isRide = !!ride, onRoad = ride?.state === 'route', line = isRide ? (onRoad && riding.current?.route?.line) || gateOnly : trailLine;
 
   function startRide() {
     riding.current = new Ride(trail.line[0], { onRoute: () => { if (riding.current && here.current) setRide(riding.current.result(here.current, metres(here.current, trail.line[0]), navigator.onLine !== false)); } });
-    pace.current = new Speed(); said.current = new Map(); setPopup(null); setG(null);
+    pace.current = new Speed(); said.current = new Map(); timer.current = { from: null, to: null }; setBrief('wait'); setPopup(null); setG(null);
     setRide(riding.current.update({ ...me, ...motion }, navigator.onLine !== false));
   }
   /** From riding to walking: the trail starts fresh here, so nothing from the ride is in the walk. */
@@ -90,8 +100,20 @@ export default function Follow({ id, back, arrived, other }) {
     raw.current = []; track.current = new Track(); mover.current = new Motion(); gait.current = new Gait(); guide.current = new Guide(trail.line); guide.current.coming = reached; wifiGate.current = null;
     steps0.current = live.steps.current ?? 0;
     said.current = new Map(reached ? [['gate', Date.now()], ['start', Date.now()]] : []); setG(null);
-    if (reached) { flash(T("You've reached the gate. Now walking to the tower.")); if (lang !== 'off') speak(PHRASES[lang].rideDone(), lang); buzz('right'); }
+    if (reached) { flash(T("You've reached the gate. Now walking to the tower.")); if (lang !== 'off') speakNow(PHRASES[lang].rideDone()); buzz('right'); }
+    trailStarts();
   }
+  /** The walk from the gate begins: the timer starts, and the Gate Brief is due at the first quiet moment. */
+  function trailStarts() { timer.current = { from: Date.now(), to: null }; setBrief((b) => (b === 'wait' ? 'due' : b)); }
+  /** The walk ends, at the tower or by Exit. The time is kept with the trail on this phone. */
+  async function stopTimer(done) {
+    const c = timer.current; if (!c.from || c.to) return;
+    c.to = Date.now();
+    const last = { lastDurationSec: Math.round((c.to - c.from) / 1000), lastDurationDone: done }, saved = await getTrail(trail.id);
+    if (saved) await saveTrail({ ...saved, ...last });
+    setTrail((t) => ({ ...t, ...last }));
+  }
+  const leave = async (next) => { await stopTimer(false).catch((e) => console.warn('time not saved', e)); next(); };
   useEffect(() => () => riding.current?.clear(), []);
   const here = useRef(null); here.current = me && { ...me, ...motion };
   const walked = () => (live.steps.current == null ? null : live.steps.current - steps0.current);
@@ -113,12 +135,16 @@ export default function Follow({ id, back, arrived, other }) {
   const gateTurn = isRide && me ? turnTo(me, trail.line[0], heading ?? 0) : 0;
   useEffect(() => {
     const c = rideCue(ride, { way: wayWord(gateTurn) }, said.current, lang); if (!c) return;
-    said.current.set(c.key, Date.now()); speak(c.text, lang);
+    said.current.set(c.key, Date.now()); speakNow(c.text);
     if (/^ride:(new|behind)/.test(c.key)) buzz('wrong');
   }, [ride]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Trail mode starts: ask once for the step counter, and say why first. Riding does not need it.
   const farOff = !!me && !!trail && !g?.joined && !detour?.points && source !== 'demo' && metres(me, trail.line[0]) > LIMITS.rideOffer;
+  // Following started at the gate, without a ride.
+  useEffect(() => { if (g && !isRide && !farOff && !timer.current.from) trailStarts(); }, [g, isRide, farOff]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (g?.arrived) stopTimer(true).catch((e) => console.warn('time not saved', e)); }, [g?.arrived]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Trail mode starts: ask once for the step counter, and say why first. Riding does not need it.
   useEffect(() => {
     if (!g || isRide || farOff || asked.current) return;
     asked.current = true;
@@ -130,11 +156,19 @@ export default function Follow({ id, back, arrived, other }) {
   useEffect(() => {
     if (!g || !trail || !me) return;
     const c = cue(g, { tower: trail.tower, way: wayTo, gateFirst: !detour?.points && !g.joined && metres(me, trail.line[0]) > LIMITS.offPathMin }, said.current, lang);
-    if (!c) return;
+    if (!c) { briefNow(); return; }
     said.current.set(c.key, Date.now());
-    speak(c.text, lang);
+    speakNow(c.text);
     if (/^(lost|wrong|missed)/.test(c.key)) buzz('wrong'); else if (c.key === 'arrived') buzz('right');
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Turns and warnings always come first: the brief waits until nothing is being said and no turn is close. */
+  function briefNow() {
+    if (brief !== 'due' || talk.current.busy) return;
+    const text = gateBrief(trail.rules, lang, night); if (!text) return;
+    if (!briefFits(g, { moving: !!motion?.moving, secs: speechMs(text) / 1000 }, said.current)) return;
+    setBrief('on'); talking(speakGateBrief(trail.rules, lang, night)).then(() => setBrief((b) => (b === 'on' ? 'done' : b)));
+  }
 
   /** At the end: a walk by someone other than the maker is the second-person check. */
   async function finish() {
@@ -156,7 +190,7 @@ export default function Follow({ id, back, arrived, other }) {
     const r = findRoute(await listTrails(), { from: me, place: trail.place, tower: trail.tower, pretendMode: source === 'demo' });
     if (!r) { setDetour('none'); return; }
     guide.current = new Guide(r.points); said.current = new Map(); setG(guide.current.update(me)); setDetour(r);
-    if (Math.abs(turnTo(me, guide.current.line.at(10), heading ?? 0)) > 120) { said.current.set('start', Date.now()); if (lang !== 'off') speak(lang === 'hi' ? 'पीछे मुड़ें। दूसरे रास्ते से चलें।' : 'Turn back. Take the other recorded path.', lang); }
+    if (Math.abs(turnTo(me, guide.current.line.at(10), heading ?? 0)) > 120) { said.current.set('start', Date.now()); if (lang !== 'off') speakNow(lang === 'hi' ? 'पीछे मुड़ें। दूसरे रास्ते से चलें।' : 'Turn back. Take the other recorded path.'); }
   }
   async function saveReports(reports, msg) {
     const next = { ...trail, reports }; await saveTrail(next); setTrail(next); flash(msg);
@@ -234,10 +268,14 @@ export default function Follow({ id, back, arrived, other }) {
         <div className="nav-chips">
           <button className="nav-pill" onClick={() => setAsking(true)}><IconClose />{T('Exit trail')}</button>
           <GpsChip live={live} />
+          {timer.current.from && <TimeBadge secs={Math.max(0, Math.round(((timer.current.to || Date.now()) - timer.current.from) / 1000))} />}
           {source === 'demo' && <span className="badge">{T('SIMULATED')}</span>}
+          {setNight && <DayNight night={night} setNight={setNight} />}
           {(isRide || farOff) && <button className="nav-pill nav-small" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>{T('Open in Google Maps')}</button>}
           {isRide && ride.gateFar <= LIMITS.rideOffer && <button className="nav-pill nav-small" onClick={() => walkNow(false)}>{T('Walk from here')}</button>}
         </div>
+        <RuleChips rules={trail.rules} night={night} />
+        {night && <NightCard rules={trail.rules} />}
       </div>
 
       <div className="nav-bottom">
@@ -264,7 +302,7 @@ export default function Follow({ id, back, arrived, other }) {
             <span className="small">{status(warning) === 'confirmed' ? T('Confirmed by another rider.') : T('One report, not yet confirmed.')}{warning.pretend ? ` (${T('demo')})` : ''}</span>
             {warning.kind === 'closed' && !detour && <button className="big" onClick={reroute}>{T('Find a way around')}</button>}
             {warning.kind === 'closed' && detour === 'none' && <p>{T('No recorded path avoids this. Ask the guard, or call the customer.')}</p>}
-            {warning.kind === 'closed' && detour === 'none' && others.map((o) => <button key={o.id} className="big" onClick={() => other(o.id)}>{T('Use the other trail from {gate}', { gate: o.gate })}</button>)}
+            {warning.kind === 'closed' && detour === 'none' && others.map((o) => <button key={o.id} className="big" onClick={() => leave(() => other(o.id))}>{T('Use the other trail from {gate}', { gate: o.gate })}</button>)}
           </section>
         ) : onDetour && !g?.arrived ? (
           <section className="nav-note" role="status"><b>{T('Detour on recorded paths: {m}', { m: metresText(detour.length) })}</b></section>
@@ -289,7 +327,7 @@ export default function Follow({ id, back, arrived, other }) {
         <button className="big go" onClick={() => stepsAnswer(true)}>{T('Allow step counting')}</button><button className="big" onClick={() => stepsAnswer(false)}>{T('Not now')}</button>
       </Sheet>}
       {asking && <Sheet title={isRide ? T('Stop the ride?') : T('Stop following?')} onClose={() => setAsking(false)}>
-        <div className="row"><button className="big" onClick={() => setAsking(false)}>{T('Keep going')}</button><button className="big stop" onClick={back}>{T('Stop')}</button></div>
+        <div className="row"><button className="big" onClick={() => setAsking(false)}>{T('Keep going')}</button><button className="big stop" onClick={() => leave(back)}>{T('Stop')}</button></div>
       </Sheet>}
     </main>
   );
