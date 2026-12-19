@@ -89,7 +89,8 @@ export default function FollowMap(props) {
 
   return (
     <div className="follow-map" data-mode={mode}>
-      <div ref={box} className={`map-box ${mode === 'map' ? '' : 'map-hidden'}`} role="region" aria-label="Map of the path ahead" />
+      {/* MapLibre adds its own class names to the inner box, so React must not change that one. */}
+      <div className={mode === 'map' ? 'map-frame' : 'map-frame map-hidden'}><div ref={box} className="map-box" role="region" aria-label="Map of the path ahead" /></div>
       {mode !== 'map' && <Radar {...props} />}
       {mode === 'map' && free && <button className="recentre" onClick={recentre}>Recentre</button>}
       {mode === 'canvas' && <p className="muted small map-note">Street map not available, showing the saved path.</p>}
