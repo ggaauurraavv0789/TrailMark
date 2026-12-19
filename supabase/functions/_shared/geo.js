@@ -62,7 +62,7 @@ export class Guide {
     let n = this.line.near(p, this.at - L.searchBack, this.at + L.searchAhead), jumped = false;
     const lim = Math.max(L.offPathMin, Math.min(L.offPathMax, (p.acc || 5) * L.offPathAccScale)), any = this.line.near(p);
     // Near another part of the path: believe it after a few readings, or at once when already lost.
-    if (n.off > lim && any.off <= lim) { if (++this.skip >= L.lostCount || this.bad >= L.lostCount) { n = any; jumped = true; } } else this.skip = 0;
+    if (n.off > lim && any.off <= lim) { if (++this.skip >= L.rejoinCount || this.bad >= L.lostCount) { n = any; jumped = true; } } else this.skip = 0;
     if (n.off > lim) this.bad++; else { if (this.bad >= L.lostCount) jumped = true; this.bad = 0; this.at = n.at; this.joined = true; this.direction(p, jumped); }
     const lost = this.bad >= L.lostCount; if (lost) { this.top = null; this.wrong = 0; }
     const on = this.joined && !lost, here = this.line.at(this.at);

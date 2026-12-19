@@ -59,8 +59,9 @@ The interface is React inside Capacitor, so one codebase gives an Android app an
 
 | Date | Change | Why |
 |---|---|---|
-| 18 Dec | `offPathMin` 14 to 20 m, `offPathMax` 25 to 30 m | Real campus walk: 90% of GPS points were within 11 m of the path. Add the width of the road and 14 m was too tight: the app said "You have left the path" 17 m away, on the same road |
-| 19 Dec | `arriveMin` 12 to 20 m, `arriveMax` 20 to 25 m | Someone allowed to walk 15 m to one side of the path must also be able to arrive. The rider must still be within the last 12 m along the path |
+| 19 Dec | `offPathMin` 14 to 22 m, `offPathMax` 25 to 30 m, `arriveMin` 12 to 22 m, `arriveMax` 20 to 30 m, `lostCount` 3 to 5 readings | On the campus walk of 18 Dec 90% of GPS points were within 11 m of the path, and the road has its own width. The app said "You have left the path" 17 m away, on the same road |
+
+Kunal's test behind these numbers used the real 298 m campus trail with pretend walks shifted sideways, 20 for each distance. Old limits: a walk 12 m to the side was "lost" every time and arrived 8 of 20. New limits: 12 m arrives 20 of 20 with no false alarms, 15 m arrives 19 of 20, 17 m arrives 18 of 20. The campus trail is not in this repository, so the tests here use a made-up trail with 60 m legs.
 
 ## Main data
 

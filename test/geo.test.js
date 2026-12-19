@@ -58,20 +58,20 @@ test('guide: on the path you are drawn on the route; off it, where you really ar
   for (const side of ['left', 'right']) for (const x of follow(road, fakeWalk(beside[side], { noise: 1 }))) expect(l.near(x.shown).off).toBeLessThan(0.01);
   const g = new Guide(road), p = at(M(-45, 30));
   g.update(at(M(0, 30)));
-  expect([1, 2, 3].map(() => g.update(p).lost)).toEqual([false, false, true]);
+  expect([1, 2, 3, 4, 5].map(() => g.update(p).lost)).toEqual([false, false, false, false, true]);
   const r = g.update(p);
   expect(metres(r.shown, p)).toBe(0);
   expect(metres(p, r.back)).toBeCloseTo(45, 0);            // the nearest place on the path, not the last one
 });
 test('guide: someone who has not reached the path yet has not joined it', () => {
   const g = new Guide(road), p = at(north(road[0], -80)); let r;
-  for (let i = 0; i < 5; i++) r = g.update(p);
+  for (let i = 0; i < 8; i++) r = g.update(p);
   expect(r.joined).toBe(false); expect(metres(r.shown, p)).toBe(0);
   expect(g.update(at(road[0])).joined).toBe(true);
 });
 test('guide: near a later part of the path is not lost', () => {
   const g = new Guide(road); g.update(at(road[0]));
-  for (let i = 0; i < 6; i++) expect(g.update(at(M(75, 110))).lost).toBe(false);   // a short cut, 15 m from the last leg
+  for (let i = 0; i < 10; i++) expect(g.update(at(M(75, 110))).lost).toBe(false);   // a short cut, 15 m from the last leg
 });
 test('guide: walking backwards warns once per stretch, and turning round clears it', () => {
   for (let seed = 1; seed <= 20; seed++) {
