@@ -187,6 +187,10 @@ Nothing is asked at first launch. Each one is asked when its feature is first us
 | Camera | The first photo, clip or sign check (`CameraReason` in `Camera.jsx`) | Trails can be recorded and followed without photos |
 | SMS and calls | Only by a button in the impact check-in setup | The SMS app and the dialer open filled in |
 
+## Back button (`useBack.js`)
+
+`useBack(fn)` puts a screen or box on a list and only the newest one hears the phone's Back button. With nothing on the list, Back closes the app. `disableBackButtonHandler` in `capacitor.config.json` must stay `true`: without it the sign-in plugin (`@capacitor/app`) takes every press and nothing happens.
+
 ## Search (`search.js`)
 
 Saved trails are matched on the phone by society, gate, tower and stop notes. Places come from `photon.komoot.io`: 300 ms after the last letter, from 3 letters, the older request is stopped, answers are kept while the page is open, and it gives up after 6 seconds. Only the typed words and a position rounded to 2 decimals (about 1 km) are sent. A saved trail is offered for a place when it ends within 150 m of it, checked trails first. These numbers are starting guesses and live in `SEARCH`. GPS runs only until the first position. The last 8 picks stay on the phone.
