@@ -84,7 +84,7 @@ export default function Follow({ id, back, arrived, other }) {
     if (!c) return;
     said.current.set(c.key, Date.now());
     speak(c.text, lang);
-    if (c.key.startsWith('lost') || c.key.startsWith('wrong')) buzz('wrong'); else if (c.key === 'arrived') buzz('right');
+    if (/^(lost|wrong|missed)/.test(c.key)) buzz('wrong'); else if (c.key === 'arrived') buzz('right');
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** At the end: a walk by someone other than the maker is the second-person check. */

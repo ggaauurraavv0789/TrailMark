@@ -40,7 +40,7 @@ test('steps decide: none in 8 seconds is standing still, whatever speed the GPS 
     const walk = fakeWalk([M(0, 0), M(0, 80)], { noise: 6, seed }), n = walk.length;
     // Weak GPS for 5 minutes, with a made-up speed up to 1.6 m/s in any direction.
     const stop = still(M(0, 80), 300, seed * 3).map((f, i) => ({ ...f, t: walk.at(-1).t + (i + 1) * 1000, speed: r() * 1.6, course: r() * 360 }));
-    warned += go([...walk, ...stop], spinning, road, (i) => (i < n ? 14 : i < n + 8 ? 2 * (n + 8 - i) - 2 : 0)).filter((x) => x.i > n + 8).some((x) => x.wrong || x.lost);
+    warned += go([...walk, ...stop], spinning, road, (i) => (i < n ? 14 : i < n + 8 ? 2 * (n + 8 - i) - 2 : 0)).filter((x) => x.i > n + 8).some((x) => x.wrong || x.lost || x.missed);
   }
   expect(warned).toBe(0);
 });
@@ -55,6 +55,21 @@ test('the step log: unknown until a real step, then steps of the last 8 seconds,
   const a = new StepLog(); expect(a.recent(0)).toBe(null); a.count(0, 0); expect(a.recent(1000)).toBe(null);
   a.count(6, 2000); expect(a.recent(3000)).toBe(6); a.count(6, 5000); expect(a.recent(9000)).toBe(6); expect(a.recent(10000)).toBe(0);
   const b = new StepLog(); for (let i = 0; i < 5; i++) b.step(i * 500); b.count(0, 0); b.count(3, 2000); expect(b.recent(2500)).toBe(5); expect(b.recent(60000)).toBe(0);
+});
+
+test('a missed turn is said within 20 m on average, once, and clears after going back', () => {
+  const late = [];
+  for (let s = 1; s <= 60; s++) {
+    const r = go(fakeWalk([M(0, 0), M(0, 130)], { seed: s * 17 })), hit = r.find((x) => x.missed); expect(hit, `seed ${s}`).toBeTruthy(); late.push(hit.i * 1.3 - 80);
+    expect(hit.missed).toBe(1); expect(hit.lost).toBe(false);
+  }
+  expect(late.reduce((a, b) => a + b, 0) / late.length).toBeLessThan(20); expect(Math.min(...late)).toBeGreaterThan(0);
+  const back = go(fakeWalk([M(0, 0), M(0, 105), M(0, 80), M(80, 80), M(80, 200)], { seed: 3 }));
+  expect(back.some((x) => x.missed)).toBe(true); expect(back.at(-1)).toMatchObject({ missed: 0, arrived: true });
+});
+
+test('good walks, also 8 m to the side, are never told they missed a turn', () => {
+  for (const d of [0, 8, -8]) for (let s = 1; s <= 25; s++) expect(go(fakeWalk([M(d, 0), M(d, 80 - d), M(80 + d, 80 - d), M(80 + d, 200)], { seed: s * 11 })).some((x) => x.missed), `${d} m, seed ${s}`).toBe(false);
 });
 
 test('wrong way is said within 30 m of turning back, typically under 20 m', () => {

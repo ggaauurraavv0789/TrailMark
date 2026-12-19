@@ -34,6 +34,13 @@ test('wrong way is said once each time, in English and Hindi, and nothing else i
   }
 });
 
+test('a missed turn is said once, right away, before any other turn', () => {
+  const said = new Map([['start', 0]]), turn = { side: 'left', in: 6 };
+  expect(say({ at: 90, missed: 1, wrong: 1, turn }, {}, said)).toBe('You missed the turn. Turn back.');
+  expect(say({ at: 90, missed: 1, turn }, {}, said)).toBe(null);
+  expect(say({ at: 90, missed: 2 }, {}, said, 'hi')).toBe('आप मोड़ से आगे निकल गए हैं। वापस मुड़ें।');
+});
+
 test('someone not at the gate yet is sent to the gate, not told they left the path', () => {
   expect(say({ lost: true, joined: false }, { gateFirst: true })).toBe('Go to the gate first.');
 });

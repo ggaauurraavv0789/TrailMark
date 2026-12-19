@@ -30,6 +30,11 @@ export const LIMITS = {
   wrongMin: 5,           // m: ...once at least this far back, so GPS jitter does not count
   wrongAngle: 120,       // degrees: walking this far from the path's direction is against it
   wrongWayClear: 5,      // m: forward again this far ends the warning
+  missedPast: 8,         // m: this far straight on past a turn is a missed turn (about 12 m really walked: the position trails behind)
+  missedCount: 2,        // readings in a row
+  missedRough: 12,       // m: the same distance, when the phone gives no direction of its own
+  missedWithin: 35,      // degrees: how close to the old direction counts as still going straight on
+  missedOff: 8,          // m: and at least this far from every part of the path
   arriveLeft: 12,        // m: path left before arriving
   arriveMin: 22,         // m: distance to the tower point that counts as arrived, good GPS
   arriveMax: 30,         // m: same, weak GPS

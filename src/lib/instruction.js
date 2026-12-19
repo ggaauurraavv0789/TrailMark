@@ -16,6 +16,7 @@ export function instruction({ g, tower, gate, way, startBehind }) {
   if (gate) return { say: T('Go to {gate} first', { gate: gate.name }), detail: T('It is {m} away, {side}.', { m: metresText(gate.far), side: T(gate.side) }), tone: '' };
   if (way) return { say: T(WAY[way.word]), detail: T('You have left the path. It is {m} away: follow the dashed line.', { m: metresText(way.far) }), tone: 'warn' };
   if (startBehind) return { say: T('Turn around'), detail: T('The detour starts behind you. {m} to {tower}.', { m: left, tower }), tone: 'warn' };
+  if (g.missed) return { say: T('Turn back'), detail: T('You missed the turn.'), tone: 'warn' };
   if (g.wrong) return { say: T('Turn around'), detail: T("You're going the wrong way."), tone: 'warn' };
   if (g.turn && g.turn.in < 60) return { say: T(TURN[g.turn.side][g.turn.in < 8 ? 0 : 1], { m: metresText(g.turn.in) }), detail: T('{m} to {tower}', { m: left, tower }), tone: '' };
   return { say: T('Go straight to {tower}', { tower }), detail: T('{m} left', { m: left }), tone: '' };

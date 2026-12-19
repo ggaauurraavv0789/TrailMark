@@ -56,20 +56,22 @@ export class Line {
  * joined: has been on the path at least once. lost: really off it, for several readings and from every part of it.
  * shown: where to draw the person (on the route, unless lost or not there yet).
  * back: where to go when lost. Always the nearest place AHEAD of the furthest point walked, never the start again.
+ * missed: the number of this missed turn while they walk straight on past it, or 0.
  * Pass sure: false when the person may be standing still: then no warning starts.
  * wrong: 0, or the number of this wrong-way stretch (1, 2, ...) while they walk back towards the gate.
  * arrived: stays true after arriving, until they are at the gate again.
  */
 export class Guide {
-  constructor(pts) { this.line = new Line(pts); this.turns = this.line.turns(); this.at = 0; this.max = 0; this.bad = 0; this.skip = 0; this.away = 0; this.off = 0; this.lost = this.joined = this.done = false; this.top = null; this.low = 0; this.prog = 0; this.against = 0; this.wrong = 0; this.count = 0; }
+  constructor(pts) { this.line = new Line(pts); this.turns = this.line.turns(); this.at = 0; this.max = 0; this.bad = 0; this.skip = 0; this.away = 0; this.off = 0; this.lost = this.joined = this.done = false; this.top = null; this.low = 0; this.prog = 0; this.against = 0; this.wrong = 0; this.count = 0; this.missed = this.misses = this.past = 0; this.seen = []; }
   update(p) {
-    const line = this.line, lim = Math.max(L.offPathMin, Math.min(L.offPathMax, (p.acc || 5) * L.offPathAccScale));
+    const line = this.line, c = this.corner(p), lim = Math.max(L.offPathMin, Math.min(L.offPathMax, (p.acc || 5) * L.offPathAccScale));
     let n = line.near(p, this.at - L.searchBack, this.at + L.searchAhead), jumped = false;
     const any = line.near(p), ahead = line.nearAhead(p, this.max);
     // Near another part of the path: believe it after a few readings, or at once when already lost. Ahead comes first.
     if (this.lost) { const to = ahead.off <= lim ? ahead : any; if (to.off <= lim) { n = to; jumped = true; } }
     else if (n.off > lim && any.off <= lim) { if (++this.skip >= L.rejoinCount) { n = any; jumped = true; } } else this.skip = 0;
     const still = p.sure === false || p.moving === false;
+    this.seen.push({ p, off: any.off }); if (this.seen.length > 60) this.seen.shift();
     if (n.off > lim) {
       if (still) { this.off = n.off; return this.result(p, line, ahead); }      // not walking away: no warning starts here
       this.bad++; this.away = p.moving && n.off > this.off ? this.away + 1 : 0;
@@ -82,11 +84,32 @@ export class Guide {
     const end = line.pts.at(-1), left = line.len - this.at;
     if (this.joined && !this.lost && left <= L.arriveLeft && metres(p, end) <= Math.max(L.arriveMin, Math.min(L.arriveMax, p.acc || 0))) this.done = true;
     else if (this.done && metres(line.pts[0], end) > 2 * L.arriveMax && metres(p, line.pts[0]) <= L.offPathMin) { this.done = this.lost = false; this.at = this.max = 0; this.top = null; }   // back at the gate: a new walk
+    if (!still) this.turnMissed(p, any.off, c);
     return this.result(p, line, ahead);
   }
   result(p, line, ahead) {
     const left = line.len - this.at, on = this.joined && !this.lost, here = line.at(this.at), turn = this.turns.find((t) => t.at > this.at + 2);
-    return { at: this.at, off: this.off, lost: this.lost && !this.done, joined: this.joined, wrong: this.done ? 0 : this.wrong, left, shown: on ? here : { lat: p.lat, lng: p.lng }, turn: turn && { side: turn.side, in: turn.at - this.at }, arrived: this.done, back: on ? here : line.at(ahead.at) };
+    return { at: this.at, off: this.off, lost: this.lost && !this.done, joined: this.joined, wrong: this.done ? 0 : this.wrong, missed: this.done || this.lost ? 0 : this.missed, left, shown: on && !this.missed ? here : { lat: p.lat, lng: p.lng }, turn: turn && { side: turn.side, in: turn.at - this.at }, arrived: this.done, back: on ? here : line.at(ahead.at) };
+  }
+  /**
+   * The turn close by, seen from this person: past = metres straight on past it, own = how much later than the path's their own
+   * corner comes, because they keep to the outside of the road. Null when no turn is near.
+   */
+  corner(p) {
+    const t = this.turns.find((x) => Math.abs(x.at - this.at) <= L.searchBack + L.missedPast); if (!t) return null;
+    const line = this.line, prev = this.turns[this.turns.indexOf(t) - 1]?.at ?? 0, c = line.at(t.at), dir = bearing(line.at(Math.max(prev, t.at - L.turnStretch)), c);
+    const f = toXY(c), ux = Math.sin(dir * rad), uy = Math.cos(dir * rad), rel = (q) => { const v = f(q); return { past: v.x * ux + v.y * uy, side: v.x * uy - v.y * ux }; };   // side: metres to the right
+    const run = this.seen.map((s) => rel(s.p)).filter((r) => r.past < -6 && r.past > -35 && Math.abs(r.side) < 30), side = run.length ? run.reduce((m, r) => m + r.side, 0) / run.length : 0;
+    const outside = (m) => Math.max(0, -m * Math.sign(t.angle)), out = outside(side), half = Math.min(90, Math.abs(t.angle)) / 2 * rad;      // metres to the outside
+    return { past: rel(p).past, dir, angle: Math.abs(t.angle), own: out * Math.tan(half) };
+  }
+  /** Walking straight on past a turn, still in the old direction. */
+  turnMissed(p, off, c) {
+    if (this.done || this.lost || !c || !Number.isFinite(p.course)) { this.missed = this.past = 0; return; }
+    if (this.missed) { if (off <= L.missedOff || c.past < L.missedPast / 2) this.missed = this.past = 0; return; }
+    const straight = Math.abs(turnAngle(c.dir, p.course)) <= Math.min(L.missedWithin, c.angle / 2);
+    this.past = straight && c.past > (p.rough ? L.missedRough : L.missedPast) + c.own && off >= L.missedOff ? this.past + 1 : 0;
+    if (this.past >= L.missedCount) this.missed = ++this.misses;
   }
   /** Metres forward along the path. Negative when they have gone out past the gate. */
   progress(p) {

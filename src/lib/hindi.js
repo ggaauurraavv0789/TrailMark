@@ -62,6 +62,8 @@ export const HI = {
   'Path is on your right': 'रास्ता आपके दाएँ है',
   'You have left the path. It is {m} away: follow the dashed line.': 'आप रास्ते से हट गए हैं। रास्ता {m} दूर है: टूटी लाइन पर चलें।',
   'The detour starts behind you. {m} to {tower}.': 'दूसरा रास्ता आपके पीछे से शुरू होता है। {tower} तक {m}।',
+  'Turn back': 'वापस मुड़ें',
+  'You missed the turn.': 'आप मोड़ से आगे निकल गए हैं।',
   "You're going the wrong way.": 'आप उल्टी दिशा में जा रहे हैं।',
   'Turn left now': 'अब बाएँ मुड़ें',
   'In {m}, turn left': '{m} बाद बाएँ मुड़ें',

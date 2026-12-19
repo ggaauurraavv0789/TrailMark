@@ -13,6 +13,7 @@ test('route turns are told along the path', () => {
 test('off the path or the wrong way: an amber warning that says what to do', () => {
   expect(say({ g: { ...g, lost: true }, way: { word: 'left', far: 40 } })).toEqual(['Path is on your left', 'warn']);
   expect(say({ g: { ...g, lost: true }, way: { word: 'around', far: 40 } })).toEqual(['Turn around', 'warn']);
+  expect(say({ g: { ...g, missed: 1, turn: { side: 'left', in: 5 } } })).toEqual(['Turn back', 'warn']);
   expect(say({ g: { ...g, wrong: 1, turn: { side: 'left', in: 5 } } })).toEqual(['Turn around', 'warn']);
 });
 
