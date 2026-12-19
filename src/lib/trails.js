@@ -27,6 +27,7 @@ export async function saveTrail(t) {
     const p = privacyProblem(t[f]); if (p) throw new Error(p);
   }
   for (const s of [...(t.stops || []), ...(t.inside || [])]) { const p = privacyProblem(s.note); if (p) throw new Error(p); }
+  if (t.rules?.rawNote) { const p = privacyProblem(t.rules.rawNote); if (p) throw new Error(p); }
   if (!Array.isArray(t.line) || t.line.length < 2) throw new Error('The path is empty');
   const ids = await kv.get('trails', []);
   if (!ids.includes(t.id)) await kv.set('trails', [...ids, t.id]);

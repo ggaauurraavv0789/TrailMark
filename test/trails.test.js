@@ -1,6 +1,7 @@
 import { expect, test, beforeEach } from 'vitest';
 import { useStore, me, listTrails, getTrail, saveTrail, deleteTrail, saveMedia, getMedia, privacyProblem } from '../src/lib/trails.js';
 import { demoLine } from '../src/lib/sim.js';
+import { cleanRules } from '../src/lib/rules.js';
 import { LIMITS } from '../src/lib/limits.js';
 
 const memory = () => { const m = new Map(); return { get: async (k, d) => (m.has(k) ? m.get(k) : d), set: async (k, v) => { m.set(k, v); }, del: async (k) => { m.delete(k); }, m }; };
@@ -42,4 +43,17 @@ test('refuses missing fields, an empty path and private details', async () => {
 test('privacy check allows normal names', () => {
   for (const ok of ['Tower B', 'Gate 2', 'Block C-4', 'Lift lobby near the temple']) expect(privacyProblem(ok), ok).toBe(null);
   for (const bad of ['Flat 1203', 'flat no. 4', '+91 9876543210', '9876543210']) expect(privacyProblem(bad), bad).toBeTruthy();
+});
+
+test('the sample trail has rules, also when an older version saved it without them', async () => {
+  const m = new Map(); useStore({ get: async (k, d) => (m.has(k) ? m.get(k) : d), set: async (k, v) => { m.set(k, v); }, del: async (k) => { m.delete(k); } });
+  const { ensureDemoTrail, DEMO_RULES } = await import('../src/lib/demo.js');
+  const id = await ensureDemoTrail(), t = await getTrail(id);
+  expect(t.rules).toEqual(DEMO_RULES); expect(cleanRules(DEMO_RULES)).toEqual(DEMO_RULES);
+  const { rules, ...older } = t; await saveTrail({ ...older, lastDurationSec: 40 });
+  await ensureDemoTrail(); expect(await getTrail(id)).toMatchObject({ rules: DEMO_RULES, lastDurationSec: 40 });
+});
+
+test('a notice with a phone number is never saved', async () => {
+  await expect(saveTrail(trail({ rules: { liftRule: 'Any Lift', rawNote: 'call 9876543210' } }))).rejects.toThrow(/phone number/);
 });
