@@ -516,8 +516,6 @@ export const HI = {
   'Account': 'खाता',
   'The TRAILMARK server is not set up yet. Everything else works, and trails can be shared as files.': 'TRAILMARK का सर्वर अभी तैयार नहीं है। बाकी सब चलता है, और रास्ते फ़ाइल से शेयर हो सकते हैं।',
   'Sign in with Google': 'Google से साइन इन करें',
-  'Sign in to share trails and earn points': 'रास्ते शेयर करने और पॉइंट पाने के लिए साइन इन करें',
-  "Sign in to share trails with every rider, be picked to check other people's trails, and earn points. Following a trail never needs sign-in.": 'सभी राइडर से रास्ते शेयर करने, दूसरों के रास्ते जाँचने और पॉइंट पाने के लिए साइन इन करें। रास्ते पर चलने के लिए साइन इन कभी ज़रूरी नहीं।',
   'Sign in to upload a trail for a second-person check and earn points. Your trails are shared only as a file you send, or with the person picked to check them. Recording and following never need sign-in.': 'दूसरे व्यक्ति से जाँच के लिए रास्ता अपलोड करने और पॉइंट पाने के लिए साइन इन करें। आपके रास्ते सिर्फ़ आपकी भेजी फ़ाइल से, या जाँच के लिए चुने गए व्यक्ति से शेयर होते हैं। रिकॉर्ड करने और रास्ते पर चलने के लिए साइन इन कभी ज़रूरी नहीं।',
   'not checked yet': 'अभी जाँच नहीं हुई',
   'waiting for a second person': 'दूसरे व्यक्ति का इंतज़ार',

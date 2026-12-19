@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { T, Tn, Tmade } from '../lib/i18n.js';
-import { getTrail, deleteTrail, getMedia, saveTrail, saveMedia, me } from '../lib/trails.js';
+import { getTrail, deleteTrail, getMedia, saveTrail, saveMedia, me, withMaker } from '../lib/trails.js';
+import { counts } from '../lib/checks.js';
 import { summary } from '../lib/feedback.js';
 import { Snap } from '../Camera.jsx';
 import { ClipRecorder } from '../Clip.jsx';
@@ -9,7 +10,7 @@ import { trailLength, metresText, dateText, isChecked, clock } from '../lib/form
 import { useBack } from '../lib/useBack.js';
 import { openMaps } from '../lib/walk.js';
 import { exportTrail, fileName } from '../lib/share.js';
-import { serverReady, user, uploadTrail, clipCheck, reportsOnline, pullReports } from '../lib/server.js';
+import { serverReady, user, uploadTrail, askChecker, trailStatus, clipCheck, reportsOnline, pullReports } from '../lib/server.js';
 import { isActive, label, status } from '../lib/reports.js';
 import { shareBundle } from '../lib/device.js';
 import { hasRules } from '../lib/rules.js';
@@ -26,7 +27,17 @@ export default function TrailDetails({ id, go, back }) {
   useEffect(() => { me().then(setWho); }, []);
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => { if (serverReady) user().then((u) => setSignedIn(!!u)).catch(() => {}); }, []);
-  useEffect(() => { getTrail(id).then((x) => { setT(x); getMedia(x?.stops?.[0]?.photo).then(setPhoto); if (x) reportsOnline(x).then((on) => on && pullReports(x).then(setT)).catch(() => {}); }); }, [id]);
+  useEffect(() => { load().catch((e) => console.warn('trail not refreshed', e.message)); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function load() {
+    let x = await getTrail(id); setT(x); if (!x) return;
+    getMedia(x.stops?.[0]?.photo).then(setPhoto);
+    const online = await reportsOnline(x), named = await withMaker(x);          // after the sign-in is known
+    if (named !== x) { x = named; await saveTrail(x); setT(x); }
+    if (!online) return;
+    x = await pullReports(x); setT(x);
+    const s = x.onServer && await trailStatus(x.id);
+    if (s && s !== x.serverStatus) { x = { ...x, serverStatus: s }; await saveTrail(x); setT(x); }
+  }
   if (t === undefined) return <main className="screen"><p className="muted">{T('Loading…')}</p></main>;
   if (!t) return <main className="screen"><button className="link" onClick={back}>← {T('Back')}</button><p>{T('This trail is no longer on the phone.')}</p></main>;
   /** The maker adds or replaces the tower clip, or adds a lift photo, after saving. */
@@ -41,8 +52,17 @@ export default function TrailDetails({ id, go, back }) {
   async function saveRules(rules) { setCamera(null); const next = { ...t, rules }; await saveTrail(next); setT(next); }
   async function upload() {
     setMsg(T('Uploading…'));
-    try { const r = await uploadTrail(t); const next = { ...t, onServer: true }; await saveTrail(next); setT(next); const left = r.rulesLeft ? ` ${T('The society rules were not uploaded. Share the trail as a file to send them.')}` : ''; setMsg((r.assigned ? `${T('Uploaded. The server picked a second person to check it.')}${r.points === false ? ` ${Tmade(r.reason)}` : ''}` : `${T('Uploaded.')} ${Tmade(r.reason || '')}`) + left); }
+    try { const r = await uploadTrail(t); const next = { ...t, onServer: true, serverStatus: r.assigned ? 'checking' : 'new' }; await saveTrail(next); setT(next); const left = r.rulesLeft ? ` ${T('The society rules were not uploaded. Share the trail as a file to send them.')}` : ''; setMsg((r.assigned ? `${T('Uploaded. The server picked a second person to check it.')}${r.points === false ? ` ${Tmade(r.reason)}` : ''}` : `${T('Uploaded.')} ${Tmade(r.reason || '')}`) + left); }
     catch (e) { setMsg(T('Upload did not work: {why}', { why: Tmade(e.message) })); }
+  }
+  /** Nobody was free, or the last check failed or ran out of time. */
+  async function askAgain() {
+    setMsg(T('Asking for a second person…'));
+    try {
+      const r = await askChecker(t.id), s = r.assigned ? 'checking' : r.reason === 'Already checked' ? 'checked' : 'new', next = { ...t, serverStatus: s };
+      await saveTrail(next); setT(next);
+      setMsg(r.assigned ? `${T('The server picked a second person to check it.')}${r.points === false ? ` ${Tmade(r.reason)}` : ''}` : Tmade(r.reason));
+    } catch (e) { setMsg(T('Asking did not work: {why}', { why: Tmade(e.message) })); }
   }
   async function askAi() {
     setMsg(T('Asking the AI about the clip…'));
@@ -70,7 +90,7 @@ export default function TrailDetails({ id, go, back }) {
         <dt>{T('From')}</dt><dd>{t.gate}</dd>
         <dt>{T('To')}</dt><dd>{t.tower}</dd>
         <dt>{T('Path')}</dt><dd>{metresText(trailLength(t))}, {Tn((t.stops || []).length, '{n} stop photo', '{n} stop photos')}{(t.inside || []).length ? `, ${T('{n} inside', { n: t.inside.length })}` : ''}</dd>
-        <dt>{T('State')}</dt><dd>{t.demo ? T('Demo trail, made up for showing the app') : isChecked(t) ? Tn(t.checks.filter((c) => c.ok && c.by !== t.createdBy).length, 'Checked by a second person', 'Checked by {n} other people') : T('New: not yet checked by a second person')}</dd>
+        <dt>{T('State')}</dt><dd>{t.demo ? T('Demo trail, made up for showing the app') : isChecked(t) ? Tn(Math.max(1, (t.checks || []).filter((c) => c.ok && counts(t, c)).length), 'Checked by a second person', 'Checked by {n} other people') : T('New: not yet checked by a second person')}</dd>
         {(fb.easy + fb['wrong-gate'] + fb.closed > 0) && <><dt>{T('Riders said')}</dt><dd>{[['easy', 'Easy'], ['wrong-gate', 'Wrong gate'], ['closed', 'Path closed']].filter(([k]) => fb[k]).map(([k, w]) => `${T(w)} (${fb[k]})`).join(', ')}</dd></>}
         {t.lastDurationSec != null && <><dt>{T('Your last walk')}</dt><dd>{t.lastDurationDone ? T('{time} from gate to tower', { time: clock(t.lastDurationSec) }) : T('{time}, stopped before the tower', { time: clock(t.lastDurationSec) })}</dd></>}
         <dt>{T('Made')}</dt><dd>{dateText(t.createdAt)}{t.makerName ? `, ${t.makerName}` : ''}</dd>
@@ -85,6 +105,8 @@ export default function TrailDetails({ id, go, back }) {
       {mine && <button className="big" onClick={() => setCamera('clip')}>{hasClip ? T('Replace the tower clip') : T('Add the tower clip')}</button>}
       {mine && <button className="big" onClick={() => setCamera('lift')}>{T('Add a lift photo')}</button>}
       {serverReady && signedIn && mine && !t.fromServer && !t.onServer && <button className="big" onClick={upload}>{T('Upload and ask for a check')}</button>}
+      {serverReady && signedIn && mine && t.onServer && !['checking', 'checked'].includes(t.serverStatus) && <><p className="muted small">{T('Uploaded, but nobody is checking it yet.')}</p><button className="big" onClick={askAgain}>{T('Ask again for a check')}</button></>}
+      {mine && t.onServer && t.serverStatus === 'checking' && <p className="muted small">{T('Uploaded. Waiting for a second person to walk it.')}</p>}
       {serverReady && signedIn && hasClip && (t.onServer || t.fromServer) && <button className="big" onClick={askAi}>{T('Ask the AI about the clip (advice)')}</button>}
       <button className="big" onClick={() => go('view3d', t.id)}>{T('3D view')}</button>
       <button className="big" onClick={share}>{T('Share this trail')}</button>
