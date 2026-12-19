@@ -6,8 +6,8 @@ Update this file whenever a part is added, removed or works differently. "Planne
 
 1. **Share the address.** The rider sends a drop location to TRAILMARK.
 2. **Ride to the gate.** We open Google Maps in two-wheeler mode to the correct gate.
-3. **Follow the radar.** Inside the society, a live pointer moves along the saved path.
-4. **Reach the tower.** GPS is weak inside, so the radar stops and a 5-second clip and photos show the entrance and lift.
+3. **Follow the map.** Inside the society, a live pointer moves along the saved path on a street map, or on the radar when there is no internet.
+4. **Reach the tower.** GPS is weak inside, so the map stops and a 5-second clip and photos show the entrance and lift.
 5. **Give feedback.** One tap: Easy, Wrong gate or Path closed.
 
 ## Parts
@@ -32,7 +32,9 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | GPS test: walk numbers, result, share text | `src/lib/gpstest.js` | Built |
 | Drawing of walks on top of each other | `src/WalkMap.jsx` | Built |
 | GPS test screen | `src/screens/GpsTest.jsx` | Built, tried in a browser with demo GPS |
-| Screens and radar | `src/screens/`, `src/Radar.jsx` | Built, tried in a browser with demo GPS |
+| Screens | `src/screens/` | Built |
+| Street map on the follow screen | `src/FollowMap.jsx`, `src/lib/mapstyle.js`, `src/lib/mapwatch.js`, `src/lib/maplib.js` | Built, not yet tried on a phone |
+| Radar, the offline fallback | `src/Radar.jsx` | Built, worked on a real phone |
 | Arrival feedback (Easy, Wrong gate, Path closed) | `src/lib/feedback.js`, `src/screens/Inside.jsx` | Built |
 | Rerouting over saved paths | `src/lib/route.js` | Built |
 | Gate code (changes every 30 seconds) | `src/lib/gatecode.js`, `src/screens/Guard.jsx` | Built |
@@ -80,9 +82,19 @@ block  { id, place, pos, reason, by, at, confirmedBy: [], clearedAt }
 
 ## Screens
 
-On every start `Splash.jsx` plays a short logo animation (about 4 seconds, 0.9 seconds with reduced motion, tap to skip) over the app. `App.jsx` holds one screen at a time: Home (a card with Record and Try the demo trail, the trail list, then tools: GPS test, Open a shared trail, Guard screen, Account), GPS test, Record, Trail details, Follow (radar), At the tower (`Inside.jsx`), 3D view, Guard (gate code) and Account (sign-in, points, checks for you). On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
+On every start `Splash.jsx` plays a short logo animation (about 4 seconds, 0.9 seconds with reduced motion, tap to skip) over the app. `App.jsx` holds one screen at a time: Home (a card with Record and Try the demo trail, the trail list, then tools: GPS test, Open a shared trail, Guard screen, Account), GPS test, Record, Trail details, Follow (map), At the tower (`Inside.jsx`), 3D view, Guard (gate code) and Account (sign-in, points, checks for you). On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
 
 `useLive(source, onFix)` starts GPS for a screen, handles permission (`Permission.jsx`) and stops when the screen closes.
+
+## Follow map (`FollowMap.jsx`)
+
+MapLibre GL JS, bundled in the app and loaded only when a trail is followed. The map is centred on the rider, turned so they walk up, tilted 50 degrees at zoom 18. Moving the map by hand frees it until Recentre. The route is gold with a darker outline, grey where already walked.
+
+Streets come from OpenFreeMap (OpenStreetMap data): no key, no cost, commercial use allowed, no uptime promise ([terms](https://openfreemap.org/tos/), read 19 December 2026). The credit line on the map is required and must stay visible. The terms ask that whoever adds the service to an app is at least 18. Loading tiles tells OpenFreeMap roughly which area is being viewed; the trail itself is never sent. Tiles are not downloaded in bulk.
+
+`startMap()` shows the map only after streets have loaded. The radar is shown before that, and again when the phone goes offline, the tile list or 3 tiles in a row fail, loading takes over 12 seconds, or the phone cannot draw the map. It tries the map again after 30 seconds or when the internet returns.
+
+`Guide` snaps the pointer to the path while the rider is within the off-path limit. "You have left the path" needs 5 readings in a row away from every part of it. Someone who has not reached the path yet is sent to the gate instead. Walking back 10 m or more along the path gives one wrong-way warning, which ends after 5 m in the right direction.
 
 ## Second-person check and sharing
 
@@ -157,11 +169,11 @@ Known limits: the server trusts the phone's raw GPS, so a determined cheat with 
 - A person cannot check their own trail. With the server on, only server functions pick checkers and release points.
 - Trails end at the tower. Never store customer names, phone numbers or flat numbers.
 - Riders flag hazards on a path, never a home or a person.
-- The radar must work without internet once a trail is on the phone. It draws our own recorded path, not map tiles.
+- Following must work without internet once a trail is on the phone. The street map is an extra; the radar draws our own recorded path and needs no map tiles.
 - When the app is not certain, it says "Not sure".
 - AI gives advice about a clip. It never decides a location or releases points alone.
 - No API key in the app or in this repository. Secret keys stay on the server.
 
 ## Look
 
-Light theme in forest green and road gold, defined at the top of `src/styles.css`. Maps (radar, walks, 3D view) stay on a dark green background; the path still to walk is gold. Logo (house, road and rider) and wordmark in `src/brand/Logo.jsx`, line icons in `src/brand/Icons.jsx`; the same logo is the app icon. Fonts: Montserrat for headings, Schibsted Grotesk for text. Large buttons (at least 52 px), readable in sunlight, usable with one hand.
+Light theme in forest green and road gold, defined at the top of `src/styles.css`. The street map is light, in the same colours. Our own drawings (radar, walks, 3D view) stay on a dark green background; the path still to walk is gold. Logo (house, road and rider) and wordmark in `src/brand/Logo.jsx`, line icons in `src/brand/Icons.jsx`; the same logo is the app icon. Fonts: Montserrat for headings, Schibsted Grotesk for text. Large buttons (at least 52 px), readable in sunlight, usable with one hand.
