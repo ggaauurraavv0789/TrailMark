@@ -242,10 +242,12 @@ input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
 .nav-card { border-radius:var(--r); padding:14px 18px; background:var(--nav); color:#fff; box-shadow:var(--shadow-lift); }
 .nav-card .say-small { color:#D5E5DB; }
 .nav-warn { background:#FFC940; color:#2B1B00; } .nav-warn .say-small { color:#4A3000; }
+.nav-turn { display:flex; align-items:center; gap:14px; } .gate-arrow { flex:none; width:44px; height:44px; display:flex; align-items:center; justify-content:center; transition:transform .25s; } .gate-arrow .ico { width:42px; height:42px; }
 .nav-done { background:#13703F; } .nav-done .say-small { color:#E2F3E8; }
 .nav-chips { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .nav-pill, .gps-chip { display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1.5px solid var(--line); background:var(--card); color:var(--ink); font-weight:650; box-shadow:var(--shadow); }
 .nav-pill { min-height:46px; padding:6px 16px 6px 12px; cursor:pointer; } .nav-pill .ico { width:19px; height:19px; }
+.nav-small { min-height:44px; padding:5px 14px; font-size:.88rem; }
 .gps-chip { font-size:.82rem; padding:5px 11px; font-variant-numeric:tabular-nums; }
 .gps-chip i { width:9px; height:9px; border-radius:50%; background:var(--muted); } .gps-ready i { background:#1E9E5A; } .gps-wait i { background:#E39A00; } .gps-weak i { background:#D92D20; }
 .nav-bottom { position:absolute; left:0; right:0; bottom:calc(28px + var(--bottom)); padding:0 12px; display:flex; flex-direction:column; gap:10px; pointer-events:none; max-width:560px; margin:0 auto; }
