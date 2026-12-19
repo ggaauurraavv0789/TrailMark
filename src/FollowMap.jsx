@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import Radar from './Radar.jsx';
 import { bearing } from './lib/geo.js';
 import { mapStyle, routeLayers, splitRoute, stopPoints, wayBack } from './lib/mapstyle.js';
-import { t } from './lib/i18n.js';
+import { T } from './lib/i18n.js';
+import { useTheme } from './lib/theme.js';
 import { startMap, MAP_RETRY } from './lib/mapwatch.js';
 
 const ZOOM = 18, PITCH = 50;
@@ -22,22 +23,23 @@ export default function FollowMap(props) {
   const [mode, setMode] = useState('waiting');   // waiting, map or canvas
   const setFree = (on) => latest.current.onFree?.(on);   // the rider moved the map themselves
   const [attempt, setAttempt] = useState(0);
-  const here = !!me;
+  const here = !!me, theme = useTheme();
 
   useEffect(() => {
     if (!here || !line) return undefined;
+    setMode('waiting');
     let retry = 0;
     const again = () => setAttempt((n) => n + 1);
     const stop = startMap(async () => {
       const { Map, Marker, AttributionControl } = await import('./lib/maplib.js');
-      const p = latest.current, m = new Map({ container: box.current, style: mapStyle, center: [p.me.lng, p.me.lat], zoom: ZOOM, pitch: PITCH, bearing: facing(p), maxPitch: 60, attributionControl: false, fadeDuration: 100 });
+      const p = latest.current, m = new Map({ container: box.current, style: mapStyle(theme), center: [p.me.lng, p.me.lat], zoom: ZOOM, pitch: PITCH, bearing: facing(p), maxPitch: 60, attributionControl: false, fadeDuration: 100 });
       m.setPadding(padding(box.current));
       m.on('resize', () => m.setPadding(padding(box.current)));
       m.addControl(new AttributionControl({ compact: false }), 'bottom-left');
       m.on('load', () => {
         const empty = { type: 'FeatureCollection', features: [] };
         for (const id of ['walked', 'left', 'back', 'stops']) m.addSource(id, { type: 'geojson', data: empty });
-        routeLayers.forEach((l) => m.addLayer(l, m.getLayer('road-name') ? 'road-name' : undefined));
+        routeLayers(theme).forEach((l) => m.addLayer(l, m.getLayer('road-name') ? 'road-name' : undefined));
       });
       arrow.current = new Marker({ element: marker(ARROW, 'map-arrow'), rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([p.me.lng, p.me.lat]).addTo(m);
       const end = p.line.at(p.line.len);
@@ -54,7 +56,7 @@ export default function FollowMap(props) {
       onFail: () => { map.current = null; setFree(false); setMode('canvas'); retry = setTimeout(again, MAP_RETRY); window.addEventListener('online', again); },
     });
     return () => { clearTimeout(retry); window.removeEventListener('online', again); cancelAnimationFrame(frame.current); frame.current = 0; map.current = null; stop(); };
-  }, [here, !!line, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [here, !!line, attempt, theme]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The route, stops and tower pin.
   useEffect(() => {
@@ -96,9 +98,9 @@ export default function FollowMap(props) {
   return (
     <div className="follow-map" data-mode={mode}>
       {/* MapLibre adds its own class names to the inner box, so React must not change that one. */}
-      <div className={mode === 'map' ? 'map-frame' : 'map-frame map-hidden'}><div ref={box} className="map-box" role="region" aria-label={t('Map of the path ahead')} /></div>
+      <div className={mode === 'map' ? 'map-frame' : 'map-frame map-hidden'}><div ref={box} className="map-box" role="region" aria-label={T('Map of the path ahead')} /></div>
       {mode !== 'map' && <Radar {...props} />}
-      {mode === 'canvas' && <p className="map-note">{t('No street map: showing the saved path')}</p>}
+      {mode === 'canvas' && <p className="map-note">{T('No street map: showing the saved path')}</p>}
     </div>
   );
 }

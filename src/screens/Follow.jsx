@@ -20,11 +20,11 @@ import { FootRoute } from '../lib/footroute.js';
 import Permission from '../Permission.jsx';
 import FollowMap from '../FollowMap.jsx';
 import { ClipPlayer } from '../Clip.jsx';
-import { t } from '../lib/i18n.js';
+import { T } from '../lib/i18n.js';
 import { instruction } from '../lib/instruction.js';
 import { IconClose, IconTarget, IconWarn, IconVoice, IconMute } from '../brand/Icons.jsx';
 
-/** Follow a trail on the map (or the offline radar) from the gate to the tower. */
+/** Follow a trail on the map (or the offline one) from the gate to the tower. */
 export default function Follow({ id, back, arrived, other }) {
   const [trail, setTrail] = useState(undefined);
   const [source, setSource] = useState(null);
@@ -149,8 +149,8 @@ export default function Follow({ id, back, arrived, other }) {
 
   useBack(() => { if (reporting) setReporting(false); else if (popup) setPopup(null); else if (live.perm !== 'on') back(); else setAsking((x) => !x); });
 
-  if (trail === undefined) return <main className="screen"><p className="muted">{t('Loading…')}</p></main>;
-  if (!trail) return <main className="screen"><button className="link" onClick={back}>← {t('Back')}</button><p>{t('This trail is no longer on the phone.')}</p></main>;
+  if (trail === undefined) return <main className="screen"><p className="muted">{T('Loading…')}</p></main>;
+  if (!trail) return <main className="screen"><button className="link" onClick={back}>← {T('Back')}</button><p>{T('This trail is no longer on the phone.')}</p></main>;
 
   const soon = g && !onDetour ? ahead(trail.reports, g.at).filter((r) => source === 'demo' || !r.pretend).slice(0, 2) : [];
   const answered = (r) => r.by === who || [...r.confirms, ...r.clears].some((c) => c.by === who);
@@ -165,12 +165,12 @@ export default function Follow({ id, back, arrived, other }) {
 
   if (live.perm !== 'on' && !['idle', 'checking', 'starting'].includes(live.perm)) return (
     <main className="screen">
-      <header className="bar"><button className="link" onClick={back}>← {t('Back')}</button><h1>{trail.tower}</h1></header>
-      <Permission perm={live.perm} source={source} onAllow={live.listen} why={t('Following a trail needs your precise location while the app is open.')} />
+      <header className="bar"><button className="link" onClick={back}>← {T('Back')}</button><h1>{trail.tower}</h1></header>
+      <Permission perm={live.perm} source={source} onAllow={live.listen} why={T('Following a trail needs your precise location while the app is open.')} />
     </main>
   );
 
-  const warning = soon[0], VOICE = { en: 'English', hi: 'हिंदी', off: t('Voice off') };
+  const warning = soon[0], VOICE = { en: 'English', hi: 'हिंदी', off: T('Voice off') };
   const nextVoice = () => pickLang({ en: 'hi', hi: 'off', off: 'en' }[lang]);
   return (
     <main className="nav">
@@ -182,57 +182,57 @@ export default function Follow({ id, back, arrived, other }) {
           {detail && <div className="say-small">{detail}</div>}
         </section>
         <div className="nav-chips">
-          <button className="nav-pill" onClick={() => setAsking(true)}><IconClose />{t('Exit trail')}</button>
+          <button className="nav-pill" onClick={() => setAsking(true)}><IconClose />{T('Exit trail')}</button>
           <GpsChip live={live} />
-          {source === 'demo' && <span className="badge">{t('SIMULATED')}</span>}
+          {source === 'demo' && <span className="badge">{T('SIMULATED')}</span>}
         </div>
       </div>
 
       <div className="nav-bottom">
         <div className="nav-buttons">
-          <button className={`fab ${free ? 'fab-on' : ''}`} onClick={() => recentre.current?.()} aria-label={t('Recentre')}><IconTarget /></button>
-          {!g?.arrived && me && <button className="fab" onClick={() => setReporting(true)} aria-label={t('Report a problem')}><IconWarn /></button>}
-          <button className="fab fab-voice" onClick={nextVoice} aria-label={t('Voice: {v}', { v: VOICE[lang] })}>{lang === 'off' ? <IconMute /> : <IconVoice />}<small>{lang === 'off' ? t('Off') : lang === 'hi' ? 'हिंदी' : 'English'}</small></button>
+          <button className={`fab ${free ? 'fab-on' : ''}`} onClick={() => recentre.current?.()} aria-label={T('Recentre')}><IconTarget /></button>
+          {!g?.arrived && me && <button className="fab" onClick={() => setReporting(true)} aria-label={T('Report a problem')}><IconWarn /></button>}
+          <button className="fab fab-voice" onClick={nextVoice} aria-label={T('Voice: {v}', { v: VOICE[lang] })}>{lang === 'off' ? <IconMute /> : <IconVoice />}<small>{lang === 'off' ? T('Off') : lang === 'hi' ? 'हिंदी' : 'English'}</small></button>
         </div>
         {note && <p className="nav-note" role="status">{note}</p>}
         {popup ? (
-          <section className="nav-photo" aria-label={t('Photo of this stop')}>
-            {typeof popup.media === 'string' ? <img src={popup.media} alt={t('Stop photo at {m}', { m: metresText(popup.stop.at) })} /> : <ClipPlayer blob={popup.media} label={t('Clip of this stop')} />}
-            <button className="photo-close" onClick={() => setPopup(null)} aria-label={t('Close photo')}><IconClose /></button>
-            <p><b>{popup.stop.note || popup.stop.sign || t('Look for this')}</b>{popup.stop.note && popup.stop.sign ? <span className="muted"> · {popup.stop.sign}</span> : null}</p>
+          <section className="nav-photo" aria-label={T('Photo of this stop')}>
+            {typeof popup.media === 'string' ? <img src={popup.media} alt={T('Stop photo at {m}', { m: metresText(popup.stop.at) })} /> : <ClipPlayer blob={popup.media} label={T('Clip of this stop')} />}
+            <button className="photo-close" onClick={() => setPopup(null)} aria-label={T('Close photo')}><IconClose /></button>
+            <p><b>{popup.stop.note || popup.stop.sign || T('Look for this')}</b>{popup.stop.note && popup.stop.sign ? <span className="muted"> · {popup.stop.sign}</span> : null}</p>
           </section>
         ) : askAbout ? (
           <section className="warn-box" aria-live="polite">
-            <b>{t('Someone reported "{what}" here. Is it still there?', { what: t(label(askAbout)) })}</b>
-            <div className="row"><button className="big" onClick={() => reply(askAbout, true)}>{t('Yes, still there')}</button><button className="big" onClick={() => reply(askAbout, false)}>{t("No, it's gone")}</button></div>
+            <b>{T('Someone reported "{what}" here. Is it still there?', { what: T(label(askAbout)) })}</b>
+            <div className="row"><button className="big" onClick={() => reply(askAbout, true)}>{T('Yes, still there')}</button><button className="big" onClick={() => reply(askAbout, false)}>{T("No, it's gone")}</button></div>
           </section>
         ) : warning ? (
           <section className={`warn-box ${warning.kind === 'closed' ? 'warn-closed' : ''}`} role="status">
-            <b>{warning.kind === 'closed' ? t('Path reported closed') : t('Careful')} {warning.at - (g?.at ?? 0) > 5 ? t('in {m}', { m: metresText(warning.at - (g?.at ?? 0)) }) : t('here')}: {t(label(warning))}</b>
-            <span className="small">{status(warning) === 'confirmed' ? t('Confirmed by another rider.') : t('One report, not yet confirmed.')}{warning.pretend ? ` (${t('demo')})` : ''}</span>
-            {warning.kind === 'closed' && !detour && <button className="big" onClick={reroute}>{t('Find a way around')}</button>}
-            {warning.kind === 'closed' && detour === 'none' && <p>{t('No recorded path avoids this. Ask the guard, or call the customer.')}</p>}
-            {warning.kind === 'closed' && detour === 'none' && others.map((o) => <button key={o.id} className="big" onClick={() => other(o.id)}>{t('Use the other trail from {gate}', { gate: o.gate })}</button>)}
+            <b>{warning.kind === 'closed' ? T('Path reported closed') : T('Careful')} {warning.at - (g?.at ?? 0) > 5 ? T('in {m}', { m: metresText(warning.at - (g?.at ?? 0)) }) : T('here')}: {T(label(warning))}</b>
+            <span className="small">{status(warning) === 'confirmed' ? T('Confirmed by another rider.') : T('One report, not yet confirmed.')}{warning.pretend ? ` (${T('demo')})` : ''}</span>
+            {warning.kind === 'closed' && !detour && <button className="big" onClick={reroute}>{T('Find a way around')}</button>}
+            {warning.kind === 'closed' && detour === 'none' && <p>{T('No recorded path avoids this. Ask the guard, or call the customer.')}</p>}
+            {warning.kind === 'closed' && detour === 'none' && others.map((o) => <button key={o.id} className="big" onClick={() => other(o.id)}>{T('Use the other trail from {gate}', { gate: o.gate })}</button>)}
           </section>
         ) : onDetour && !g?.arrived ? (
-          <section className="nav-note" role="status"><b>{t('Detour on recorded paths: {m}', { m: metresText(detour.length) })}</b></section>
+          <section className="nav-note" role="status"><b>{T('Detour on recorded paths: {m}', { m: metresText(detour.length) })}</b></section>
         ) : null}
-        {notStarted && toGate > 40 && <button className="big" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>{t('Ride to the gate with Google Maps')}</button>}
-        {g?.arrived && <button className="big go" onClick={finish}>{t("I'm at the entrance")}</button>}
-        {way?.streets && <p className="nav-credit">{t('Walking route')}: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">FOSSGIS</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">{t('Fix the map')}</a></p>}
+        {notStarted && toGate > 40 && <button className="big" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>{T('Ride to the gate with Google Maps')}</button>}
+        {g?.arrived && <button className="big go" onClick={finish}>{T("I'm at the entrance")}</button>}
+        {way?.streets && <p className="nav-credit">{T('Walking route')}: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">FOSSGIS</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">{T('Fix the map')}</a></p>}
       </div>
 
-      {reporting && <Sheet title={t('Report a problem here')} onClose={() => setReporting(false)}>
-        <p className="muted small">{t('Only about the path. Never a home or a person.')}</p>
+      {reporting && <Sheet title={T('Report a problem here')} onClose={() => setReporting(false)}>
+        <p className="muted small">{T('Only about the path. Never a home or a person.')}</p>
         {Object.entries(CHOICES).map(([kind, list]) => (
-          <div key={kind} className="choice-group"><span className="muted small">{kind === 'closed' ? t('The path is closed') : t('Hazard on the path')}</span>
-            <div className="chips">{list.map(([k, text]) => <button key={k} className="chip" onClick={() => report(kind, k)}>{t(text)}</button>)}</div>
+          <div key={kind} className="choice-group"><span className="muted small">{kind === 'closed' ? T('The path is closed') : T('Hazard on the path')}</span>
+            <div className="chips">{list.map(([k, text]) => <button key={k} className="chip" onClick={() => report(kind, k)}>{T(text)}</button>)}</div>
           </div>
         ))}
-        <button className="big" onClick={() => setReporting(false)}>{t('Cancel')}</button>
+        <button className="big" onClick={() => setReporting(false)}>{T('Cancel')}</button>
       </Sheet>}
-      {asking && <Sheet title={t('Stop following?')} onClose={() => setAsking(false)}>
-        <div className="row"><button className="big" onClick={() => setAsking(false)}>{t('Keep going')}</button><button className="big stop" onClick={back}>{t('Stop')}</button></div>
+      {asking && <Sheet title={T('Stop following?')} onClose={() => setAsking(false)}>
+        <div className="row"><button className="big" onClick={() => setAsking(false)}>{T('Keep going')}</button><button className="big stop" onClick={back}>{T('Stop')}</button></div>
       </Sheet>}
     </main>
   );
@@ -250,5 +250,5 @@ function Sheet({ title, onClose, children }) {
 /** GPS accuracy in a few characters. */
 function GpsChip({ live }) {
   const { fix, fresh, state, age } = live;
-  return <span className={`gps-chip gps-${state}`} role="status"><i aria-hidden="true" />{fix?.mock ? t('Fake GPS is on') : fresh ? `GPS ±${Math.round(fix.acc)} m` : fix ? t('No GPS for {s} s', { s: age }) : t('Waiting for GPS…')}</span>;
+  return <span className={`gps-chip gps-${state}`} role="status"><i aria-hidden="true" />{fix?.mock ? T('Fake GPS is on') : fresh ? `GPS ±${Math.round(fix.acc)} m` : fix ? T('No GPS for {s} s', { s: age }) : T('Waiting for GPS…')}</span>;
 }

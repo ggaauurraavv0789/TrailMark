@@ -1,5 +1,6 @@
 // TRAILMARK brand, drawn as SVG so the splash can animate each part. Colours: forest green and road gold.
-export const FOREST = '#14432E', GOLD = '#F5B800';
+// On the dark theme the green parts turn pale, so they stay visible. --logo and --logo-in are set in styles.css.
+const FOREST = 'var(--logo)', INNER = 'var(--logo-in)', GOLD = '#F5B800';
 
 /** The house, road and rider. Parts have class names so the splash can move them. */
 export function HouseMark({ className = '', title }) {
@@ -12,7 +13,7 @@ export function HouseMark({ className = '', title }) {
         <rect x="170" y="26" width="15" height="30" rx="2" fill={FOREST} />
         <path d="M58 88 L140 24 L222 88" fill="none" stroke={FOREST} strokeWidth="13" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M84 92 L140 48 L196 92 V152 H84 Z" fill={FOREST} />
-        <g className="m-window"><rect x="96" y="98" width="28" height="26" rx="2" fill={GOLD} /><path d="M110 98 V124 M96 111 H124" stroke={FOREST} strokeWidth="3.5" /></g>
+        <g className="m-window"><rect x="96" y="98" width="28" height="26" rx="2" fill={GOLD} /><path d="M110 98 V124 M96 111 H124" stroke={INNER} strokeWidth="3.5" /></g>
         <rect className="m-door" x="138" y="82" width="50" height="70" rx="3" fill="url(#tm-door)" />
         <rect x="132" y="150" width="62" height="7" rx="2" fill={FOREST} />
         <circle cx="72" cy="140" r="11" fill={FOREST} /><circle cx="62" cy="146" r="8" fill={FOREST} /><circle cx="207" cy="146" r="8" fill={FOREST} />
@@ -28,10 +29,10 @@ export function HouseMark({ className = '', title }) {
         <rect x="-7" y="-50" width="14" height="28" rx="5" fill={FOREST} />
         <circle cx="1" cy="-58" r="6.5" fill={FOREST} />
         <path d="M-5 -62 Q1 -70 8 -62 L12 -61" fill={FOREST} stroke={FOREST} strokeWidth="3" strokeLinecap="round" />
-        <rect x="-1" y="-39" width="12" height="10" rx="1.5" fill="#C98F00" stroke={FOREST} strokeWidth="1.5" />
+        <rect x="-1" y="-39" width="12" height="10" rx="1.5" fill="#C98F00" stroke={INNER} strokeWidth="1.5" />
         <g className="m-arm"><path d="M4 -46 L13 -55 L17 -66" fill="none" stroke={FOREST} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></g>
       </g></g>
-      <g className="m-knock" stroke={FOREST} strokeWidth="2.5" strokeLinecap="round" fill="none">
+      <g className="m-knock" stroke={INNER} strokeWidth="2.5" strokeLinecap="round" fill="none">
         <path d="M178 78 l5 -4" /><path d="M180 86 l6 0" /><path d="M178 94 l5 4" />
       </g>
     </svg>

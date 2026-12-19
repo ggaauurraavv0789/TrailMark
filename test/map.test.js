@@ -67,7 +67,13 @@ test('the route is cut where the rider is: grey behind, gold ahead', () => {
 });
 
 test('the map needs no key, credits OpenStreetMap, and draws the route outline under the gold', () => {
-  expect(TILES).toMatch(/^https:/); expect(JSON.stringify(mapStyle)).not.toMatch(/key=|token=/);
-  expect(mapStyle.sources.osm.attribution).toMatch(/OpenMapTiles.*OpenStreetMap/);
-  const ids = routeLayers.map((x) => x.id); expect(ids.indexOf('left-edge')).toBeLessThan(ids.indexOf('left'));
+  expect(TILES).toMatch(/^https:/); expect(JSON.stringify(mapStyle('dark'))).not.toMatch(/key=|token=/);
+  expect(mapStyle().sources.osm.attribution).toMatch(/OpenMapTiles.*OpenStreetMap/);
+  const ids = routeLayers().map((x) => x.id); expect(ids.indexOf('left-edge')).toBeLessThan(ids.indexOf('left'));
+});
+
+test('the dark map has the same layers as the light one, in other colours, with the same gold route', () => {
+  const ids = (x) => x.map((l) => l.id), light = mapStyle('light').layers, dark = mapStyle('dark').layers;
+  expect(ids(dark)).toEqual(ids(light)); expect(JSON.stringify(dark)).not.toBe(JSON.stringify(light)); expect(JSON.stringify([light, dark])).not.toContain('undefined');
+  for (const t of ['light', 'dark']) expect(routeLayers(t).find((l) => l.id === 'left').paint['line-color']).toBe('#F5B800');
 });
