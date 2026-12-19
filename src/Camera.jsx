@@ -4,9 +4,11 @@ import { readText, toCanvas, toPhoto, warmUp } from './lib/ocr.js';
 import { checkSign, vote } from './lib/signs.js';
 import { get, set } from './lib/db.js';
 import { native, openSettings } from './lib/walk.js';
+import { useBack } from './lib/useBack.js';
 
 /** Says why the camera is needed before the phone asks for it, the first time only. */
 export function CameraReason({ title, onCancel, children }) {
+  useBack(onCancel);                         // Back closes the camera, not the screen behind it
   const [ok, setOk] = useState(null);       // null: looking, false: explain first
   useEffect(() => { get('cameraAsked', false).then(setOk).catch(() => setOk(true)); }, []);
   if (ok) return children;
