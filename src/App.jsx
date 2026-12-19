@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { onLang, getLang } from './lib/i18n.js';
 import Splash from './Splash.jsx';
+import QuickTour, { tourDone } from './components/QuickTour.jsx';
+import { ensureDemoTrail } from './lib/demo.js';
 import Home from './screens/Home.jsx';
 import GpsTest from './screens/GpsTest.jsx';
 import TrailDetails from './screens/TrailDetails.jsx';
@@ -20,10 +22,11 @@ export default function App() {
   const [intro, setIntro] = useState(true);
   const [, setLang] = useState(getLang);              // a new language redraws every screen
   useEffect(() => onLang(setLang), []);
-  return <>{intro && <Splash onDone={() => setIntro(false)} />}<Screens /></>;
+  return <>{intro && <Splash onDone={() => setIntro(false)} />}<Screens ready={!intro} /></>;
 }
 
-function Screens() {
+function Screens({ ready }) {
+  const [tour, setTour] = useState(() => !tourDone());   // after the splash on the first start
   const [at, setAt] = useState({ name: 'home' });
   const go = (name, id, extra) => setAt({ name, id, extra });
   const home = () => setAt({ name: 'home' });
@@ -40,6 +43,6 @@ function Screens() {
     case 'guard': return <Guard back={home} />;
     case 'view3d': return <View3D key={at.id} id={at.id} back={() => go('trail', at.id)} />;
     case 'trail': return <TrailDetails key={at.id} id={at.id} go={go} back={home} />;
-    default: return <Home go={go} />;
+    default: return <><Home go={go} quiet={tour} onTour={() => setTour(true)} />{ready && tour && <QuickTour onClose={() => setTour(false)} onSample={async () => go('trail', await ensureDemoTrail())} />}</>;
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { tap } from '../lib/device.js';
 import { T } from '../lib/i18n.js';
 import { BLOOD, indianMobile, ready, buildEmergencyPayload } from '../lib/crashGuard.js';
 import { phone, getSafety, saveSafety, getLog, clearLog, blocked } from '../lib/safety.js';
@@ -41,7 +42,7 @@ export default function Safety({ back }) {
         </div>
         {[['family', T('Family phone')], ['store', T('Store phone')]].map(([k, text]) => <label key={k} className="field">{text}<input type="tel" inputMode="tel" value={p[k]} maxLength={16} autoComplete="off" onChange={edit(k)} />{bad(k) && <span className="err">{T('Type a 10-digit Indian mobile number.')}</span>}</label>)}
         <p className="muted small" role="status">{msg || T('Saved on this phone only. It is never uploaded or shared with a trail.')}</p>
-        <button className="big go push" disabled={bad('family') || bad('store')} onClick={() => keep(s.on, T('Saved.'))}>{T('Save')}</button>
+        <button className="big go push" disabled={bad('family') || bad('store')} onClick={() => { tap(); keep(s.on, T('Saved.')); }}>{T('Save')}</button>
       </>}
       {tab === 'sms' && <>
         <p>{T('If you do not answer the countdown, the app sends your place by SMS to family and store, then calls family. Android asks you to allow both. Your SMS and call charges apply.')}</p>

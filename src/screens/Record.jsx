@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { tap } from '../lib/device.js';
 import { T, Tn, Tmade } from '../lib/i18n.js';
 import { draftOf, recFrom, goesOn, recSecs } from '../lib/draft.js';
 import { Track, simplify, realWalk } from '../lib/geo.js';
@@ -192,7 +193,7 @@ export default function Record({ back, done, draft = null }) {
           {tooShort && <p className="err">{T('The path is too short to save. Walk from the gate to the tower.')}</p>}
           {fakeGps && <p className="err">{T('A fake GPS app was on. This trail cannot be saved.')}</p>}
           {error && <p className="err" role="alert">{Tmade(error)}</p>}
-          <button className="big go" disabled={tooShort || fakeGps} onClick={save}>{T('Save trail')}</button>
+          <button className="big go" disabled={tooShort || fakeGps} onClick={() => { tap(); save(); }}>{T('Save trail')}</button>
           <p className="muted small">{T('It is saved as New. It becomes Checked when a second person follows it.')}</p>
           <button className="link" onClick={() => setStep('walk')}>{T('Keep walking')}</button>
           <button className="link danger" onClick={leave}>{T('Throw it away')}</button>

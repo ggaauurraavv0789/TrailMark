@@ -12,7 +12,8 @@ import { IconRecord, IconSignal, IconFile, IconMenu, IconSearch, IconUser, IconS
 
 let offered = false;   // the unfinished walk is offered once by itself each time the app opens
 
-export default function Home({ go }) {
+/** quiet: the quick tour is open, so nothing else pops up. */
+export default function Home({ go, quiet, onTour }) {
   const [trails, setTrails] = useState(null);
   const [msg, setMsg] = useState('');
   const [menu, setMenu] = useState(false);
@@ -49,7 +50,7 @@ export default function Home({ go }) {
         <span className="tc-top"><b>{T('Unfinished walk')}</b><span className="tag">{T('Not saved yet')}</span></span>
         <span className="tc-route"><span>{draft.names.gate}</span><i aria-hidden="true" /><span>{draft.names.tower}</span></span>
       </button>}
-      {draft && ask && <Sheet title={T('Continue or save your unfinished walk?')} onClose={() => setAsk(false)}>
+      {draft && ask && !quiet && <Sheet title={T('Continue or save your unfinished walk?')} onClose={() => setAsk(false)}>
         <p>{draft.names.gate} → {draft.names.tower}, {metresText(draftLength(draft))}. {T('The app closed before this recording was saved.')}</p>
         <button className="big go" onClick={() => resume('walk')}>{T('Continue the walk')}</button>
         <button className="big" onClick={() => resume('review')}>{T('Look at it and save')}</button>
@@ -78,7 +79,7 @@ export default function Home({ go }) {
         <button className="tool" onClick={() => go('account')}><IconUser /><span><b>{T('Account, points and checks')}</b><small>{T('Sign in to ask for checks and earn points')}</small></span><IconChevron /></button>
       </section>
       <p className="foot">Team Cyprus · iQOO Builders Cup 2026</p>
-      {menu && <Menu onClose={() => setMenu(false)} onSample={demo} go={go} />}
+      {menu && <Menu onClose={() => setMenu(false)} onSample={demo} onTour={onTour} go={go} />}
     </main>
   );
 }

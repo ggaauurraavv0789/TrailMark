@@ -708,6 +708,24 @@ export const HI = {
   'I have arrived': 'मैं पहुँच गया/गई',
   'Stand at the gate and record the way to the tower.': 'गेट पर खड़े होकर टावर तक का रास्ता रिकॉर्ड करें।',
   'What you type in the search goes to a free OpenStreetMap search service (Photon), with your rough area so near places come first. Your trail names are only searched on this phone.': 'खोज में आप जो लिखते हैं, वह एक मुफ़्त OpenStreetMap खोज सेवा (Photon) को जाता है। साथ में आपका मोटा-मोटा इलाका जाता है, ताकि पास की जगहें पहले आएँ। आपके रास्तों के नाम सिर्फ़ इसी फ़ोन पर खोजे जाते हैं।',
+  // Quick tour
+  'Quick tour': 'छोटी सैर',
+  'Replay quick tour': 'छोटी सैर फिर देखें',
+  '{n} of {all}': '{all} में से {n}',
+  'Skip': 'छोड़ें',
+  'Next': 'आगे',
+  'Start': 'शुरू करें',
+  'Try the sample walk': 'नमूना सैर आज़माएँ',
+  'Search any place or saved trail': 'कोई भी जगह या सेव रास्ता खोजें',
+  'Type a society, shop or landmark. Trails saved on this phone are found without internet.': 'सोसाइटी, दुकान या जानी-मानी जगह लिखें। इस फ़ोन में सेव रास्ते बिना इंटरनेट के मिलते हैं।',
+  'Road to tower in one app': 'सड़क से टावर तक, एक ही ऐप में',
+  'Ride to the right gate, then walk to the tower with photos on the way. The walk works offline.': 'सही गेट तक गाड़ी से जाएँ, फिर फ़ोटो देखते हुए टावर तक पैदल चलें। पैदल रास्ता बिना इंटरनेट के चलता है।',
+  'Gate rules, spoken aloud': 'गेट के नियम, बोलकर',
+  'Hear the lift and night rules before you park. Scan a notice board in one tap to add them.': 'गाड़ी खड़ी करने से पहले लिफ़्ट और रात के नियम सुनें। नियम जोड़ने के लिए एक टैप में नोटिस बोर्ड स्कैन करें।',
+  'Recorded once, checked by another rider': 'एक बार रिकॉर्ड, दूसरे राइडर से जाँच',
+  'When someone else walks the same trail, it is marked Checked. If you are signed in, your points unlock when the server confirms it.': 'जब कोई और उसी रास्ते पर चलता है, तो उस पर "जाँचा हुआ" लिखा जाता है। साइन इन होने पर, सर्वर के पक्का करते ही आपके पॉइंट खुल जाते हैं।',
+  'Optional ride safety': 'सफ़र की सुरक्षा, चाहें तो',
+  'Turn on the impact check-in from the menu. After a hard hit it asks if you are fine. It does not replace 112.': 'मेनू से टक्कर वाली जाँच चालू करें। ज़ोर का झटका लगने पर यह पूछती है कि आप ठीक हैं या नहीं। यह 112 की जगह नहीं लेती।',
 };
 
 /** Messages that arrive with the numbers already in them. Tmade() finds them by their shape. */
