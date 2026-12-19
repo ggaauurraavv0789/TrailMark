@@ -24,7 +24,7 @@ A part reaches 100% only after it works on a real Android phone. Passing tests o
 | 16 | Gate code | 50% | Guard screen with a 6-digit code that changes every 30 seconds; typed when recording starts and checked by the server; does not count from the maker's own gate or outside the recording time. Browser only; no guard has used it |
 | 17 | Nearby Wi-Fi | 30% | Router ids scanned at the gate and tower, stored only as scrambled values per trail. Can support a check, never fails one. Android scan builds but was never run on a phone |
 | 18 | 3D view | 55% | Tilted view of the society's recorded paths with plain tower blocks, offline, drag to turn. Tower size and height are not measured. Browser only |
-| 19 | Society rules: notice scan, Gate Brief, night rule, gate-to-tower time | 45% | A photo of a notice board is read on the phone and its rules are shown as chips to keep or remove. Rules are spoken once at the gate in English or Hindi, after the gate message and never over a turn. From the curfew hour until 5 am an amber card says to drop at the gate. Walking time from gate to tower is shown and kept on the phone. The sample walk has rules and a Day/Night switch. Tested with typed notices, one drawn notice read by the browser's reader, and pretend walks and rides. No real notice board, no phone. Rules travel in a shared file; the live server does not have the new column yet |
+| 19 | Society rules: notice scan, Gate Brief, night rule, gate-to-tower time | 45% | A photo of a notice board is read on the phone and its rules are shown as chips to keep or remove. Rules are spoken once at the gate in English or Hindi, after the gate message and never over a turn. From the curfew hour until 5 am an amber card says to drop at the gate. Walking time from gate to tower is shown and kept on the phone. The sample walk has rules and a Day/Night switch. Tested with typed notices, one drawn notice read by the browser's reader, and pretend walks and rides. No real notice board, no phone. Rules travel in a shared file and with an uploaded trail; on the live server this passed 7 checks with 2 temporary users, then deleted |
 
 Website: built separately by Gaurav.
 
@@ -33,8 +33,7 @@ Website: built separately by Gaurav.
 1. Kunal: walk one route 5 times with the GPS test (main APK) and send the copied result
 2. Kunal: follow the campus trail again with the new trailmark-full.apk: street map, walking at the road edge, turning back for 15 m, and once with mobile data off
 3. Gaurav: add the two GitHub variables (step 5 of `docs/server-setup.md`) and rebuild. Then Kunal: try sign-in and a server check on two phones
-4. Load `20261220000000_society_rules.sql` into the live Supabase project (step 2 of `docs/server-setup.md`), so rules travel with uploaded trails too
-5. Change limits in `src/lib/limits.js` after real walks, and write down why
+4. Change limits in `src/lib/limits.js` after real walks, and write down why
 
 Prototype round ends 20 December 2026.
 
