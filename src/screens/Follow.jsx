@@ -24,13 +24,14 @@ import Permission from '../Permission.jsx';
 import FollowMap from '../FollowMap.jsx';
 import { RuleChips, NightCard, DayNight, TimeBadge, useNight } from '../Rules.jsx';
 import { RideGuard } from '../CrashGuard.jsx';
+import { GpsChip } from '../GpsChip.jsx';
 import { ClipPlayer } from '../Clip.jsx';
 import { T, Tmade, getLang } from '../lib/i18n.js';
 import { instruction, rideInstruction } from '../lib/instruction.js';
 import { IconClose, IconTarget, IconWarn, IconVoice, IconMute, IconUp } from '../brand/Icons.jsx';
 
 /** Follow a trail on the map (or the offline one) from the gate to the tower. From further away it first guides the ride to the gate. */
-export default function Follow({ id, back, arrived, other }) {
+export default function Follow({ id, back, arrived, other, rideFirst }) {
   const [trail, setTrail] = useState(undefined);
   const [source, setSource] = useState(null);
   const [g, setG] = useState(null);             // latest Guide result
@@ -150,6 +151,9 @@ export default function Follow({ id, back, arrived, other }) {
     if (live.perm !== 'on' || !sample || !me || isRide || farOff || hold || moving.current) return;
     moving.current = true; live.go(); if (night) flash(T('Sample: the walk goes on, so you can see the path.'));
   }, [live.perm, sample, !me, isRide, farOff, hold]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Opened from the search with "Ride to the gate, then walk": the ride starts by itself, once.
+  const wantsRide = useRef(!!rideFirst);
+  useEffect(() => { if (!g || isRide || !wantsRide.current) return; wantsRide.current = false; if (farOff) startRide(); }, [g, isRide, farOff]); // eslint-disable-line react-hooks/exhaustive-deps
   // Following started at the gate, without a ride.
   useEffect(() => { if (g && !isRide && !farOff && !timer.current.from) trailStarts(); }, [g, isRide, farOff]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (g?.arrived) stopTimer(true).catch((e) => console.warn('time not saved', e)); }, [g?.arrived]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -316,7 +320,6 @@ export default function Follow({ id, back, arrived, other }) {
         {farOff && !isRide && g && <button className="big gold" onClick={startRide}>{T('Ride to the gate')}</button>}
         {!sample && !isRide && !farOff && notStarted && toGate > 40 && <button className="big" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>{T('Ride to the gate with Google Maps')}</button>}
         {g?.arrived && <button className="big go" onClick={finish}>{T("I'm at the entrance")}</button>}
-        {(way?.streets || onRoad) && <p className="nav-credit">{onRoad ? T('Road route') : T('Walking route')}: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">FOSSGIS</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">{T('Fix the map')}</a></p>}
       </div>
 
       {reporting && <Sheet title={T('Report a problem here')} onClose={() => setReporting(false)}>
@@ -334,10 +337,4 @@ export default function Follow({ id, back, arrived, other }) {
       </Sheet>}
     </main>
   );
-}
-
-/** GPS accuracy in a few characters. */
-function GpsChip({ live }) {
-  const { fix, fresh, state, age } = live;
-  return <span className={`gps-chip gps-${state}`} role="status"><i aria-hidden="true" />{fix?.mock ? T('Fake GPS is on') : fresh ? `GPS ±${Math.round(fix.acc)} m` : fix ? T('No GPS for {s} s', { s: age }) : T('Waiting for GPS…')}</span>;
 }
