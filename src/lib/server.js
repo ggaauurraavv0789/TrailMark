@@ -2,7 +2,7 @@
 // The anon key is the public one Supabase makes for apps; the row rules in supabase/migrations protect the data.
 // Secret keys (service role, AI model) live only on the server. File sharing works with or without the server.
 import { Capacitor } from '@capacitor/core';
-import { getMedia, putMedia, saveTrail, me } from './trails.js';
+import { getMedia, putMedia, saveTrail, getTrail, me, setAccount } from './trails.js';
 import { mergeReports } from './reports.js';
 import { LIMITS } from './limits.js';
 import { cleanRules } from './rules.js';
@@ -21,6 +21,8 @@ export async function sb() {
 async function connect() {
   const { createClient } = await import('@supabase/supabase-js');
   const c = createClient(URL_, KEY, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: !native } });
+  // Only a real sign-out forgets the account: without internet the session can look empty for a while.
+  c.auth.onAuthStateChange((event, s) => { if (s?.user) setAccount(s.user.id); else if (event === 'SIGNED_OUT') setAccount(null); });
   if (native) {
     const { App } = await import('@capacitor/app');
     App.addListener('appUrlOpen', async ({ url }) => {
@@ -99,6 +101,7 @@ export async function uploadTrail(t) {
   // A server without the rules column (PGRST204) still takes the trail, and the rider is told the rules stayed here.
   let sent = await send(row); const noRules = sent.error?.code === 'PGRST204' && /rules/.test(sent.error.message);
   if (noRules) { const { rules: _, ...rest } = row; sent = await send(rest); }
+  if (sent.error?.code === '23505') throw new Error('Someone else already shared this trail');   // the server does not show us other people's trails
   must(sent);
   for (const id of [...row.stops.map((s) => s.photo), ...row.inside.map((x) => x.media)].filter(Boolean)) {
     const data = await getMedia(id); if (!data) continue;
@@ -109,10 +112,36 @@ export async function uploadTrail(t) {
   return noRules && row.rules ? { ...r, rulesLeft: true } : r;
 }
 
+/** Asks the server again for a second person, when nobody was free or the last check failed or ran out of time. */
+export const askChecker = (trailId) => call('assign-checker', { trail_id: trailId });
+
+/** How the check of a trail you uploaded stands: 'new' (nobody has it), 'checking' or 'checked'. Null when it is not yours or not there. */
+export async function trailStatus(trailId) {
+  const c = await sb(), u = await user(); if (!u) return null;
+  const t = must(await c.from('trails').select('owner, status, check_assignments(state, expires_at)').eq('id', trailId).eq('owner', u.id).maybeSingle());
+  if (!t) return null;
+  const late = (t.check_assignments || []).some((a) => a.state === 'open' && new Date(a.expires_at) < new Date());
+  return t.status === 'checking' && late ? 'new' : t.status;
+}
+
+/** Trails you uploaded, newest first, without their paths. */
+export async function myTrails() {
+  const c = await sb(), u = await user(); if (!u) return [];
+  return must(await c.from('trails').select('id, place, gate, tower, status, created_at').eq('owner', u.id).order('created_at', { ascending: false }));
+}
+/** Copies one of your uploaded trails to this phone. A copy already here is left alone. */
+export async function downloadMine(id) {
+  const here = await getTrail(id); if (here) return here;
+  const c = await sb(), u = await user(); if (!u) throw new Error('Sign in first');
+  const row = must(await c.from('trails').select('*').eq('id', id).eq('owner', u.id).maybeSingle());
+  if (!row) throw new Error('Trail not found');
+  return downloadTrail(row);
+}
+
 /** Checks the server gave you: open assignments with their trails. */
 export async function myChecks() {
   const c = await sb(), u = await user(); if (!u) return [];
-  return must(await c.from('check_assignments').select('id, state, expires_at, trail:trails(*)').eq('checker', u.id).eq('state', 'open'));
+  return must(await c.from('check_assignments').select('id, state, expires_at, trail:trails(*)').eq('checker', u.id).eq('state', 'open')).filter((a) => a.trail);
 }
 
 /** Saves a server trail on this phone so it can be followed offline. */
@@ -121,7 +150,7 @@ export async function downloadTrail(row, assignmentId = null) {
   for (const s of row.stops || []) if (s.photo) await getOrFetch(c, row.id, s.photo, false);
   for (const x of row.inside || []) if (x.media) await getOrFetch(c, row.id, x.media, x.kind === 'clip');
   const t = { id: row.id, place: row.place, gate: row.gate, tower: row.tower, line: row.line, stops: row.stops, inside: row.inside, rules: cleanRules(row.rules),
-    createdBy: row.owner === u?.id ? await me() : row.owner, createdAt: Date.parse(row.created_at) || Date.now(), checks: [], wifi: row.proof?.wifi ?? null, fromServer: true, checkAssignment: assignmentId };
+    createdBy: row.owner === u?.id ? await me() : row.owner, makerAccount: row.owner, ...(row.owner === u?.id && { onServer: true, serverStatus: row.status }), createdAt: Date.parse(row.created_at) || Date.now(), checks: [], wifi: row.proof?.wifi ?? null, fromServer: true, checkAssignment: assignmentId };
   return saveTrail(t);
 }
 async function getOrFetch(c, trailId, id, isClip) {

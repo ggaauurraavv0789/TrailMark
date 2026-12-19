@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track, Guide, Line, metres } from '../lib/geo.js';
-import { getTrail, getMedia, saveTrail, listTrails, me as myId } from '../lib/trails.js';
+import { getTrail, getMedia, saveTrail, listTrails, me as myId, account } from '../lib/trails.js';
 import { CHOICES, makeReport, answer, ahead, label, status } from '../lib/reports.js';
 import { LIMITS } from '../lib/limits.js';
 import { findRoute } from '../lib/route.js';
@@ -179,7 +179,7 @@ export default function Follow({ id, back, arrived, other }) {
   async function finish() {
     const [g0, t0] = await Promise.all([wifiGate.current || [], scanWifi(source)]);
     const wifi = { gate: await scramble(g0, trail.id), tower: await scramble(t0, trail.id) };
-    const r = secondPersonCheck(trail, await myId(), raw.current, walked(), Date.now(), { pretend: source === 'demo', wifi });
+    const r = secondPersonCheck(trail, await myId(), raw.current, walked(), Date.now(), { pretend: source === 'demo', wifi, account: await account() });
     let next = r.counted && !detour?.points ? addCheck(trail, r.check) : trail;
     // A check the server gave you: the server reruns it and settles the points.
     if (serverReady && trail.checkAssignment && source !== 'demo' && !detour?.points) {

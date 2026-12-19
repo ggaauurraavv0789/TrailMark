@@ -2,7 +2,7 @@ import { expect, test, beforeEach } from 'vitest';
 import { secondPersonCheck, addCheck, mergeChecks, fromGate } from '../src/lib/checks.js';
 import { isChecked } from '../src/lib/format.js';
 import { fakeWalk, demoLine } from '../src/lib/sim.js';
-import { useStore, saveTrail, getTrail, saveMedia, getMedia, listTrails } from '../src/lib/trails.js';
+import { useStore, me, account, setAccount, withMaker, saveTrail, getTrail, saveMedia, getMedia, listTrails } from '../src/lib/trails.js';
 import { exportTrail, importTrail } from '../src/lib/share.js';
 
 const trail = { id: 't', place: 'Green Park', gate: 'Gate 2', tower: 'Tower B', line: demoLine, stops: [], inside: [], createdBy: 'maker', createdAt: 1, checks: [] };
@@ -84,4 +84,26 @@ test('rules travel in the file, the walking time stays on the phone', async () =
 
 test('refuses files that are not trails', async () => {
   await expect(importTrail({ hello: 1 })).rejects.toThrow(/not a TRAILMARK/);
+});
+
+test('the maker is recognised by phone id or by account, also on a second phone', () => {
+  const mine = { ...trail, makerAccount: 'acc-1' }, go = (t, by, account) => secondPersonCheck(t, by, walk, steps, 1, { account });
+  expect(go(mine, 'new-phone', 'acc-1')).toEqual({ counted: false, reason: 'own' });
+  expect(go(mine, 'maker', 'acc-2').counted).toBe(false);                       // same phone, another account
+  expect(go({ ...trail, createdBy: 'acc-1' }, 'new-phone', 'acc-1').counted).toBe(false);   // a downloaded trail names the account
+  const other = go(mine, 'rider2', 'acc-2'); expect(other.check).toMatchObject({ ok: true, account: 'acc-2' });
+  expect(isChecked(addCheck(mine, other.check))).toBe(true);
+  // Walked on a second phone before the maker's account was in the file: not counted once the copies meet.
+  const c = go(trail, 'new-phone', 'acc-1').check;
+  expect(isChecked({ ...mine, checks: mergeChecks([], [c]) })).toBe(false); expect(addCheck(mine, c).checks).toEqual([]);
+  expect(isChecked({ ...trail, serverStatus: 'checked' })).toBe(true); expect(isChecked({ ...trail, serverStatus: 'checking' })).toBe(false);
+});
+
+test('a shared file carries the maker account, so their other phone cannot check it', async () => {
+  const m = new Map(), kv = { get: async (k, d) => (m.has(k) ? m.get(k) : d), set: async (k, v) => { m.set(k, v); }, del: async (k) => { m.delete(k); } }; useStore(kv);
+  await setAccount('acc-1'); await saveTrail({ ...trail, createdBy: await me() });
+  const file = await exportTrail('t'); expect(file.trail.makerAccount).toBe('acc-1');
+  m.clear(); const t = await importTrail(file); await setAccount('acc-1');
+  expect(secondPersonCheck(t, await me(), walk, steps, 1, { account: await account() })).toEqual({ counted: false, reason: 'own' });
+  expect((await withMaker({ ...trail, createdBy: 'someone' })).makerAccount).toBeUndefined();      // never put your account on another person's trail
 });

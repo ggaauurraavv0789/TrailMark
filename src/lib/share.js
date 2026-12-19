@@ -1,5 +1,5 @@
 // Sharing trails as a file, until there is a server. Photos and clips travel inside the file.
-import { getTrail, getMedia, saveTrail, mediaIds, putMedia } from './trails.js';
+import { getTrail, getMedia, saveTrail, mediaIds, putMedia, withMaker } from './trails.js';
 import { mergeChecks } from './checks.js';
 import { mergeReports } from './reports.js';
 import { mergeFeedback } from './feedback.js';
@@ -21,7 +21,7 @@ function fromDataUrl(s) {
 
 /** Everything needed to follow the trail on another phone. The maker's raw GPS stays on this phone. */
 export async function exportTrail(id) {
-  const t = await getTrail(id); if (!t) throw new Error('Trail not found');
+  const t = await withMaker(await getTrail(id)); if (!t) throw new Error('Trail not found');
   const media = {};
   for (const m of mediaIds(t)) media[m] = await toDataUrl(await getMedia(m));
   const { proof, lastDurationSec, lastDurationDone, ...rest } = t;   // how long this rider took is theirs

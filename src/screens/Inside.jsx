@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { T, Tmade } from '../lib/i18n.js';
-import { getTrail, getMedia, saveTrail, me } from '../lib/trails.js';
+import { getTrail, getMedia, saveTrail, me, account } from '../lib/trails.js';
+import { isOwn } from '../lib/checks.js';
 import { FEEDBACK, addFeedback } from '../lib/feedback.js';
 import { CHOICES, makeReport } from '../lib/reports.js';
 import { reportsOnline, sendReport } from '../lib/server.js';
@@ -29,7 +30,8 @@ export default function Inside({ id, back, done, pretend = false, fixes = [] }) 
   const [said, setSaid] = useState(null);         // feedback given: 'easy', 'wrong-gate', 'closed'
   const [closedWhy, setClosedWhy] = useState(null);
   const [sendNote, setSendNote] = useState('');
-  useEffect(() => { me().then(setWho); }, []);
+  const [acct, setAcct] = useState(null);
+  useEffect(() => { me().then(setWho); account().then(setAcct); }, []);
   useEffect(() => { getTrail(id).then(async (x) => { setT(x); const m = {}; for (const i of x?.inside || []) m[i.id] = await getMedia(i.media); setMedia(m); }); }, [id]);
   if (t === undefined) return <main className="screen"><p className="muted">{T('Loading…')}</p></main>;
   async function give(value) {
@@ -53,7 +55,7 @@ export default function Inside({ id, back, done, pretend = false, fixes = [] }) 
   return (
     <main className="screen">
       <header className="bar"><button className="link" onClick={back}>← {T('Back')}</button><h1>{T('At {tower}', { tower: t.tower })}</h1>{t.demo && <span className="badge">{T('DEMO')}</span>}</header>
-      <CheckNote t={t} who={who} />
+      <CheckNote t={t} who={who} acct={acct} />
       <p className="muted">{T('GPS is weak inside, so the map stops here. Use the clip and photos to find the lift.')}</p>
       {inside.length === 0 && <p>{T('No clip or lift photo was saved for this tower yet.')}</p>}
       {inside.map((x) => (
@@ -90,9 +92,9 @@ export default function Inside({ id, back, done, pretend = false, fixes = [] }) 
 }
 
 /** What this walk meant for the second-person check. */
-function CheckNote({ t, who }) {
+function CheckNote({ t, who, acct }) {
   if (!who || t.demo) return null;
-  if (t.createdBy === who) return <p className="sign-result">{T('You made this trail, so your own walk cannot check it. Share it with another rider.')}</p>;
+  if (isOwn(t, who, acct)) return <p className="sign-result"><b>{T("Your own walk, doesn't count as a check")}</b><br />{T('Share the trail with another rider, so they can check it.')}</p>;
   if (t.serverCheck) return t.serverCheck.error
     ? <p className="sign-result sign-unsure">{T('Your walk could not be sent to the server: {why}. Try again with internet.', { why: Tmade(t.serverCheck.error) })}</p>
     : <p className={`sign-result ${t.serverCheck.ok ? 'sign-right' : 'sign-unsure'}`}>{t.serverCheck.ok ? T('The server checked your walk: passed. Points are released.') : T('The server checked your walk: it did not match the trail.')}</p>;

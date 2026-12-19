@@ -4,17 +4,19 @@ import { expect, test, vi, beforeAll } from 'vitest';
 const calls = [];
 let onServer = null; // what the fake server holds for a trail id
 let noRulesColumn = false; // a server from before the rules were added
+let mineRows = null; // what a list of my own trails answers
+let duplicate = false; // the id is taken by a trail we may not see
 let refuse = null;   // a server function that answers with an error
 const reportRows = [{ id: 'report-c1', kind: 'closed', what: 'blocked', at_m: 30, pos: { lat: 1, lng: 2 }, by: 'u1', created_at: '2026-12-19T10:00:00Z', report_answers: [{ by: 'u2', yes: true, at: '2026-12-19T10:05:00Z' }, { by: 'u3', yes: false, at: '2026-12-19T10:06:00Z' }] }];
 const result = (data) => ({ data, error: null });
 const chain = (table) => {
   const q = { table, filters: [] };
   const api = {
-    select: () => api, eq: (k, v) => { q.filters.push([k, v]); return api; },
+    select: () => api, eq: (k, v) => { q.filters.push([k, v]); return api; }, order: () => api,
     maybeSingle: async () => result(table === 'trails' ? onServer : { id: 'me' }), single: async () => result({ released: 15, locked: 10 }),
-    insert: (row) => { calls.push(['insert', table, row]); if (noRulesColumn && 'rules' in row) return { then: (f) => f({ data: null, error: { code: 'PGRST204', message: "Could not find the 'rules' column of 'trails' in the schema cache" } }) }; return { select: () => ({ single: async () => result(row) }), then: (f) => f(result(null)) }; },
+    insert: (row) => { calls.push(['insert', table, row]); if (duplicate) return { then: (f) => f({ data: null, error: { code: '23505', message: 'duplicate key' } }) }; if (noRulesColumn && 'rules' in row) return { then: (f) => f({ data: null, error: { code: 'PGRST204', message: "Could not find the 'rules' column of 'trails' in the schema cache" } }) }; return { select: () => ({ single: async () => result(row) }), then: (f) => f(result(null)) }; },
     update: (row) => { calls.push(['update', table, row]); return api; },
-    then: (f) => f(result(table === 'reports' ? reportRows : [{ id: 'a1', state: 'open', trail: { id: 't1' } }])),
+    then: (f) => f(result(table === 'reports' ? reportRows : table === 'trails' && mineRows ? mineRows : [{ id: 'a1', state: 'open', trail: { id: 't1' } }])),
   };
   return api;
 };
@@ -113,4 +115,26 @@ test('the clip check is a server call; the app never holds the AI key', async ()
   const fs = await import('node:fs');
   const app = ['server.js', 'trails.js', 'share.js'].map((f) => fs.readFileSync(new URL('../src/lib/' + f, import.meta.url), 'utf8')).join('');
   expect(app).not.toMatch(/GEMINI_API_KEY|generativelanguage/);
+});
+
+test('how a check stands: waiting, done, or free to ask again', async () => {
+  const late = new Date(Date.now() - 1000).toISOString(), soon = new Date(Date.now() + 1e6).toISOString(), at = async (status, a = []) => { onServer = { owner: 'u1', status, check_assignments: a }; return server.trailStatus('trail-c001'); };
+  expect(await at('new')).toBe('new'); expect(await at('checked')).toBe('checked');
+  expect(await at('checking', [{ state: 'open', expires_at: soon }])).toBe('checking');
+  expect(await at('checking', [{ state: 'open', expires_at: late }])).toBe('new');      // ran out of time
+  onServer = null; expect(await server.trailStatus('trail-c001')).toBe(null);
+  await server.askChecker('trail-c001'); expect(calls.at(-1)).toEqual(['invoke', 'assign-checker', { trail_id: 'trail-c001' }]);
+});
+
+test('your own uploaded trail comes back as yours, and never over a copy already on the phone', async () => {
+  const row = { id: 'trail-c020', owner: 'u1', place: 'Green Park', gate: 'Gate 2', tower: 'Tower B', line: [{ lat: 1, lng: 2 }, { lat: 1, lng: 3 }], stops: [], inside: [], status: 'checked', created_at: '2026-12-20T10:00:00Z' };
+  mineRows = [{ id: row.id }]; expect(await server.myTrails()).toEqual([{ id: row.id }]); mineRows = null;
+  onServer = row; const t = await server.downloadMine(row.id);
+  expect(t).toMatchObject({ createdBy: await trails.me(), makerAccount: 'u1', onServer: true, serverStatus: 'checked' });
+  await trails.saveTrail({ ...t, tower: 'Tower B, my note' }); expect((await server.downloadMine(row.id)).tower).toBe('Tower B, my note');
+  onServer = null; await expect(server.downloadMine('trail-none')).rejects.toThrow('Trail not found');
+});
+
+test('an id taken by a trail we cannot see gives a clear message', async () => {
+  duplicate = true; await expect(server.uploadTrail({ id: 'trail-c030', place: 'a', gate: 'b', tower: 'c', line: [{ lat: 1, lng: 2 }, { lat: 1, lng: 3 }] })).rejects.toThrow('Someone else already shared this trail'); duplicate = false;
 });
