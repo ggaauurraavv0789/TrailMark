@@ -46,21 +46,34 @@ The app signs in through the phone's browser, so no Android client or SHA-1 is n
 
 ## 4. Add the Gemini key (AI clip check)
 
-1. Go to aistudio.google.com, sign in, and click **Get API key → Create API key**.
-2. In the Supabase dashboard: **Edge Functions → Secrets → Add new secret**.
-   Name: `GEMINI_API_KEY`. Value: the key. Save.
+The clip check asks Gemini 3.8 Flash through OpenRouter, so the key is an OpenRouter key.
+
+1. Go to openrouter.ai, sign in and add a little credit. The check does not work without credit.
+2. Open **Keys → Create key**. Name: `trailmark`. Set a small credit limit on the key, so a mistake cannot cost much.
+3. In the Supabase dashboard: **Edge Functions → Secrets → Add new secret**.
+   Name: `GEMINI_API_KEY`. Value: the OpenRouter key. Save.
+4. If you deployed the functions before this change, run `supabase functions deploy clip-check` again.
 
 That is the only place the key lives. The app never sees it.
 
-Optional secrets, only if the clip check reports an error:
+The clip is sent to OpenRouter, which passes it to Google. Look at openrouter.ai/settings/privacy and choose what they may keep.
+
+Optional secrets:
+- `GEMINI_PROVIDER` = `openrouter` (used when it is not set) or `google`.
+- `GEMINI_MODEL` = another model name. OpenRouter names start with the company, for example `google/gemini-3.8-flash`. The model must accept video.
+
+### Using Google directly instead
+
+1. Go to aistudio.google.com, sign in, and click **Get API key → Create API key**.
+2. Set `GEMINI_PROVIDER` = `google`, and put the Google key in `GEMINI_API_KEY`.
+3. If you set `GEMINI_MODEL`, use Google's name without `google/`, for example `gemini-3.8-flash`.
+
+These work only with `google`, and are ignored with OpenRouter:
 - `GEMINI_THINKING_LEVEL` = `LOW` (the code sends `low`; some Google pages write it in capitals).
-- `GEMINI_MODEL` = another model name, if Google renames the model.
+- `GEMINI_BASE_URL` = another address up to `/models`, for a provider that accepts Gemini's own `generateContent` request, for example `https://provider.example/v1beta`. If the address has the model name in the middle, write the whole address with `{model}` where the name goes. It must start with `https://`.
+- `GEMINI_AUTH` = `bearer` if that provider wants the key as `Authorization: Bearer`. Leave it out for the Google style (`x-goog-api-key`).
 
-If your key comes from another provider instead of Google AI Studio, add these secrets too (the provider must accept Gemini's own request format, `generateContent`):
-- `GEMINI_BASE_URL` = the provider's address up to `/models`, for example `https://provider.example/v1beta`. If their address has the model name in the middle, write the whole address with `{model}` where the name goes. It must start with `https://`.
-- `GEMINI_AUTH` = `bearer` if the provider wants the key as `Authorization: Bearer`. Leave it out for the Google style (`x-goog-api-key`).
-
-If these settings are wrong, the app says the AI check settings are not valid, and the key is not sent anywhere.
+If `GEMINI_PROVIDER` or the settings for Google are wrong, the app says the AI check settings are not valid, and the key is not sent anywhere.
 
 Each person can ask for at most 20 clip checks a day. The answer is advice only (yes, no or not sure).
 
@@ -93,7 +106,8 @@ A first test with two phones and two Google accounts:
 
 - Sign-in opens the browser but never comes back: check the redirect URL in step 3.6.
 - "Not set up" still shows: the variables in step 5 were added after the build. Rebuild.
-- Clip check says it is not available: the `GEMINI_API_KEY` secret is missing.
+- Clip check says it is not set up yet: the `GEMINI_API_KEY` secret is missing.
+- Clip check always says the AI could not be reached: look at the `clip-check` logs. `openrouter 401` means a wrong key, `openrouter 402` means no credit left, `openrouter 400` or `404` usually means a wrong model name, and a timeout means no answer within 20 seconds.
 - Function errors: Supabase dashboard → **Edge Functions → (function) → Logs**.
 
-To stop everything later: pause or delete the project in Supabase, and delete the API key in Google AI Studio.
+To stop everything later: pause or delete the project in Supabase, and delete the API key at OpenRouter (or in Google AI Studio).

@@ -161,7 +161,7 @@ SQL functions only the server may run: `pick_checker` (never the owner, prefers 
 | `gate-register`, `gate-verify` | Make a gate secret; check the code typed when recording started (not from the maker's own gate, only within the recording) |
 | `report-add` | A report with the rider's last GPS readings, which must be recent, accurate, not from a fake GPS app and within 40 m of the path. The server works out the place from the distance along the path. 20 a day |
 | `report-answer` | Someone else says still there or gone. Their last readings must be within 25 m of the place in the last 2 minutes (`nearby.js`) |
-| `clip-check` | Sends the tower clip to Gemini 3.8 Flash with low thinking. Answers yes, no or not sure. Advice only, saved for the owner, 20 a day per person. The key is a server secret. `GEMINI_BASE_URL` and `GEMINI_AUTH` let another provider of the same request format be used |
+| `clip-check` | Sends the tower clip to Gemini 3.8 Flash with low thinking, through OpenRouter as base64 video (`GEMINI_PROVIDER=google` asks Google directly). Waits at most 20 seconds; a failed call is "not sure" and is not saved. Answers yes, no or not sure. Advice only, saved for the owner, 20 a day per person. The key is a server secret. With `google`, `GEMINI_BASE_URL` and `GEMINI_AUTH` can point to another provider of the same request format |
 
 Shared code (`geo.js`, `limits.js`, `gatecode.js`, `privacy.js`, `checks.js`, `wifi.js`, `reportrules.js`, `nearby.js`) is copied into `supabase/functions/_shared/` by `npm run sync:server`; a test fails if the copies differ. Tests run every migration in order in PGlite (Postgres in memory) with fake users, and the functions with fake keys.
 

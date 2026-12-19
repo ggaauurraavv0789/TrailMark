@@ -21,50 +21,78 @@ async function toBase64(blob) {
   return btoa(s);
 }
 
-export const DEFAULT_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+export const GOOGLE_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+export const TIMEOUT_MS = 20_000;
 
 /**
- * Where to send the request, from server settings (never from the app):
+ * Where and how to ask, from server settings (never from the app). Throws if they are not valid, before anything is sent.
+ * GEMINI_PROVIDER  "openrouter" (default) or "google".
+ * GEMINI_MODEL     another model name, written the way that provider writes it.
+ * Only with "google":
  * GEMINI_BASE_URL  the address up to /models, or a full address containing {model}. Must be https. Default: Google AI Studio.
  * GEMINI_AUTH      how the key is sent: "x-goog-api-key" (default) or "bearer" (Authorization: Bearer <key>).
- * The provider must accept Gemini's generateContent request and answer in the same form.
+ * GEMINI_THINKING_LEVEL  default "low".
  */
-export function geminiTarget(env, model) {
-  const base = (env.get('GEMINI_BASE_URL') || DEFAULT_BASE).trim().replace(/\/+$/, '');
+export function geminiTarget(env) {
+  const provider = (env.get('GEMINI_PROVIDER') || 'openrouter').trim().toLowerCase(), key = env.get('GEMINI_API_KEY');
+  if (provider === 'openrouter') return { provider, model: env.get('GEMINI_MODEL') || 'google/gemini-3.8-flash', url: OPENROUTER_URL, headers: { Authorization: `Bearer ${key}` } };
+  if (provider !== 'google') throw new Error('GEMINI_PROVIDER must be openrouter or google');
+  const model = env.get('GEMINI_MODEL') || 'gemini-3.8-flash';
+  const base = (env.get('GEMINI_BASE_URL') || GOOGLE_BASE).trim().replace(/\/+$/, '');
   let url;
   try { url = new URL(base.includes('{model}') ? base.replaceAll('{model}', encodeURIComponent(model)) : `${base}/models/${encodeURIComponent(model)}:generateContent`); } catch { throw new Error('GEMINI_BASE_URL is not a valid address'); }
   if (url.protocol !== 'https:') throw new Error('GEMINI_BASE_URL must start with https://');
-  const auth = (env.get('GEMINI_AUTH') || 'x-goog-api-key').toLowerCase(), key = env.get('GEMINI_API_KEY');
+  const auth = (env.get('GEMINI_AUTH') || 'x-goog-api-key').toLowerCase();
   if (!['x-goog-api-key', 'bearer'].includes(auth)) throw new Error('GEMINI_AUTH must be x-goog-api-key or bearer');
-  return { url: url.toString(), headers: auth === 'bearer' ? { Authorization: `Bearer ${key}` } : { 'x-goog-api-key': key } };
+  return { provider, model, url: url.toString(), headers: auth === 'bearer' ? { Authorization: `Bearer ${key}` } : { 'x-goog-api-key': key } };
 }
 
-/** Calls Gemini. Returns { answer, reason }, with anything unexpected turned into not_sure. */
-export async function askGemini({ blob, trail, env, fetchFn = fetch }) {
-  const model = env.get('GEMINI_MODEL') || 'gemini-3.8-flash';
-  const thinking = env.get('GEMINI_THINKING_LEVEL') || 'low';
-  const target = geminiTarget(env, model);
-  const res = await fetchFn(target.url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...target.headers },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: blob.type || 'video/webm', data: await toBase64(blob) } }, { text: prompt(trail) }] }],
-      generationConfig: {
-        thinkingConfig: { thinkingLevel: thinking },
-        responseMimeType: 'application/json',
-        responseSchema: { type: 'OBJECT', properties: { answer: { type: 'STRING', enum: ANSWERS }, reason: { type: 'STRING' } }, required: ['answer'] },
-      },
-    }),
-  });
-  if (!res.ok) throw new Error(`Gemini ${res.status}`);
-  const data = await res.json();
-  let out = {}; try { out = JSON.parse(data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '{}'); } catch { /* not JSON */ }
+/** OpenRouter: chat messages, with the clip as a base64 data URL. */
+const openrouter = {
+  body: ({ model, type, data, text }) => ({
+    model,
+    messages: [{ role: 'user', content: [{ type: 'text', text }, { type: 'video_url', video_url: { url: `data:${type.split(';')[0]};base64,${data}` } }] }],
+    reasoning: { effort: 'low' },
+    max_tokens: 4000,                           // thinking and answer together
+    provider: { order: ['google-vertex'] },     // their docs list base64 video for Gemini on Vertex; others are only a fallback
+    response_format: { type: 'json_schema', json_schema: { name: 'clip_advice', strict: true, schema: { type: 'object', properties: { answer: { type: 'string', enum: ANSWERS }, reason: { type: 'string' } }, required: ['answer', 'reason'], additionalProperties: false } } },
+  }),
+  text(data) {
+    const c = data?.choices?.[0], err = data?.error || c?.error;
+    if (err) throw new Error(`openrouter error ${err.code ?? ''}`);          // can arrive with status 200
+    if (!c?.message?.content) throw new Error(`openrouter sent no answer (${c?.finish_reason ?? 'empty'})`);
+    return c.message.content;
+  },
+};
+
+/** Google's own generateContent request. */
+const google = {
+  body: ({ type, data, text, env }) => ({
+    contents: [{ role: 'user', parts: [{ inline_data: { mime_type: type, data } }, { text }] }],
+    generationConfig: {
+      thinkingConfig: { thinkingLevel: env.get('GEMINI_THINKING_LEVEL') || 'low' },
+      responseMimeType: 'application/json',
+      responseSchema: { type: 'OBJECT', properties: { answer: { type: 'STRING', enum: ANSWERS }, reason: { type: 'STRING' } }, required: ['answer'] },
+    },
+  }),
+  text: (data) => data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '{}',
+};
+
+/** Asks Gemini. Returns { answer, reason, model }, with any unexpected answer turned into not_sure. Throws if the call fails. */
+export async function askGemini({ blob, trail, env, fetchFn = fetch, timeout = TIMEOUT_MS }) {
+  const { provider, model, url, headers } = geminiTarget(env), api = provider === 'google' ? google : openrouter;
+  const body = JSON.stringify(api.body({ model, type: blob.type || 'video/webm', data: await toBase64(blob), text: prompt(trail), env }));
+  const res = await fetchFn(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body, signal: AbortSignal.timeout(timeout) });
+  if (!res.ok) throw new Error(`${provider} ${res.status}`);
+  const text = api.text(await res.json());
+  let out = {}; try { out = JSON.parse(text) ?? {}; } catch { /* not JSON */ }
   return { answer: ANSWERS.includes(out.answer) ? out.answer : 'not_sure', reason: typeof out.reason === 'string' ? out.reason.slice(0, 200) : null, model };
 }
 
-export async function handler({ trail_id }, { userId, store, env, fetchFn }) {
+export async function handler({ trail_id }, { userId, store, env, fetchFn, timeout }) {
   if (!env.get('GEMINI_API_KEY')) return reply(503, { error: 'The AI check is not set up yet' });
-  try { geminiTarget(env, env.get('GEMINI_MODEL') || 'gemini-3.8-flash'); } catch (e) { console.error(e); return reply(503, { error: 'The AI check settings on the server are not valid' }); }
+  try { geminiTarget(env); } catch (e) { console.error(e); return reply(503, { error: 'The AI check settings on the server are not valid' }); }
   const t = typeof trail_id === 'string' ? await store.trail(trail_id) : null;
   if (!t) return reply(404, { error: 'Trail not found' });
   const clip = (t.inside || []).find((x) => x.kind === 'clip' && x.media);
@@ -73,7 +101,7 @@ export async function handler({ trail_id }, { userId, store, env, fetchFn }) {
   const blob = await store.download('trail-media', `${t.id}/${clip.media}`);
   if (blob.size > MAX_BYTES) return reply(413, { error: 'The clip is too large' });
   let advice;
-  try { advice = await askGemini({ blob, trail: t, env, fetchFn }); }
+  try { advice = await askGemini({ blob, trail: t, env, fetchFn, timeout }); }
   catch (e) { console.error(e); return reply(200, { answer: 'not_sure', reason: 'The AI could not be reached. This is not a result.', advice: true, saved: false }); }
   await store.insertClipCheck({ trail_id: t.id, asked_by: userId, answer: advice.answer, reason: advice.reason, model: advice.model });
   return reply(200, { answer: advice.answer, reason: advice.reason, advice: true, saved: true });
