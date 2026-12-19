@@ -15,7 +15,7 @@ import { useLive } from '../lib/useLive.js';
 import { useBack } from '../lib/useBack.js';
 import { metresText } from '../lib/format.js';
 import { turnTo, sideWords, wayWord } from '../lib/radar.js';
-import { Motion, facingOf } from '../lib/motion.js';
+import { Motion, Gait, facingOf } from '../lib/motion.js';
 import { FootRoute } from '../lib/footroute.js';
 import { Ride, Speed } from '../lib/ride.js';
 import Permission from '../Permission.jsx';
@@ -32,6 +32,7 @@ export default function Follow({ id, back, arrived, other }) {
   const [g, setG] = useState(null);             // latest Guide result
   const [me, setMe] = useState(null);            // smoothed position
   const [motion, setMotion] = useState(null);    // { moving, course }: the walking direction
+  const [pose, setPose] = useState('stand');     // the person on the map: stand, walk or run
   const [, redraw] = useState(0);
   const [lang, setLang] = useState('en');       // en, hi or off
   const [popup, setPopup] = useState(null);      // { stop, media }: the stop photo open now
@@ -48,7 +49,7 @@ export default function Follow({ id, back, arrived, other }) {
   const [detour, setDetour] = useState(null);     // null, a route from findRoute(), or 'none'
   const [ride, setRide] = useState(null);         // riding to the gate: the latest Ride result
   const [explain, setExplain] = useState(false);  // "Count your steps?"
-  const riding = useRef(null), pace = useRef(null), steps0 = useRef(0), asked = useRef(false);   // the Ride; steps before the trail started
+  const riding = useRef(null), gait = useRef(new Gait()), pace = useRef(null), steps0 = useRef(0), asked = useRef(false);   // the Ride; steps before the trail started
   const [others, setOthers] = useState([]);       // other trails to the same tower, for when the path is closed
   useEffect(() => { myId().then(setWho); }, []);
   useEffect(() => { if (trail) listTrails().then((all) => setOthers(all.filter((x) => x.id !== trail.id && x.tower === trail.tower && x.place === trail.place))); }, [trail?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -71,7 +72,7 @@ export default function Follow({ id, back, arrived, other }) {
     raw.current.push(f);
     if (raw.current.length === 1) wifiGate.current = scanWifi(source); // routers near the start, as a supporting signal
     const n = track.current.add(f), m = mover.current.update(f, n, live.recentSteps()); if (!n || !guide.current) return;
-    setMe(n); setMotion(m); setG(guide.current.update({ ...n, ...m }));
+    setMe(n); setMotion(m); setPose(gait.current.update(m, n.t)); setG(guide.current.update({ ...n, ...m }));
   }, { askSteps: false });
   useEffect(() => { if (live.perm === 'on' && source === 'demo') live.go(); }, [live.perm, source]); // eslint-disable-line react-hooks/exhaustive-deps
   const trailLine = useMemo(() => guide.current?.line, [trail, detour]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -86,7 +87,7 @@ export default function Follow({ id, back, arrived, other }) {
   /** From riding to walking: the trail starts fresh here, so nothing from the ride is in the walk. */
   function walkNow(reached) {
     riding.current?.clear(); riding.current = null; setRide(null);
-    raw.current = []; track.current = new Track(); mover.current = new Motion(); guide.current = new Guide(trail.line); guide.current.coming = reached; wifiGate.current = null;
+    raw.current = []; track.current = new Track(); mover.current = new Motion(); gait.current = new Gait(); guide.current = new Guide(trail.line); guide.current.coming = reached; wifiGate.current = null;
     steps0.current = live.steps.current ?? 0;
     said.current = new Map(reached ? [['gate', Date.now()], ['start', Date.now()]] : []); setG(null);
     if (reached) { flash(T("You've reached the gate. Now walking to the tower.")); if (lang !== 'off') speak(PHRASES[lang].rideDone(), lang); buzz('right'); }
@@ -222,7 +223,7 @@ export default function Follow({ id, back, arrived, other }) {
   const nextVoice = () => pickLang({ en: 'hi', hi: 'off', off: 'en' }[lang]);
   return (
     <main className="nav">
-      {line && <FollowMap line={line} at={(isRide ? onRoad && ride.at : g?.at) || 0} me={(isRide ? ride.shown : g?.shown) ?? me} heading={heading} stops={onDetour || isRide ? [] : trail.stops} lost={isRide ? !onRoad : lost} way={isRide ? (onRoad || !me ? null : [me, trail.line[0]]) : way?.points} riding={isRide} recentreRef={recentre} onFree={setFree} />}
+      {line && <FollowMap line={line} at={(isRide ? onRoad && ride.at : g?.at) || 0} me={(isRide ? ride.shown : g?.shown) ?? me} heading={heading} stops={onDetour || isRide ? [] : trail.stops} lost={isRide ? !onRoad : lost} way={isRide ? (onRoad || !me ? null : [me, trail.line[0]]) : way?.points} riding={isRide} pose={isRide ? 'ride' : pose} recentreRef={recentre} onFree={setFree} />}
 
       <div className="nav-top">
         <section className={`nav-card ${tone ? `nav-${tone}` : ''} ${arrow ? 'nav-turn' : ''}`} aria-live="assertive">

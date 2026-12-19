@@ -2,15 +2,17 @@ import { useEffect, useRef } from 'react';
 import { project } from './lib/radar.js';
 import { DRAW, useTheme } from './lib/theme.js';
 import { T } from './lib/i18n.js';
+import Rider, { BEAM } from './Rider.jsx';
 
+const DOWN = 0.63;   // the person is this far down the screen
 const SPAN = 62, RIDE_SPAN = 180;   // metres from the rider to the nearest side of the screen, on a phone
 
 /**
  * The map without internet: our own recorded path drawn in the street map's style. Turns with the rider.
  * line: Line of the trail; at: metres along it; me: {lat,lng}; heading: degrees; stops: [{at}]; way: points of the dashed line back to the path.
- * riding: shows a wider area.
+ * riding: shows a wider area. pose: which person the marker shows.
  */
-export default function Radar({ line, at, me, heading, stops = [], lost, way, riding }) {
+export default function Radar({ line, at, me, heading, stops = [], lost, way, riding, pose = 'stand' }) {
   const ref = useRef(null), theme = useTheme();
   useEffect(() => {
     const c = ref.current; if (!c) return undefined;
@@ -19,7 +21,7 @@ export default function Radar({ line, at, me, heading, stops = [], lost, way, ri
       c.width = w * dpr; c.height = h * dpr;
       const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = K.ground; g.fillRect(0, 0, w, h);
       if (!me) return;
-      const cx = w / 2, cy = h * 0.63, k = Math.min(w, 560) / 2 / (riding ? RIDE_SPAN : SPAN), cell = riding ? 60 : 20, hd = heading ?? 0;
+      const cx = w / 2, cy = h * DOWN, k = Math.min(w, 560) / 2 / (riding ? RIDE_SPAN : SPAN), cell = riding ? 60 : 20, hd = heading ?? 0;
       const P = (p) => ({ X: cx + p.x * k, Y: cy - p.y * k });
       const stroke = (pts, colour, width, dash = []) => { if (pts.length < 2) return; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.X, p.Y) : g.moveTo(p.X, p.Y))); g.strokeStyle = colour; g.lineWidth = width; g.setLineDash(dash); g.lineCap = dash.length ? 'butt' : 'round'; g.lineJoin = 'round'; g.stroke(); g.setLineDash([]); };
       // A quiet grid, 20 m apart (60 m when riding) and fixed to the ground, so movement and distance can be seen.
@@ -37,11 +39,13 @@ export default function Radar({ line, at, me, heading, stops = [], lost, way, ri
       g.fillStyle = K.route; g.strokeStyle = K.edge; g.lineWidth = 2.5; const pin = new Path2D('M20 50 C20 50 37 31 37 19 A17 17 0 0 0 3 19 C3 31 20 50 20 50 Z'); g.fill(pin); g.stroke(pin);
       g.fillStyle = '#14432E'; g.fillRect(13, 12, 14, 15); g.fillStyle = K.route; for (const [x, y] of [[16, 15], [21.5, 15], [16, 20.5], [21.5, 20.5]]) g.fillRect(x, y, 2.8, 3);
       g.restore();
-      // You: pointing up, which is the way they walk (or the phone faces, when standing).
-      const you = new Path2D('M0 -20 L17 18 L0 9 L-17 18 Z'); g.save(); g.translate(cx, cy); g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#FFFFFF'; g.stroke(you); g.fillStyle = lost ? '#C2410C' : '#14432E'; g.fill(you); g.restore();
     };
     draw();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(draw) : null; ro?.observe(c); return () => ro?.disconnect();
   }, [line, at, me, heading, stops, lost, way, theme]);
-  return <canvas ref={ref} className="radar" role="img" aria-label={T('Map of the path ahead, with you in the middle')} />;
+  return <>
+    <canvas ref={ref} className="radar" role="img" aria-label={T('Map of the path ahead, with you in the middle')} />
+    {/* You: the same marker as on the street map. The map turns, so the beam always points up. */}
+    {me && <div className="radar-me" style={{ top: `${DOWN * 100}%` }}><div className={`map-beam ${lost ? 'is-lost' : ''}`} dangerouslySetInnerHTML={{ __html: BEAM }} /><Rider pose={pose} lost={!!lost} /></div>}
+  </>;
 }

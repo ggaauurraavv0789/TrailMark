@@ -232,8 +232,39 @@ input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
 .map-frame.map-hidden { visibility:hidden; pointer-events:none; }
 .follow-map .map-box { position:absolute; font:12px/1.4 var(--body); }
 .nav .radar { border-radius:0; box-shadow:none; }
-.map-arrow { filter:drop-shadow(0 2px 3px rgba(16,38,28,.35)); } .map-arrow svg, .map-pin svg { display:block; }
-.map-arrow.is-lost path { fill:#C2410C; }
+/* You: a round marker that stays upright, over a beam that shows the direction */
+.map-pin svg, .map-beam svg { display:block; }
+.map-beam { color:#14432E; pointer-events:none; } .map-beam .tip { stroke:#fff; } .map-me, .radar-me { pointer-events:none; z-index:2; }
+:root[data-theme="dark"] .map-beam { color:#EAF2EC; } :root[data-theme="dark"] .map-beam .tip { stroke:#0B1F17; }
+.map-beam.is-lost, :root[data-theme="dark"] .map-beam.is-lost { color:#FFC940; } .map-beam.is-lost .tip { stroke:#2B1B00; }
+.radar-me { position:absolute; left:50%; width:0; height:0; } .radar-me > .map-beam { position:absolute; left:-70px; top:-70px; } .radar-me > .rider { position:absolute; left:-27px; top:-27px; }
+.rider { position:relative; width:54px; height:54px; border-radius:50%; background:#14432E; color:#fff; border:3px solid #fff; box-shadow:0 2px 8px rgba(8,20,14,.45); transition:background-color .3s, color .3s, border-color .3s; }
+:root[data-theme="dark"] .rider { background:#1E5A3F; border-color:#EAF2EC; }
+.rider-lost, :root[data-theme="dark"] .rider-lost { background:#FFC940; color:#2B1B00; border-color:#2B1B00; }
+.man { position:absolute; inset:4px; width:40px; height:40px; overflow:visible; opacity:0; transition:opacity .35s ease; }
+.rider[data-pose="ride"] .man-ride, .rider[data-pose="walk"] .man-walk, .rider[data-pose="run"] .man-run, .rider[data-pose="stand"] .man-stand { opacity:1; }
+/* Joints: hip, knee, shoulder, elbow. These are also the still drawings when motion is reduced. Turning forward is negative. */
+.leg { transform-origin:20px 22px; } .shin { transform-origin:20px 29px; } .arm { transform-origin:20px 13.6px; } .hand { transform-origin:20px 18.6px; }
+.man-stand .leg-a { transform:rotate(-9deg); } .man-stand .leg-b { transform:rotate(9deg); } .man-stand .arm-a { transform:rotate(-14deg); } .man-stand .arm-b { transform:rotate(14deg); }
+.man-walk .leg-a { transform:rotate(-27deg); } .man-walk .leg-b { transform:rotate(24deg); } .man-walk .leg-b .shin { transform:rotate(14deg); } .man-walk .arm-a { transform:rotate(26deg); } .man-walk .arm-b { transform:rotate(-26deg); } .man-walk .hand { transform:rotate(-16deg); }
+.man-run .bob { transform-origin:20px 22px; transform:rotate(11deg); } .man-run .leg-a { transform:rotate(-62deg); } .man-run .leg-a .shin { transform:rotate(58deg); } .man-run .leg-b { transform:rotate(26deg); } .man-run .leg-b .shin { transform:rotate(52deg); }
+.man-run .arm-a { transform:rotate(44deg); } .man-run .arm-b { transform:rotate(-40deg); } .man-run .hand { transform:rotate(-85deg); }
+@keyframes tm-leg { 0%, 100% { transform:rotate(-27deg); } 50% { transform:rotate(24deg); } }
+@keyframes tm-knee { 0%, 45%, 100% { transform:rotate(0); } 55% { transform:rotate(14deg); } 75% { transform:rotate(44deg); } }
+@keyframes tm-swing { 0%, 100% { transform:rotate(26deg); } 50% { transform:rotate(-26deg); } }
+@keyframes tm-bob { 0%, 100% { transform:translateY(.8px); } 50% { transform:translateY(-.6px); } }
+@keyframes tm-run-leg { 0%, 100% { transform:rotate(-62deg); } 50% { transform:rotate(34deg); } }
+@keyframes tm-run-knee { 0%, 100% { transform:rotate(58deg); } 25% { transform:rotate(12deg); } 50% { transform:rotate(30deg); } 75% { transform:rotate(100deg); } }
+@keyframes tm-run-arm { 0%, 100% { transform:rotate(48deg); } 50% { transform:rotate(-42deg); } }
+@keyframes tm-run-bob { 0%, 100% { transform:rotate(11deg) translateY(1px); } 50% { transform:rotate(11deg) translateY(-1.6px); } }
+/* Only the person shown moves. The far leg and arm are half a step behind. */
+@media (prefers-reduced-motion:no-preference) {
+  .rider[data-pose="walk"] .man-walk :is(.leg, .shin, .arm) { animation:tm-leg 1s ease-in-out infinite; } .rider[data-pose="walk"] .man-walk .shin { animation-name:tm-knee; } .rider[data-pose="walk"] .man-walk .arm { animation-name:tm-swing; } .rider[data-pose="walk"] .man-walk .bob { animation:tm-bob .5s ease-in-out infinite; }
+  .rider[data-pose="walk"] .man-walk .leg-b, .rider[data-pose="walk"] .man-walk .leg-b .shin, .rider[data-pose="walk"] .man-walk .arm-b { animation-delay:-.5s; }
+  .rider[data-pose="run"] .man-run :is(.leg, .shin, .arm) { animation:tm-run-leg .56s ease-in-out infinite; } .rider[data-pose="run"] .man-run .shin { animation-name:tm-run-knee; } .rider[data-pose="run"] .man-run .arm { animation-name:tm-run-arm; } .rider[data-pose="run"] .man-run .bob { animation:tm-run-bob .28s ease-in-out infinite; }
+  .rider[data-pose="run"] .man-run .leg-b, .rider[data-pose="run"] .man-run .leg-b .shin, .rider[data-pose="run"] .man-run .arm-b { animation-delay:-.28s; }
+}
+@media (prefers-reduced-motion:reduce) { .rider, .man { transition:none; } }
 .follow-map .maplibregl-ctrl-bottom-left { bottom:var(--bottom); }
 .follow-map .maplibregl-ctrl-attrib { font-size:11px; }
 .map-note { position:absolute; left:12px; bottom:calc(6px + var(--bottom)); font-size:.8rem; color:var(--muted); background:var(--card); padding:2px 8px; border-radius:6px; }

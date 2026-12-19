@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Radar from './Radar.jsx';
+import Rider, { BEAM } from './Rider.jsx';
 import { bearing } from './lib/geo.js';
 import { mapStyle, routeLayers, splitRoute, stopPoints, wayBack } from './lib/mapstyle.js';
 import { T } from './lib/i18n.js';
@@ -8,21 +10,21 @@ import { startMap, MAP_RETRY } from './lib/mapwatch.js';
 
 const ZOOM = 18, RIDE_ZOOM = 16.5, PITCH = 50;
 const zoomOf = (p) => (p.riding ? RIDE_ZOOM : ZOOM);
-const ARROW = '<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M24 4 L41 42 L24 33 L7 42 Z" fill="#14432E" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/></svg>';
 const PIN = '<svg viewBox="0 0 40 52" width="40" height="52" aria-hidden="true"><path d="M20 50 C20 50 37 31 37 19 A17 17 0 0 0 3 19 C3 31 20 50 20 50 Z" fill="#F5B800" stroke="#8A6200" stroke-width="2.5"/><path d="M13 27 V13 H27 V27 Z M17 17 V19 M23 17 V19 M17 22 V24 M23 22 V24" fill="#14432E" stroke="#F5B800" stroke-width="2"/></svg>';
 const marker = (html, name) => { const d = document.createElement('div'); d.className = name; d.innerHTML = html; return d; };
 
 /**
  * Full-screen street map that turns with the rider, like a navigation app. Same props as Radar, which is shown
  * until the map is ready and whenever it cannot load, so following never depends on the internet.
- * riding: zooms out, for road speed.
+ * riding: zooms out, for road speed. pose: which person the marker shows (Rider.jsx).
  * onFree(true) when the rider drags the map; recentreRef.current() brings it back.
  */
 export default function FollowMap(props) {
-  const { line, at, me, heading, stops, lost, way, riding, recentreRef, onFree } = props;
-  const box = useRef(null), map = useRef(null), arrow = useRef(null), pin = useRef(null), seen = useRef(null), frame = useRef(0), held = useRef(false), following = useRef(true), latest = useRef(props);
+  const { line, at, me, heading, stops, lost, way, riding, pose, recentreRef, onFree } = props;
+  const box = useRef(null), map = useRef(null), beam = useRef(null), person = useRef(null), pin = useRef(null), seen = useRef(null), frame = useRef(0), held = useRef(false), following = useRef(true), latest = useRef(props);
   latest.current = props;
   const [mode, setMode] = useState('waiting');   // waiting, map or canvas
+  const [spot, setSpot] = useState(null);        // the marker's element on the map: Rider is drawn into it
   const setFree = (on) => latest.current.onFree?.(on);   // the rider moved the map themselves
   const [attempt, setAttempt] = useState(0);
   const here = !!me, theme = useTheme();
@@ -43,7 +45,9 @@ export default function FollowMap(props) {
         for (const id of ['walked', 'left', 'back', 'stops']) m.addSource(id, { type: 'geojson', data: empty });
         routeLayers(theme).forEach((l) => m.addLayer(l, m.getLayer('road-name') ? 'road-name' : undefined));
       });
-      arrow.current = new Marker({ element: marker(ARROW, 'map-arrow'), rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([p.me.lng, p.me.lat]).addTo(m);
+      // The beam lies on the ground and turns. The round marker stands over it and stays upright.
+      beam.current = new Marker({ element: marker(BEAM, 'map-beam'), rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([p.me.lng, p.me.lat]).addTo(m);
+      person.current = new Marker({ element: marker('', 'map-me') }).setLngLat([p.me.lng, p.me.lat]).addTo(m);
       const end = p.line.at(p.line.len);
       pin.current = new Marker({ element: marker(PIN, 'map-pin'), anchor: 'bottom' }).setLngLat([end.lng, end.lat]).addTo(m);
       // A finger on the map stops the camera from fighting it; moving the map frees it until Recentre.
@@ -54,10 +58,10 @@ export default function FollowMap(props) {
       return m;
     }, {
       online: () => navigator.onLine !== false,
-      onReady: (m) => { map.current = m; following.current = true; held.current = false; seen.current = null; setFree(false); setMode('map'); },
-      onFail: () => { map.current = null; setFree(false); setMode('canvas'); retry = setTimeout(again, MAP_RETRY); window.addEventListener('online', again); },
+      onReady: (m) => { map.current = m; following.current = true; held.current = false; seen.current = null; setFree(false); setSpot(person.current.getElement()); setMode('map'); },
+      onFail: () => { map.current = null; setSpot(null); setFree(false); setMode('canvas'); retry = setTimeout(again, MAP_RETRY); window.addEventListener('online', again); },
     });
-    return () => { clearTimeout(retry); window.removeEventListener('online', again); cancelAnimationFrame(frame.current); frame.current = 0; map.current = null; stop(); };
+    return () => { clearTimeout(retry); window.removeEventListener('online', again); cancelAnimationFrame(frame.current); frame.current = 0; map.current = null; setSpot(null); stop(); };
   }, [here, !!line, attempt, theme]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The route, stops and tower pin.
@@ -68,12 +72,12 @@ export default function FollowMap(props) {
     m.getSource('stops').setData(stopPoints(line, stops)); m.getSource('back').setData(wayBack(lost && way));
     pin.current.setLngLat([end.lng, end.lat]);
   }, [mode, line, at, stops, lost, way]);
-  useEffect(() => { arrow.current?.getElement().classList.toggle('is-lost', !!lost); }, [mode, lost]);
+  useEffect(() => { beam.current?.getElement().classList.toggle('is-lost', !!lost); }, [mode, lost]);
 
   // Riding sees further ahead; walking sees the path close up.
   useEffect(() => { if (mode === 'map' && following.current) map.current?.setZoom(zoomOf(latest.current)); }, [mode, riding]);
 
-  // Glides the arrow and camera to the newest position and direction, then rests.
+  // Glides the marker and camera to the newest position and direction, then rests.
   function glide() {
     if (frame.current || !map.current) return;
     const step = () => {
@@ -84,7 +88,7 @@ export default function FollowMap(props) {
       const done = far < 2e-7 && Math.abs(turn) < 0.5, k = done || far > 0.002 ? 1 : 0.12;
       const n = { lng: s.lng + (to.lng - s.lng) * k, lat: s.lat + (to.lat - s.lat) * k, hd: s.hd + turn * k };
       seen.current = n;
-      arrow.current.setLngLat([n.lng, n.lat]).setRotation(n.hd);
+      beam.current.setLngLat([n.lng, n.lat]).setRotation(n.hd); person.current.setLngLat([n.lng, n.lat]);
       if (following.current && !held.current) m.jumpTo({ center: [n.lng, n.lat], bearing: n.hd });
       if (!done) frame.current = requestAnimationFrame(step);
     };
@@ -104,6 +108,7 @@ export default function FollowMap(props) {
     <div className="follow-map" data-mode={mode}>
       {/* MapLibre adds its own class names to the inner box, so React must not change that one. */}
       <div className={mode === 'map' ? 'map-frame' : 'map-frame map-hidden'}><div ref={box} className="map-box" role="region" aria-label={T('Map of the path ahead')} /></div>
+      {mode === 'map' && spot && createPortal(<Rider pose={pose} lost={!!lost} />, spot)}
       {mode !== 'map' && <Radar {...props} />}
       {mode === 'canvas' && <p className="map-note">{riding ? T('No street map right now') : T('No street map: showing the saved path')}</p>}
     </div>
