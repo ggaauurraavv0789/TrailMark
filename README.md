@@ -2,11 +2,39 @@
 
 **Only the first rider should ever get lost.**
 
-Maps bring a delivery rider to a housing society's gate. TRAILMARK is an Android app for the last stretch, from the gate to the right tower, on a path one person has walked and a second person has checked.
+Maps bring a delivery rider to a housing society's gate. TRAILMARK is an Android app for the last stretch: from the gate to the right tower, on a path one person has walked and a second person has checked.
 
 Built by Team Cyprus for the iQOO Builders Cup, India Edition 2026 (Productivity track).
 
-**Status:** prototype in development. See [PROGRESS.md](PROGRESS.md) for what works and [ARCHITECTURE.md](ARCHITECTURE.md) for how it is built.
+## Get the app
+
+**[Download trailmark-full.apk](https://github.com/ggaauurraavv0789/TrailMark/releases/download/full-apk/trailmark-full.apk)** on an Android phone (Android 8 or newer) and open it. Android asks you to allow installing from your browser.
+
+**No society nearby?** Open the side menu and tap **Try a sample walk (simulated)**, then **Follow this trail** and **Ride to the gate**. It needs no internet, no sign-in and no permission, and takes about a minute and a half. The route is made up and the GPS is simulated.
+
+## What it does
+
+- **Ride to the gate:** road directions with voice, then it changes to walking by itself at the gate. Google Maps can be used instead.
+- **Follow a trail:** a map that turns with you, spoken turns, photos of the places to look for, and a warning if you leave the path, miss a turn or walk the wrong way. Without internet it draws the saved path.
+- **Society rules:** photograph the notice board and keep the rules it finds. They are spoken once at the gate. At night a card says where to drop the parcel.
+- **Record a trail:** walk it once, add photos, a 5-second clip of the entrance and a lift photo.
+- **Second-person check:** a trail counts as checked only after someone else has walked it.
+- **Reports:** closed paths and hazards. A second rider nearby must confirm, and reports expire.
+- **Impact check-in (prototype):** off by default. After a possible crash it counts down, then sends an SMS to family and store. It helps riders and does not replace 112.
+- English and Hindi, light and dark.
+
+Sharing works by file between phones. Sign-in, shared trails and points use an optional server.
+
+## How far it is
+
+This is a prototype. The map, voice, arrival and second-person check worked on one real campus walk on 18 December 2026. Much of what was added since then has been tested only with simulated walks and rides in a browser. [PROGRESS.md](PROGRESS.md) lists what is tested and what is not.
+
+## Privacy
+
+- Trails end at the tower. Never put a customer's name, phone number or flat number in one.
+- Your walks stay on your phone. A trail leaves it only when you share or upload it.
+- When you ride to the gate, or leave the path with internet on, your position is sent to a free route service (FOSSGIS) to find the way. The street map loads from OpenFreeMap, which sees roughly which area you are viewing.
+- The app asks for location, step counting, camera, SMS and calls only when you first use a feature that needs them.
 
 ## Run it
 
@@ -20,7 +48,9 @@ npm run dev
 
 ## Build the APK
 
-Every push to `main` builds `trailmark.apk` with GitHub Actions and puts it under **Releases**. The `next` branch builds `trailmark-next.apk` and the `full` branch builds `trailmark-full.apk` (with the optional server, see [docs/server-setup.md](docs/server-setup.md)), each as a separate app. To build on your own computer, install Android Studio (with JDK 21), then:
+GitHub Actions builds an APK on every push and puts it under **Releases**. Each branch is a separate app: `full` is this one (`trailmark-full.apk`), `next` is an earlier version without the server (`trailmark-next.apk`), and `main` is only the GPS test (`trailmark.apk`). The optional server is explained in [docs/server-setup.md](docs/server-setup.md), and how everything fits together in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+To build on your own computer, install Android Studio (with JDK 21), then:
 
 ```
 npm run android
@@ -29,4 +59,4 @@ cd android && ./gradlew assembleDebug
 
 ## Licence
 
-MIT. Uses React, Vite, Capacitor, MapLibre GL JS, OpenFreeMap tiles (© OpenMapTiles, data from OpenStreetMap), FOSSGIS walking routes (routing.openstreetmap.de), Google ML Kit, Tesseract.js and the Schibsted Grotesk font, each under its own licence or terms.
+MIT. Uses React, Vite, Capacitor, MapLibre GL JS, OpenFreeMap tiles (© OpenMapTiles, data from OpenStreetMap), FOSSGIS routes (routing.openstreetmap.de), Google ML Kit, Tesseract.js, Supabase and the Schibsted Grotesk and Montserrat fonts, each under its own licence or terms.

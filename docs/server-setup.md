@@ -33,6 +33,17 @@ supabase functions deploy
 
 Check: in the Supabase dashboard, **Table Editor** shows `trails`, `points_ledger`, `gates` and others, and **Edge Functions** lists seven functions.
 
+### Later changes to the tables
+
+When a new file appears in `supabase/migrations/`, look first and load it after:
+
+```
+supabase db push --remote --dry-run
+supabase db push --remote
+```
+
+Files that are already loaded are skipped. If a function changed, run `supabase functions deploy` too. An app that is newer than the tables still works: a server without the society rules column takes the trail and the app says the rules were not uploaded.
+
 ## 3. Turn on Google sign-in
 
 1. Go to console.cloud.google.com and create a project called `trailmark`.

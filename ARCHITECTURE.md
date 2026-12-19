@@ -5,7 +5,7 @@ Update this file whenever a part is added, removed or works differently. "Planne
 ## The journey
 
 1. **Share the address.** The rider sends a drop location to TRAILMARK.
-2. **Ride to the gate.** We open Google Maps in two-wheeler mode to the correct gate.
+2. **Ride to the gate.** Road directions inside the app, or Google Maps in two-wheeler mode.
 3. **Follow the map.** Inside the society, a live pointer moves along the saved path on a street map, or on a plain drawing of the path when there is no internet.
 4. **Reach the tower.** GPS is weak inside, so the map stops and a 5-second clip and photos show the entrance and lift.
 5. **Give feedback.** One tap: Easy, Wrong gate or Path closed.
@@ -38,7 +38,9 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | Sharing a trail as a file | `src/lib/share.js` | Built |
 | Closed path and hazard reports | `src/lib/reports.js` | Built |
 | Voice, vibration, file sharing | `src/lib/device.js` | Built |
-| Live GPS, steps, compass, Google Maps handoff | `WalkPlugin.java`, `src/lib/walk.js` | Built, not yet tried on a phone |
+| Live GPS, steps, compass, Google Maps handoff | `WalkPlugin.java`, `src/lib/walk.js` | Built. GPS worked on a real phone on 18 December; steps not checked |
+| Road part of the sample walk, offline | `src/lib/sampleRide.js` | Built |
+| Pop-up box, asking for the step counter | `src/Sheet.jsx` | Built, not yet tried on a phone |
 | GPS test: walk numbers, result, share text | `src/lib/gpstest.js` | Built |
 | Drawing of walks on top of each other | `src/WalkMap.jsx` | Built |
 | GPS test screen | `src/screens/GpsTest.jsx` | Built, tried in a browser with demo GPS |
@@ -52,7 +54,7 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | Nearby Wi-Fi, scrambled | `src/lib/wifi.js`, `WalkPlugin.java` | Built, scan not yet tried on a phone |
 | Tilted 3D view | `src/lib/view3d.js`, `src/screens/View3D.jsx` | Built |
 | App side of the server (sign-in, upload, checks) | `src/lib/server.js`, `src/screens/Account.jsx` | Built, off until the server is set up |
-| Server: tables, access rules, functions | `supabase/` | Built and tested locally, not yet deployed |
+| Server: tables, access rules, functions | `supabase/` | Built, running on the real Supabase project, tested there with temporary users |
 
 The interface is React inside Capacitor, so one codebase gives an Android app and a browser preview. Native Java is used only where the browser is not enough.
 
@@ -128,7 +130,7 @@ After arriving, the app stays arrived until the rider is back at the gate.
 
 **Gate Brief.** It is due when walking starts: at the switch from Ride to Trail, or when following starts within 150 m of the gate. `briefFits()` waits for a quiet moment: nothing being said, no warning, and no turn due before the brief would end. A turn that comes up anyway cuts it short. The sample walker stands at the gate until the brief is over.
 
-**Night rule.** On from `curfewHour` until 5 am, by the phone's clock. The sample walk uses its Day/Night switch instead.
+**Night rule.** On from `curfewHour` until 5 am, by the phone's clock. The sample walk uses its Day/Night switch instead, and shows the night card from the gate on.
 
 **Timer.** Starts with the Gate Brief, stops on arrival or Exit. `lastDurationSec` and `lastDurationDone` (false after Exit) stay on this phone and are left out of shared files.
 
@@ -156,9 +158,9 @@ Fixed choices only (`CHOICES` in `reportrules.js`). When signed in and the trail
 
 ## Live walk (`walk.js` and `WalkPlugin.java`)
 
-`startWalk(source, handlers)` gives `fix`, `steps` (total so far), `step` (each single step, sooner than the total) and `heading` from one of three sources: `phone` (the plugin), `browser` (`navigator.geolocation`) or `demo` (a pretend walk from `sim.js`, 5 times faster than real). It returns a function that stops everything. Errors carry a code: `denied`, `approximate`, `off`, `unsupported` or `failed`.
+`startWalk(source, handlers)` gives `fix`, `steps` (total so far), `step` (each single step, sooner than the total) and `heading` from one of three sources: `phone` (the plugin), `browser` (`navigator.geolocation`) or `demo` (a pretend walk from `sim.js`, 5 times faster than real; with `ride` it starts on the road, see below). It returns a function that stops everything. Errors carry a code: `denied`, `approximate`, `off`, `unsupported` or `failed`.
 
-The plugin asks for location, then for physical activity (steps, Android 10+; the walk carries on if refused). It uses the fused provider on Android 12+ when present (with a high-accuracy `LocationRequest`, so real GPS stays on), otherwise GPS, once a second, and keeps the screen on while listening. Heading comes from the rotation vector, at most 10 a second, remapped when the phone is held upright. It also opens the app's settings page, the location switch, and Google Maps in two-wheeler mode.
+The plugin asks for location when a screen that needs it is opened and the reason has been shown (`Permission.jsx`). It uses the fused provider on Android 12+ when present (with a high-accuracy `LocationRequest`, so real GPS stays on), otherwise GPS, once a second, and keeps the screen on while listening. Heading comes from the rotation vector, at most 10 a second, remapped when the phone is held upright. It also opens the app's settings page, the location switch, and Google Maps in two-wheeler mode.
 
 `Motion` (`motion.js`) decides whether the person is walking, from steps when the phone counts them (`StepLog`) and otherwise from a real move of 10 m. `Guide` starts no warning while they stand.
 
@@ -166,13 +168,24 @@ Before the page loads, Android shows a plain screen in the splash colour (`res/v
 
 **You on the map.** `Rider.jsx` is a round marker that stays upright: a scooter in Ride mode, otherwise a person who stands, walks or runs (`Gait` in `motion.js`, from the same rule that decides standing still). The drawings are in `src/brand/Icons.jsx`, the movement is CSS only (`styles.css`), and React draws it again only when the state changes. A separate beam on the ground shows the direction. Off the path both turn amber. The offline map shows the same marker. With reduced motion the drawings stay still.
 
+## Permissions
+
+Nothing is asked at first launch. Each one is asked when its feature is first used, after a short reason, and the app goes on if it is refused.
+
+| Permission | Asked when | If refused |
+|---|---|---|
+| Location | Opening GPS in Follow, Record or the GPS test (`Permission.jsx`) | Those three need it and explain how to allow it. The sample walk, details, 3D view, sharing and the guard screen work |
+| Physical activity | Once, when steps first help (`useStepsAsk` in `Sheet.jsx`) | Walking is worked out from real movement of 10 m |
+| Camera | The first photo, clip or sign check (`CameraReason` in `Camera.jsx`) | Trails can be recorded and followed without photos |
+| SMS and calls | Only by a button in the impact check-in setup | The SMS app and the dialer open filled in |
+
 ## Ride mode (`ride.js`)
 
 `Follow.jsx` offers "Ride to the gate" when the rider is more than 150 m from the trail's start. `Ride` asks `routing.openstreetmap.de` (FOSSGIS, car profile) for a route with steps, follows it, and asks again when the rider is more than 40 m off it for 3 readings while moving. One request in 20 seconds at most, counted together with the walking route (`slot` in `footroute.js`), given up after 6 seconds. Without a route there is an arrow to the gate, the distance and a hint about Google Maps. Where the road ends before the gate, the arrow shows the rest.
 
 Steps are not used while riding: `Motion` gets no step count, so GPS speed and movement decide. `Speed` works out a speed for phones that give none. Within 30 m of the gate `walkNow()` throws away everything from the ride and starts the trail from zero (GPS readings, steps, Wi-Fi), so only the walked trail can count for a check or points.
 
-The follow screen starts GPS with `askSteps: false`. When walking starts it explains once why steps help, then calls `askSteps()`. If refused, the 10 m rule is used. The GPS test and Record still ask right after location.
+**Sample walk.** The demo trail uses the same screen. Its ride (`sampleRide.js`) is a real road route kept in the app, plus a made-up last 50 m, so no server is asked and it works offline. It starts at night so that the night rule is seen; a switch changes it to day. The impact check-in never runs in the sample.
 
 ## Impact check-in (`crashGuard.js`, prototype)
 
@@ -236,7 +249,7 @@ SQL functions only the server may run: `pick_checker` (never the owner, prefers 
 | `gate-register`, `gate-verify` | Make a gate secret; check the code typed when recording started (not from the maker's own gate, only within the recording) |
 | `report-add` | A report with the rider's last GPS readings, which must be recent, accurate, not from a fake GPS app and within 40 m of the path. The server works out the place from the distance along the path. 20 a day |
 | `report-answer` | Someone else says still there or gone. Their last readings must be within 25 m of the place in the last 2 minutes (`nearby.js`) |
-| `clip-check` | Sends the tower clip to Gemini 3.8 Flash with low thinking, through OpenRouter as base64 video (`GEMINI_PROVIDER=google` asks Google directly). Waits at most 20 seconds; a failed call is "not sure" and is not saved. Answers yes, no or not sure. Advice only, saved for the owner, 20 a day per person. The key is a server secret. With `google`, `GEMINI_BASE_URL` and `GEMINI_AUTH` can point to another provider of the same request format |
+| `clip-check` | Sends the tower clip to an AI model through an outside service. Which model and service, and what they may keep, is in `docs/server-setup.md`. Waits at most 20 seconds; a failed call is "not sure" and is not saved. Answers yes, no or not sure. Advice only, saved for the owner, 20 a day per person. The key is a server secret. |
 
 Shared code (`geo.js`, `limits.js`, `gatecode.js`, `privacy.js`, `checks.js`, `wifi.js`, `reportrules.js`, `nearby.js`) is copied into `supabase/functions/_shared/` by `npm run sync:server`; a test fails if the copies differ. Tests run every migration in order in PGlite (Postgres in memory) with fake users, and the functions with fake keys.
 
