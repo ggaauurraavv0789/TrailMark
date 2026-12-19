@@ -11,7 +11,7 @@ const RIDE_HI = { left: 'बाएँ मुड़ें', right: 'दाएँ 
 const far = (m, lang) => (m < 1000 ? `${round(m)} ${lang === 'hi' ? 'मीटर दूर' : 'metres away'}` : `${(m / 1000).toFixed(1)} ${lang === 'hi' ? 'किलोमीटर दूर' : 'kilometres away'}`);
 
 /** 22 is "10 PM" or "रात 10 बजे". */
-export const hourText = (h, lang) => (lang === 'hi' ? `रात ${h % 12 || 12} बजे` : `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`);
+export const hourText = (h, lang) => (lang === 'hi' ? `${h >= 5 && h < 12 ? 'सुबह' : h >= 12 && h < 16 ? 'दोपहर' : h >= 16 && h < 20 ? 'शाम' : 'रात'} ${h % 12 || 12} बजे` : `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`);
 /** 'Gate 2 (Service)' in parts: { kind: 'service', n: 2 }. */
 export function gateParts(v = '') {
   const n = Number(v?.match(/\d+/)?.[0]) || null;
@@ -44,11 +44,11 @@ export const PHRASES = {
     briefEntry: (how) => (how === 'MyGate' ? 'Entry is through My Gate.' : 'Sign the register with the guard.'),
   },
   hi: {
-    soon: (side, m) => (side === 'back' ? `${round(m)} मीटर बाद पीछे मुड़ें` : `${round(m)} मीटर बाद ${SIDE.hi[side]} मुड़ें`),
-    now: (side) => (side === 'back' ? 'अब पीछे मुड़ें' : `अब ${SIDE.hi[side]} मुड़ें`),
+    soon: (side, m) => (side === 'back' ? `${round(m)} मीटर बाद वापस मुड़ें` : `${round(m)} मीटर बाद ${SIDE.hi[side]} मुड़ें`),
+    now: (side) => (side === 'back' ? 'अब वापस मुड़ें' : `अब ${SIDE.hi[side]} मुड़ें`),
     lost: (way) => `आप रास्ते से हट गए हैं। ${{ around: 'वापस मुड़ें', ahead: 'रास्ता सामने है', left: 'रास्ता आपके बाएँ है', right: 'रास्ता आपके दाएँ है' }[way]}।`,
     missed: () => 'आप मोड़ से आगे निकल गए हैं। वापस मुड़ें।',
-    wrong: () => 'आप गलत दिशा में जा रहे हैं। वापस मुड़ें।',
+    wrong: () => 'आप ग़लत दिशा में जा रहे हैं। वापस मुड़ें।',
     arrived: (tower) => `आप ${tower} पहुँच गए हैं।`,
     gate: () => 'पहले गेट पर जाएँ।',
     start: (tower) => `पीले रास्ते पर ${tower} तक चलें।`,

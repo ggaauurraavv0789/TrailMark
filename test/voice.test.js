@@ -25,7 +25,7 @@ test('left the path: says which way, repeats every 20 seconds, arrival once', ()
 });
 
 test('wrong way is said once each time, in English and Hindi, and nothing else is said over it', () => {
-  for (const [lang, text] of [['en', "You're going the wrong way. Turn around."], ['hi', 'आप गलत दिशा में जा रहे हैं। वापस मुड़ें।']]) {
+  for (const [lang, text] of [['en', "You're going the wrong way. Turn around."], ['hi', 'आप ग़लत दिशा में जा रहे हैं। वापस मुड़ें।']]) {
     const said = new Map([['start', 0]]), turn = { side: 'left', in: 6 };
     expect(say({ at: 30, wrong: 1, turn }, {}, said, lang)).toBe(text);
     expect(say({ at: 28, wrong: 1, turn }, {}, said, lang)).toBe(null);
