@@ -17,8 +17,9 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "0.2.0"
-        // Phones only. The emulator processors (x86) made the APK 23 MB bigger.
-        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+        // Phones only: the emulator processors (x86) made the APK 23 MB bigger.
+        // -Pabis=arm64-v8a makes a smaller APK for one kind of phone. Nothing else changes.
+        ndk { abiFilters(*(project.findProperty('abis') ?: 'arm64-v8a,armeabi-v7a').split(',')) }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
