@@ -8,7 +8,7 @@ import { trailLength, metresText, isChecked } from '../lib/format.js';
 import { T, Tn, Tmade } from '../lib/i18n.js';
 import Menu from '../Menu.jsx';
 import { HouseMark, Wordmark } from '../brand/Logo.jsx';
-import { IconRecord, IconSignal, IconFile, IconMenu, IconUser, IconShield, IconChevron, IconPin } from '../brand/Icons.jsx';
+import { IconRecord, IconSignal, IconFile, IconMenu, IconSearch, IconUser, IconShield, IconChevron, IconPin } from '../brand/Icons.jsx';
 
 let offered = false;   // the unfinished walk is offered once by itself each time the app opens
 
@@ -35,6 +35,8 @@ export default function Home({ go }) {
         <Wordmark />
         <button className="icon-btn" onClick={() => go('account')} aria-label={T('Account, points and checks')}><IconUser /></button>
       </header>
+
+      <button className="search-pill" onClick={() => go('search')}><IconSearch /><span>{T('Search a place or trail')}</span></button>
 
       <section className="hero-card">
         <p className="eyebrow">{T('Maps stop at the gate')}</p>
@@ -70,9 +72,9 @@ export default function Home({ go }) {
       <section className="tools" aria-label={T('More')}>
         <h2>{T('Tools')}</h2>
         <button className="tool" onClick={() => go('gps')}><IconSignal /><span><b>{T('GPS test')}</b><small>{T('Walk a route 5 times to see how well GPS works there')}</small></span><IconChevron /></button>
+        <button className="tool" onClick={() => go('guard')}><IconShield /><span><b>{T('Guard screen')}</b><small>{T("For the gate guard's phone")}</small></span><IconChevron /></button>
         <label className="tool file-btn"><IconFile /><span><b>{T('Open a shared trail')}</b><small>{T('A trail file sent by another rider')}</small></span><IconChevron /><input type="file" accept=".json,application/json" onChange={openFile} hidden /></label>
         {msg && <p className="err" role="alert">{msg}</p>}
-        <button className="tool" onClick={() => go('guard')}><IconShield /><span><b>{T('Guard screen')}</b><small>{T("For the gate guard's phone")}</small></span><IconChevron /></button>
         <button className="tool" onClick={() => go('account')}><IconUser /><span><b>{T('Account, points and checks')}</b><small>{T('Sign in to ask for checks and earn points')}</small></span><IconChevron /></button>
       </section>
       <p className="foot">Team Cyprus · iQOO Builders Cup 2026</p>

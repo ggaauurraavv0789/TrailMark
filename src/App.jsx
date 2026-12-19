@@ -6,6 +6,8 @@ import GpsTest from './screens/GpsTest.jsx';
 import TrailDetails from './screens/TrailDetails.jsx';
 import View3D from './screens/View3D.jsx';
 import Record from './screens/Record.jsx';
+import Search from './screens/Search.jsx';
+import RideTo from './screens/RideTo.jsx';
 import Follow from './screens/Follow.jsx';
 import Inside from './screens/Inside.jsx';
 import Guard from './screens/Guard.jsx';
@@ -28,7 +30,9 @@ function Screens() {
   switch (at.name) {
     case 'gps': return <GpsTest onBack={home} />;
     case 'record': return <Record back={home} done={(id) => go('trail', id)} draft={at.extra?.draft} />;
-    case 'follow': return <Follow key={at.id} id={at.id} back={() => go('trail', at.id)} arrived={(id, extra) => go('inside', id, extra)} other={(id) => go('follow', id)} />;
+    case 'follow': return <Follow key={at.id} id={at.id} rideFirst={!!at.extra?.ride} back={() => go('trail', at.id)} arrived={(id, extra) => go('inside', id, extra)} other={(id) => go('follow', id)} />;
+    case 'search': return <Search back={home} go={go} start={at.extra?.place} />;
+    case 'rideto': return <RideTo place={at.extra.place} back={() => go('search', null, { place: at.extra.place })} home={home} record={() => go('record')} />;
     case 'inside': return <Inside key={at.id} id={at.id} pretend={!!at.extra?.pretend} fixes={at.extra?.fixes} back={() => go('follow', at.id)} done={(id) => go('trail', id)} />;
     case 'account': return <Account back={home} go={go} />;
     case 'safety': return <Safety back={home} />;
