@@ -16,10 +16,10 @@ import { useBack } from '../lib/useBack.js';
 import { metresText } from '../lib/format.js';
 import { turnTo, sideWords } from '../lib/radar.js';
 import Permission from '../Permission.jsx';
-import Radar from '../Radar.jsx';
+import FollowMap from '../FollowMap.jsx';
 import { Accuracy } from './Record.jsx';
 
-/** Follow a trail on the radar from the gate to the tower. */
+/** Follow a trail on the map (or the offline radar) from the gate to the tower. */
 export default function Follow({ id, back, arrived, other }) {
   useBack(back);
   const [trail, setTrail] = useState(undefined);
@@ -146,7 +146,7 @@ export default function Follow({ id, back, arrived, other }) {
       {photo.src ? <img src={photo.src} alt={`Stop photo at ${photo.at} m`} /> : <p>This photo is missing.</p>}
       <div className="photo-cap">
         <p><b>{photo.ahead > 5 ? `${metresText(photo.ahead)} ahead` : photo.ahead < -5 ? 'Just behind you' : 'Here'}</b>{photo.sign ? ` · sign: ${photo.sign}` : ''}{photo.note ? ` · ${photo.note}` : ''}</p>
-        <button className="big" onClick={() => setPhoto(null)}>Back to the radar</button>
+        <button className="big" onClick={() => setPhoto(null)}>Back to the map</button>
       </div>
     </main>
   );
@@ -160,8 +160,8 @@ export default function Follow({ id, back, arrived, other }) {
           <div className="say-big">{say}</div>
           {detail && <div className="say-small">{detail}</div>}
         </section>
-        {line && <Radar line={line} at={g?.at ?? 0} me={g?.shown ?? me} heading={heading} stops={onDetour ? [] : trail.stops} lost={g?.lost && (g.joined || onDetour)} back={g?.back} />}
-        {heading == null && <p className="muted small">No compass yet: the radar turns once you start walking.</p>}
+        {line && <FollowMap line={line} at={g?.at ?? 0} me={g?.shown ?? me} heading={heading} stops={onDetour ? [] : trail.stops} lost={g?.lost && (g.joined || onDetour)} back={g?.back} />}
+        {heading == null && <p className="muted small">No compass yet: the map turns once you start walking.</p>}
         {soon.map((r) => (
           <section key={r.id} className={`warn-box ${r.kind === 'closed' ? 'warn-closed' : ''}`} role="status">
             <b>{r.kind === 'closed' ? 'Path reported closed' : 'Careful'} {r.at - (g?.at ?? 0) > 5 ? `in ${metresText(r.at - (g?.at ?? 0))}` : 'here'}: {label(r)}</b>
