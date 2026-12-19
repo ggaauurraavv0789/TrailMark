@@ -11,6 +11,7 @@ import { useBack } from '../lib/useBack.js';
 import { metresText, clock } from '../lib/format.js';
 import { LIMITS } from '../lib/limits.js';
 import Permission from '../Permission.jsx';
+import { useStepsAsk } from '../Sheet.jsx';
 import WalkMap from '../WalkMap.jsx';
 import { Snap } from '../Camera.jsx';
 import { ClipRecorder, ClipPlayer } from '../Clip.jsx';
@@ -36,7 +37,9 @@ export default function Record({ back, done }) {
     r.raw.push(f); r.track.add(f); redraw((n) => n + 1);
   });
 
-  useBack(() => leave());
+  const stepsAsk = useStepsAsk(source, step !== 'names' && live.perm === 'on');
+
+  useBack(() => (stepsAsk.open ? stepsAsk.answer(false) : leave()));
   function leave() {
     if ((step === 'walk' || step === 'review') && !window.confirm(T('Throw away this recording and leave?'))) return;
     rec.current = null; back();
@@ -106,6 +109,7 @@ export default function Record({ back, done }) {
   return (
     <main className="screen">
       <header className="bar"><button className="link" onClick={leave}>← {T('Back')}</button><h1>{T('Record a trail')}</h1></header>
+      {stepsAsk.sheet}
 
       {step === 'names' && (
         <section className="actions">

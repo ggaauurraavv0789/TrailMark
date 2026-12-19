@@ -43,6 +43,6 @@ export function useLive(source, onFix, opts) {
   return { perm, fix, fresh, age, state: fresh ? accState(fix.acc) : 'none', heading, info, steps, listen,
     /** Steps in the last few seconds, or null when this phone counts none. */
     recentSteps: () => log.current.recent(),
-    /** Demo only: start moving along the demo route. */
-    go: () => stopRef.current?.go?.() };
+    /** Demo only: start moving along the demo route, or with 'ride' along the road to its gate. */
+    go: (leg) => stopRef.current?.go?.(leg) };
 }

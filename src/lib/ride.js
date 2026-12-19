@@ -54,13 +54,13 @@ export async function askRide(from, to, { fetchFn = fetch, signal } = {}) {
 }
 
 /**
- * Guides a ride to `gate`. update() with each smoothed position, `moving` and `course` from Motion (without steps) and online.
+ * Guides a ride to `gate`. route: a route that is already known, for the sample. update() with each smoothed position, `moving` and `course` from Motion (without steps) and online.
  * Returns { state, at, left, secs, turn, shown, behind, gateFar, arrived, trip }:
  * state: 'route' on the road route; 'asking' while a route is on its way; 'offline' or 'failed' without one; 'end' where the road stops.
  * In every state but 'route' the screen shows an arrow towards the gate. off: they have left the last route.
  */
 export class Ride {
-  constructor(gate, { fetchFn, now = Date.now, onRoute = () => {} } = {}) { this.gate = gate; this.fetchFn = fetchFn; this.now = now; this.onRoute = onRoute; this.trip = 0; this.drop(); this.off = false; this.failed = false; this.near = 0; this.stop = null; this.arrived = false; this.closed = false; }
+  constructor(gate, { fetchFn, now = Date.now, onRoute = () => {}, route = null } = {}) { this.gate = gate; this.fetchFn = fetchFn; this.now = now; this.onRoute = onRoute; this.trip = 0; this.drop(); this.off = false; this.failed = false; this.near = 0; this.stop = null; this.arrived = false; this.closed = false; if (route) { this.route = route; this.trip = 1; } }
   drop() { this.route = null; this.at = 0; this.max = 0; this.bad = 0; this.ended = false; }
 
   update(p, online) {

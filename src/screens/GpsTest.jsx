@@ -8,6 +8,7 @@ import { WALKS, READY_M, accState, testResult, reportText } from '../lib/gpstest
 import WalkMap from '../WalkMap.jsx';
 import { DRAW, useTheme } from '../lib/theme.js';
 import Permission from '../Permission.jsx';
+import { useStepsAsk } from '../Sheet.jsx';
 
 const empty = () => Array(WALKS).fill(null);
 const key = (source) => `gpstest:${source}`;
@@ -40,7 +41,7 @@ export default function GpsTest({ onBack }) {
 
   useEffect(() => { deviceInfo().then(setDevice); }, []);
   // The phone's Back button goes through leave(), so a walk is never lost by accident.
-  const leaveRef = useRef(null);
+  const leaveRef = useRef(null), stepsAsk = useStepsAsk(source, perm === 'on', (steps) => setSensors((s) => ({ ...s, steps })));
   useEffect(() => guardBack(() => leaveRef.current?.()), []);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
@@ -102,7 +103,7 @@ export default function GpsTest({ onBack }) {
     }
     onBack();
   }
-  leaveRef.current = leave;
+  leaveRef.current = () => (stepsAsk.open ? stepsAsk.answer(false) : leave());
   async function clearAll() {
     if (!window.confirm(T('Delete all walks of this test and start again?'))) return;
     const next = empty(); setWalks(next); setRedo(null); await set(key(source), next);
@@ -129,6 +130,7 @@ export default function GpsTest({ onBack }) {
         {source === 'demo' && <span className="badge">{T('DEMO')}</span>}
       </header>
 
+      {stepsAsk.sheet}
       <p className="muted">{T('Pick a route of 100 to 300 m outside, ideally between towers. Walk it {n} times, starting and ending at the same spots. This tells us how well GPS works there.', { n: WALKS })}</p>
 
       {perm !== 'on' && <Permission perm={perm} source={source} onAllow={listen} onDemo={() => setSource('demo')} />}

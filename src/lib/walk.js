@@ -2,6 +2,7 @@
 // 'phone' (WalkPlugin.java), 'browser' (navigator.geolocation) or 'demo' (pretend walk from sim.js).
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { fakeWalk, demoLine } from './sim.js';
+import { ridePoints } from './sampleRide.js';
 import { Line, bearing } from './geo.js';
 
 const Walk = registerPlugin('Walk');
@@ -14,15 +15,15 @@ const fail = (code, message) => Object.assign(new Error(message), { code });
 /**
  * Starts listening. Returns a function that stops everything.
  * on: { fix({lat,lng,acc,speed,course,t,mock}), steps(count so far), step() for each single step, heading(deg), error(err) }
- * askSteps: false does not ask for physical activity here; the screen explains it first and then calls askSteps().
+ * Physical activity is not asked for here: Sheet.jsx explains it first and then calls askSteps(). opts.ride: the demo starts on the road, not at the gate.
  */
 export async function startWalk(source, on, opts) {
-  if (source === 'phone') return startPhone(on, opts);
-  if (source === 'demo') return startDemo(on);
+  if (source === 'phone') return startPhone(on);
+  if (source === 'demo') return startDemo(on, opts);
   return startBrowser(on);
 }
 
-async function startPhone(on, { askSteps = true } = {}) {
+async function startPhone(on) {
   const hs = await Promise.all([
     Walk.addListener('fix', (f) => on.fix?.(f)),
     Walk.addListener('steps', (s) => on.steps?.(s.count)),
@@ -31,7 +32,7 @@ async function startPhone(on, { askSteps = true } = {}) {
   ]);
   const off = () => hs.forEach((h) => h.remove());
   try {
-    const info = await Walk.start({ askSteps });
+    const info = await Walk.start({ askSteps: false });
     on.info?.(info);
   } catch (e) {
     off();
@@ -53,12 +54,17 @@ function startBrowser(on) {
 // Pretend GPS: a fresh noisy walk of the demo route each time, played 5 times faster than real life.
 let demoRun = 0;
 export const DEMO_SPEEDUP = 5;
-const demo = new Line(demoLine);
-function startDemo(on) {
+const demo = new Line(demoLine), SAMPLE_SPEED = 9, RIDE_TICKS = 2;   // the ride: 9 m/s, and slower on screen than the walk
+function startDemo(on, { ride = false } = {}) {
   const t0 = Date.now();
-  let i = 0, n = 0, steps = 0, path = null, timer;
-  const still = { ...demoLine[0], acc: 6, speed: 0, mock: false };
+  let i = 0, n = 0, steps = 0, path = null, riding = false, beat = 0, timer;
+  let still = { ...(ride ? ridePoints[0] : demoLine[0]), acc: 6, speed: 0, mock: false };
   const tick = () => {
+    if (path && riding) {
+      if (beat++ % RIDE_TICKS) return;
+      const p = path[i++]; if (p) { on.fix?.({ ...p, t: t0 + n++ * 1000 }); return; }
+      path = null; riding = false;                                  // at the gate, waiting
+    }
     if (!path) { on.fix?.({ ...still, t: t0 + n++ * 1000 }); return; }
     const p = path[Math.min(i++, path.length - 1)];
     if (i <= path.length) { steps += 2; on.steps?.(steps); }
@@ -68,8 +74,10 @@ function startDemo(on) {
   };
   timer = setInterval(tick, 1000 / DEMO_SPEEDUP);
   const stop = () => clearInterval(timer);
-  // The demo starts moving when recording starts and stays at the end when the route is done.
-  stop.go = () => { path = fakeWalk(demoLine, { noise: 3, seed: 101 + 37 * demoRun++, t0 }); i = 0; };
+  // The demo starts moving when told to, and stays at the end when the route is done.
+  stop.go = (leg) => { riding = leg === 'ride'; still = { ...still, ...demoLine[0] }; i = 0;
+    if (riding) { path = fakeWalk(ridePoints, { noise: 2, speed: SAMPLE_SPEED, seed: 11, t0 }); return; }
+    path = fakeWalk(demoLine, { noise: 3, seed: 101 + 37 * demoRun++, t0 }); };
   return stop;
 }
 

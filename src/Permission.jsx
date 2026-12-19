@@ -3,7 +3,7 @@ import { native, openSettings, openLocationSettings } from './lib/walk.js';
 
 /**
  * Asks for location and explains exactly what to do when it is refused or switched off.
- * follow: for the follow screen, which asks about steps later and may ask a route server for the way.
+ * follow: for the follow screen, which may ask a route server for the way.
  */
 export default function Permission({ perm, source, onAllow, onDemo, follow, why = T('This test needs your precise location while the app is open.') }) {
   const settings = native ? T('Tap Open settings, then Permissions, then Location. Choose "Allow only while using the app" and turn on "Use precise location". Come back and tap Try again.')
@@ -22,7 +22,7 @@ export default function Permission({ perm, source, onAllow, onDemo, follow, why 
   return (
     <section className={`perm ${['ask', 'checking', 'starting'].includes(perm) ? '' : 'perm-bad'}`}>
       <p>{text}</p>
-      {perm === 'ask' && native && <p className="muted small">{follow ? T('Android will ask next. Choose "While using the app" and keep "Precise" on.') : T('Android will ask next. Choose "While using the app" and keep "Precise" on. It may also ask about physical activity: that lets us count steps. You can refuse that one.')}</p>}
+      {perm === 'ask' && native && <p className="muted small">{T('Android will ask next. Choose "While using the app" and keep "Precise" on.')}</p>}
       {!busy && <button className="big go" onClick={onAllow}>{perm === 'ask' ? T('Allow location') : T('Try again')}</button>}
       {native && (perm === 'denied' || perm === 'approximate') && <button className="big" onClick={() => openSettings()}>{T('Open settings')}</button>}
       {native && perm === 'off' && <button className="big" onClick={() => openLocationSettings()}>{T('Turn on location')}</button>}

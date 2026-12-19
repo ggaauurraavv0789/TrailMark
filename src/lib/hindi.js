@@ -345,7 +345,6 @@ export const HI = {
   'Location is turned off on this phone. Tap Turn on location, switch it on, then come back and tap Try again.': 'इस फ़ोन में लोकेशन बंद है। "लोकेशन चालू करें" दबाएँ, उसे चालू करें, फिर वापस आकर "फिर कोशिश करें" दबाएँ।',
   'This browser cannot give a location. Use the TRAILMARK app on an Android phone.': 'यह ब्राउज़र लोकेशन नहीं दे सकता। Android फ़ोन पर TRAILMARK ऐप चलाएँ।',
   'GPS could not start. Tap Try again. If it keeps failing, restart the phone.': 'GPS शुरू नहीं हो सका। "फिर कोशिश करें" दबाएँ। फिर भी न चले तो फ़ोन दोबारा चालू करें।',
-  'Android will ask next. Choose "While using the app" and keep "Precise" on. It may also ask about physical activity: that lets us count steps. You can refuse that one.': 'अब Android पूछेगा। "While using the app" चुनें और "Precise" चालू रखें। वह physical activity भी पूछ सकता है: उससे क़दम गिने जाते हैं। उसे आप मना कर सकते हैं।',
   'Allow location': 'लोकेशन की अनुमति दें',
   'Try again': 'फिर कोशिश करें',
   'Open settings': 'सेटिंग खोलें',
