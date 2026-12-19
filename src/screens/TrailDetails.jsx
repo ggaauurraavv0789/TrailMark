@@ -5,13 +5,15 @@ import { summary } from '../lib/feedback.js';
 import { Snap } from '../Camera.jsx';
 import { ClipRecorder } from '../Clip.jsx';
 import { uid, del } from '../lib/db.js';
-import { trailLength, metresText, dateText, isChecked } from '../lib/format.js';
+import { trailLength, metresText, dateText, isChecked, clock } from '../lib/format.js';
 import { useBack } from '../lib/useBack.js';
 import { openMaps } from '../lib/walk.js';
 import { exportTrail, fileName } from '../lib/share.js';
 import { serverReady, user, uploadTrail, clipCheck, reportsOnline, pullReports } from '../lib/server.js';
 import { isActive, label, status } from '../lib/reports.js';
 import { shareBundle } from '../lib/device.js';
+import { hasRules } from '../lib/rules.js';
+import { NoticeScan, RuleEditor, RuleChips, NightCard, DayNight, useNight } from '../Rules.jsx';
 
 export default function TrailDetails({ id, go, back }) {
   useBack(back);
@@ -19,7 +21,8 @@ export default function TrailDetails({ id, go, back }) {
   const [photo, setPhoto] = useState(null);
   const [msg, setMsg] = useState('');
   const [who, setWho] = useState(null);
-  const [camera, setCamera] = useState(null);     // 'clip' or 'lift'
+  const [camera, setCamera] = useState(null);     // 'clip', 'lift' or 'notice'
+  const { night, setNight } = useNight(t);
   useEffect(() => { me().then(setWho); }, []);
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => { if (serverReady) user().then((u) => setSignedIn(!!u)).catch(() => {}); }, []);
@@ -35,9 +38,10 @@ export default function TrailDetails({ id, go, back }) {
     await saveTrail(next); if (old) await del('media:' + old.media).catch(() => {});
     setT(next); setMsg(kind === 'clip' ? T('Clip saved.') : T('Lift photo saved.'));
   }
+  async function saveRules(rules) { setCamera(null); const next = { ...t, rules }; await saveTrail(next); setT(next); }
   async function upload() {
     setMsg(T('Uploading…'));
-    try { const r = await uploadTrail(t); const next = { ...t, onServer: true }; await saveTrail(next); setT(next); setMsg(r.assigned ? `${T('Uploaded. The server picked a second person to check it.')}${r.points === false ? ` ${Tmade(r.reason)}` : ''}` : `${T('Uploaded.')} ${Tmade(r.reason || '')}`); }
+    try { const r = await uploadTrail(t); const next = { ...t, onServer: true }; await saveTrail(next); setT(next); const left = r.rulesLeft ? ` ${T('The society rules were not uploaded. Share the trail as a file to send them.')}` : ''; setMsg((r.assigned ? `${T('Uploaded. The server picked a second person to check it.')}${r.points === false ? ` ${Tmade(r.reason)}` : ''}` : `${T('Uploaded.')} ${Tmade(r.reason || '')}`) + left); }
     catch (e) { setMsg(T('Upload did not work: {why}', { why: Tmade(e.message) })); }
   }
   async function askAi() {
@@ -56,6 +60,7 @@ export default function TrailDetails({ id, go, back }) {
   }
   if (camera === 'clip') return <ClipRecorder title={T('5 seconds: entrance to the lift')} onClip={(b) => addInside('clip', b)} onCancel={() => setCamera(null)} />;
   if (camera === 'lift') return <Snap title={T('Lift photo')} onPhoto={({ photo }) => addInside('photo', photo)} onCancel={() => setCamera(null)} />;
+  if (camera === 'notice') return <NoticeScan old={t.rules} onSave={saveRules} onCancel={() => setCamera(null)} />;
   const fb = summary(t), mine = who && who === t.createdBy && !t.demo, hasClip = (t.inside || []).some((x) => x.kind === 'clip');
   return (
     <main className="screen">
@@ -67,8 +72,13 @@ export default function TrailDetails({ id, go, back }) {
         <dt>{T('Path')}</dt><dd>{metresText(trailLength(t))}, {Tn((t.stops || []).length, '{n} stop photo', '{n} stop photos')}{(t.inside || []).length ? `, ${T('{n} inside', { n: t.inside.length })}` : ''}</dd>
         <dt>{T('State')}</dt><dd>{t.demo ? T('Demo trail, made up for showing the app') : isChecked(t) ? Tn(t.checks.filter((c) => c.ok && c.by !== t.createdBy).length, 'Checked by a second person', 'Checked by {n} other people') : T('New: not yet checked by a second person')}</dd>
         {(fb.easy + fb['wrong-gate'] + fb.closed > 0) && <><dt>{T('Riders said')}</dt><dd>{[['easy', 'Easy'], ['wrong-gate', 'Wrong gate'], ['closed', 'Path closed']].filter(([k]) => fb[k]).map(([k, w]) => `${T(w)} (${fb[k]})`).join(', ')}</dd></>}
+        {t.lastDurationSec != null && <><dt>{T('Your last walk')}</dt><dd>{t.lastDurationDone ? T('{time} from gate to tower', { time: clock(t.lastDurationSec) }) : T('{time}, stopped before the tower', { time: clock(t.lastDurationSec) })}</dd></>}
         <dt>{T('Made')}</dt><dd>{dateText(t.createdAt)}{t.makerName ? `, ${t.makerName}` : ''}</dd>
       </dl>
+      {(hasRules(t.rules) || !t.demo) && <h2>{T('Society rules')}</h2>}
+      {t.demo ? <RuleChips rules={t.rules} /> : <RuleEditor rules={t.rules} onChange={saveRules} onScan={() => setCamera('notice')} />}
+      {setNight && hasRules(t.rules) && <DayNight night={night} setNight={setNight} />}
+      {night && <NightCard rules={t.rules} />}
       {(t.reports || []).filter((r) => isActive(r)).map((r) => <p key={r.id} className={`warn-box ${r.kind === 'closed' ? 'warn-closed' : ''}`}><b>{T(r.kind === 'closed' ? 'Closed at {m} m: {what}' : 'Hazard at {m} m: {what}', { m: r.at, what: T(label(r)) })}</b> <span className="muted small">{status(r) === 'confirmed' ? T('confirmed') : T('not yet confirmed')}{r.pretend ? ` (${T('demo')})` : ''}</span></p>)}
       <button className="big go" onClick={() => go('follow', t.id)}>{T('Follow this trail')}</button>
       {!t.demo && <button className="big" onClick={() => openMaps(t.line[0].lat, t.line[0].lng)}>{T('Ride to {gate} with Google Maps', { gate: t.gate })}</button>}

@@ -8,22 +8,22 @@ import { defaultSource as source, scanWifi } from '../lib/walk.js';
 import { scramble } from '../lib/wifi.js';
 import { useLive } from '../lib/useLive.js';
 import { useBack } from '../lib/useBack.js';
-import { metresText } from '../lib/format.js';
+import { metresText, clock } from '../lib/format.js';
 import { LIMITS } from '../lib/limits.js';
 import Permission from '../Permission.jsx';
 import WalkMap from '../WalkMap.jsx';
 import { Snap } from '../Camera.jsx';
 import { ClipRecorder, ClipPlayer } from '../Clip.jsx';
 import { places, name as signName } from '../lib/signs.js';
-
-const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+import { NoticeScan, RuleEditor } from '../Rules.jsx';
 
 /** Record a trail: names, wait for good GPS at the gate, walk with stop photos, arrive, review, save. */
 export default function Record({ back, done }) {
   const [step, setStep] = useState('names');           // names, gate, walk, review
   const [names, setNames] = useState({ place: '', gate: '', tower: '' });
   const [stops, setStops] = useState([]);              // { id, at, photo (data URL until saved), sign, note }
-  const [camera, setCamera] = useState(false);       // false, 'stop', 'lift' or 'clip'
+  const [camera, setCamera] = useState(false);       // false, 'stop', 'lift', 'clip' or 'notice'
+  const [rules, setRules] = useState(null);          // from the notice board: lib/rules.js
   const [inside, setInside] = useState([]);          // { id, kind: 'clip' | 'photo', data, note }
   const [error, setError] = useState('');
   const [gateCode, setGateCode] = useState('');
@@ -86,7 +86,7 @@ export default function Record({ back, done }) {
         line: simplify(r.track.points).map((p) => ({ lat: p.lat, lng: p.lng })), stops: saved, inside: indoor,
         createdBy: by, createdAt: Date.now(), demo: false,
         proof: { gate: gateProof, startedAt: r.startedAt, endedAt: Date.now(), steps: stepsNow(), secs: Math.round((Date.now() - r.startedAt) / 1000), checks: realWalk(r.raw, stepsNow()), raw: r.raw },
-        checks: [],
+        checks: [], rules,
         wifi: { gate: await scramble(r.wifi.gate, id), tower: await scramble(r.wifi.tower, id) },
       };
       await saveTrail(t); rec.current = null; done(id);
@@ -96,6 +96,7 @@ export default function Record({ back, done }) {
   if (camera === 'stop') return <Snap title={T('Stop photo at {m}', { m: metresText(rec.current?.track.length || 0) })} onPhoto={addStop} onCancel={() => setCamera(false)} />;
   if (camera === 'lift') return <Snap title={T('Lift or entrance photo')} onPhoto={({ photo }) => { setInside((x) => [...x, { id: uid(), kind: 'photo', data: photo, note: 'Lift' }]); setCamera(false); }} onCancel={() => setCamera(false)} />;
   if (camera === 'clip') return <ClipRecorder title={T('5 seconds: entrance to the lift')} onClip={(blob) => { setInside((x) => [...x.filter((y) => y.kind !== 'clip'), { id: uid(), kind: 'clip', data: blob, note: 'Entrance to the lift' }]); setCamera(false); }} onCancel={() => setCamera(false)} />;
+  if (camera === 'notice') return <NoticeScan old={rules} onSave={(x) => { setRules(x); setCamera(false); }} onCancel={() => setCamera(false)} />;
   const r = rec.current, len = r ? r.track.length : 0;
   const secs = r ? Math.round((Date.now() - r.startedAt) / 1000) : 0;
   const checks = step === 'review' && r ? realWalk(r.raw, stepsNow()) : [];
@@ -131,6 +132,8 @@ export default function Record({ back, done }) {
             {codeErr && <span className="err">{codeErr}</span>}
           </label>
           <p className="muted small">{T('If the guard has the TRAILMARK guard screen, ask for the code. It shows you were really at this gate.')}</p>
+          <p className="muted small">{T('Is there a notice board for delivery riders? Scan it, so the next rider knows the rules.')}</p>
+          <RuleEditor rules={rules} onChange={setRules} onScan={() => setCamera('notice')} />
           <button className="big go" disabled={live.state !== 'ready'} onClick={checkGateAndStart}>{live.state === 'ready' ? T("I'm at the gate: start") : T('Wait for GPS ready')}</button>
         </section>
       )}
@@ -153,6 +156,8 @@ export default function Record({ back, done }) {
           <WalkMap walks={[r ? [...r.track.points] : []]} />
           <p>{metresText(len)}, {Tn(stops.length, '{n} stop photo', '{n} stop photos')}</p>
           {stops.length > 0 && <Stops stops={stops} onNote={(id, note) => setStops((s) => s.map((x) => (x.id === id ? { ...x, note } : x)))} />}
+          <h2>{T('Society rules')}</h2>
+          <RuleEditor rules={rules} onChange={setRules} onScan={() => setCamera('notice')} />
           <h2>{T('Inside the tower')}</h2>
           <p className="muted small">{T('GPS is weak inside, so the next rider needs pictures. Record 5 seconds from the entrance towards the lift, and take a photo of the lift.')}</p>
           {inside.length > 0 && <div className="inside">{inside.map((x) => <figure key={x.id}>{x.kind === 'clip' ? <ClipPlayer blob={x.data} label={T('Entrance clip')} /> : <img src={x.data} alt={T('Lift')} />}<figcaption className="muted small">{Tmade(x.note)}</figcaption></figure>)}</div>}

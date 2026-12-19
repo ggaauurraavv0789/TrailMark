@@ -310,3 +310,20 @@ input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
 .menu-about { display:flex; flex-direction:column; gap:8px; padding:4px 14px; } .menu-about a { color:inherit; }
 @keyframes tm-slide { from { transform:translateX(-40px); opacity:.4; } to { transform:none; opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .menu, .menu-back { animation:none; } .switch, .switch::after { transition:none; } }
+
+/* Society rules */
+.rule-row { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:6px 8px; }
+.rule { display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1.5px solid var(--line-2); background:var(--card); color:var(--ink); font-size:.9rem; font-weight:650; padding:5px 12px; }
+.rule-btn { min-height:44px; cursor:pointer; } .rule .ico { width:16px; height:16px; flex:none; }
+.rule-pick { display:flex; flex-wrap:wrap; gap:10px; } .rule-pick .rule { font-size:1rem; padding:8px 16px 8px 12px; text-decoration:line-through; color:var(--muted); }
+.rule-pick .rule-on { background:var(--ok-soft); border-color:var(--ok-line); color:var(--ok); text-decoration:none; }
+.rule-note { display:flex; flex-direction:column; gap:4px; font-size:.92rem; overflow-wrap:anywhere; }
+.rule-edit { display:flex; flex-direction:column; gap:12px; }
+.night-card { display:flex; align-items:center; gap:12px; border-radius:var(--r-sm); padding:10px 14px; background:#FFC940; color:#2B1B00; box-shadow:var(--shadow); }
+.night-card .ico { width:24px; height:24px; flex:none; } .night-card b { display:block; font-family:var(--head); } .night-card span { font-size:.9rem; line-height:1.3; }
+.nav-top .night-card { padding:8px 14px; } .nav-top .night-card span { font-size:.84rem; }
+.day-night { display:inline-flex; align-self:flex-start; border-radius:999px; border:1.5px solid var(--line-2); background:var(--card); overflow:hidden; }
+.day-night button { min-height:44px; padding:4px 14px; border:0; background:none; color:var(--ink); font-weight:650; font-size:.88rem; cursor:pointer; } .day-night [aria-pressed="true"] { background:var(--btn); color:var(--on-btn); }
+.nav-top .rule-row { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:0 -12px; padding:0 12px 4px; } .nav-top .rule-row::-webkit-scrollbar { display:none; }
+.nav-top .rule { white-space:nowrap; font-size:.82rem; padding:3px 10px; box-shadow:var(--shadow); }
+.time-chip { font-weight:700; } .time-chip .ico { width:15px; height:15px; }

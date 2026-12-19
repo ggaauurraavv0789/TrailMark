@@ -14,11 +14,12 @@ export function useCamera() {
   }, []);
   return { ref, err, ready };
 }
-export function Snap({ onPhoto, onCancel, title }) {
+/** One photo and the text in it. sharp: reads a bigger picture, for small print. */
+export function Snap({ onPhoto, onCancel, title, wait, sharp }) {
   const { ref, err, ready } = useCamera(), [busy, setBusy] = useState(false);
   useEffect(() => { warmUp().catch(() => {}); }, []);
-  const take = async () => { setBusy(true); const c = toCanvas(ref.current); const photo = toPhoto(c); let text = ''; try { text = (await readText(c)).text; } catch (e) { console.warn(e); } onPhoto({ photo, text }); };
-  return <div className="cam"><video ref={ref} playsInline muted />{err && <p className="camerr">{err}</p>}<div className="camtop"><button className="ghost" onClick={onCancel}>{T('Close')}</button><b>{title}</b></div><div className="cambot">{busy ? <p>{T('Reading the sign…')}</p> : <button className="shutter" aria-label={T('Take photo')} disabled={!ready} onClick={take} />}</div></div>;
+  const take = async () => { setBusy(true); const c = toCanvas(ref.current, sharp ? 1600 : undefined); const photo = toPhoto(c); let text = ''; try { text = (await readText(c)).text; } catch (e) { console.warn(e); } onPhoto({ photo, text }); };
+  return <div className="cam"><video ref={ref} playsInline muted />{err && <p className="camerr">{err}</p>}<div className="camtop"><button className="ghost" onClick={onCancel}>{T('Close')}</button><b>{title}</b></div><div className="cambot">{busy ? <p>{wait || T('Reading the sign…')}</p> : <button className="shutter" aria-label={T('Take photo')} disabled={!ready} onClick={take} />}</div></div>;
 }
 /** Keeps reading until two readings agree, or gives up honestly. */
 export function Check({ expected, routeSigns, onResult, onCancel }) {

@@ -9,6 +9,8 @@ export const IconShield = () => <I><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-
 export const IconChevron = () => <I d="M9 6l6 6-6 6" />;
 export const IconPin = () => <I><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z" /><circle cx="12" cy="9" r="2.5" /></I>;
 export const IconUp = () => <I><path d="M12 3l7 17-7-4-7 4z" fill="currentColor" /></I>;
+export const IconTick = () => <I d="M5 12.5l4.5 4.5L19 7.5" />;
+export const IconClock = () => <I><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.2 2" /></I>;
 export const IconClose = () => <I d="M6 6l12 12M18 6L6 18" />;
 export const IconTarget = () => <I><circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="1.8" fill="currentColor" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" /></I>;
 export const IconWarn = () => <I><path d="M12 4L2.8 19.5h18.4z" /><path d="M12 10v4.2M12 17h.01" /></I>;
