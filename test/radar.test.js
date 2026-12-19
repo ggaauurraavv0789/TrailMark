@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { project, turnTo, sideWords } from '../src/lib/radar.js';
+import { project, turnTo, sideWords, wayWord } from '../src/lib/radar.js';
 
 const me = { lat: 23.03, lng: 72.52 };
 const north = { lat: 23.03 + 20 / 111195, lng: 72.52 };   // 20 m north
@@ -25,4 +25,8 @@ test('turn words', () => {
   expect(turnTo(me, east, 0)).toBeCloseTo(90, 0);
   expect(turnTo(me, north, 90)).toBeCloseTo(-90, 0);
   expect([0, 40, -40, 100, -100, 170].map(sideWords)).toEqual(['straight ahead', 'slightly right', 'slightly left', 'on your right', 'on your left', 'behind you']);
+});
+
+test('the way back is told from the walking direction', () => {
+  expect([0, -20, 60, -90, 119, 130, 180, -150].map(wayWord)).toEqual(['ahead', 'ahead', 'right', 'left', 'right', 'around', 'around', 'around']);
 });

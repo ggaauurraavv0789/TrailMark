@@ -10,8 +10,11 @@ export function project(pts, me, heading = 0) {
   return pts.map((p) => { const d = f(p); return { x: d.x * c - d.y * s, y: d.x * s + d.y * c }; });
 }
 
-/** Which way to face to reach `to`, compared to where the phone points: -180..180, negative is left. */
+/** Which way to face to reach `to`, compared to the direction they face: -180..180, negative is left. */
 export function turnTo(me, to, heading = 0) { return ((bearing(me, to) - heading + 540) % 360) - 180; }
+
+/** What to do to get back to the path: 'around', 'ahead', 'left' or 'right'. deg is the angle from the walking direction. */
+export const wayWord = (deg) => (Math.abs(deg) >= 120 ? 'around' : Math.abs(deg) <= 25 ? 'ahead' : deg < 0 ? 'left' : 'right');
 
 /** Clock-style words for a direction, for voice and text. */
 export function sideWords(deg) {

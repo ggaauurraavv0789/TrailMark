@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Track, Guide, metres, bearing } from '../lib/geo.js';
+import { Track, Guide, Line, metres } from '../lib/geo.js';
 import { getTrail, getMedia, saveTrail, listTrails, me as myId } from '../lib/trails.js';
 import { CHOICES, makeReport, answer, ahead, label, status } from '../lib/reports.js';
 import { LIMITS } from '../lib/limits.js';
@@ -14,7 +14,9 @@ import { cue } from '../lib/voice.js';
 import { useLive } from '../lib/useLive.js';
 import { useBack } from '../lib/useBack.js';
 import { metresText } from '../lib/format.js';
-import { turnTo, sideWords } from '../lib/radar.js';
+import { turnTo, sideWords, wayWord } from '../lib/radar.js';
+import { Motion, facingOf } from '../lib/motion.js';
+import { FootRoute } from '../lib/footroute.js';
 import Permission from '../Permission.jsx';
 import FollowMap from '../FollowMap.jsx';
 import { Accuracy } from './Record.jsx';
@@ -26,7 +28,8 @@ export default function Follow({ id, back, arrived, other }) {
   const [source, setSource] = useState(null);
   const [g, setG] = useState(null);             // latest Guide result
   const [me, setMe] = useState(null);            // smoothed position
-  const [course, setCourse] = useState(null);    // direction of movement, when there is no compass
+  const [motion, setMotion] = useState(null);    // { moving, course }: the walking direction
+  const [, redraw] = useState(0);
   const [lang, setLang] = useState('en');       // en, hi or off
   const [photo, setPhoto] = useState(null);      // { src, at, note } shown full screen
   const [reporting, setReporting] = useState(false);
@@ -39,7 +42,7 @@ export default function Follow({ id, back, arrived, other }) {
   const [others, setOthers] = useState([]);       // other trails to the same tower, for when the path is closed
   useEffect(() => { myId().then(setWho); }, []);
   useEffect(() => { if (trail) listTrails().then((all) => setOthers(all.filter((x) => x.id !== trail.id && x.tower === trail.tower && x.place === trail.place))); }, [trail?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const track = useRef(new Track()), guide = useRef(null), prev = useRef(null), said = useRef(new Map()), raw = useRef([]), wifiGate = useRef(null);
+  const track = useRef(new Track()), guide = useRef(null), mover = useRef(new Motion()), street = useRef(null), said = useRef(new Map()), raw = useRef([]), wifiGate = useRef(null);
   useEffect(() => { get('voice', 'en').then(setLang); }, []);
   const pickLang = (l) => { setLang(l); set('voice', l); said.current = new Map(); };
 
@@ -49,22 +52,33 @@ export default function Follow({ id, back, arrived, other }) {
   const live = useLive(source, (f) => {
     raw.current.push(f);
     if (raw.current.length === 1) wifiGate.current = scanWifi(source); // routers near the start, as a supporting signal
-    const n = track.current.add(f); if (!n || !guide.current) return;
-    setMe(n); setG(guide.current.update(n));
-    if (prev.current && metres(prev.current, n) > 3) { setCourse(bearing(prev.current, n)); prev.current = n; } else if (!prev.current) prev.current = n;
+    const n = track.current.add(f), m = mover.current.update(f, n); if (!n || !guide.current) return;
+    setMe(n); setMotion(m); setG(guide.current.update({ ...n, ...m }));
   });
   useEffect(() => { if (live.perm === 'on' && source === 'demo') live.go(); }, [live.perm, source]); // eslint-disable-line react-hooks/exhaustive-deps
   const line = useMemo(() => guide.current?.line, [trail, detour]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Walking: the walking direction. Standing still: the compass.
+  const heading = facingOf(motion ?? {}, source === 'demo' ? null : live.heading);
+  // Off the path: the dashed line to the nearest place ahead, over streets when the internet allows.
+  street.current ||= new FootRoute({ onRoute: () => redraw((n) => n + 1) });
+  useEffect(() => () => street.current?.clear(), []);
+  const onDetour = !!detour?.points, lost = !!g?.lost && (g.joined || onDetour);
+  const way = useMemo(() => {
+    if (!lost || !me) { street.current.clear(); return null; }
+    return street.current.way({ lat: me.lat, lng: me.lng }, { lat: g.back.lat, lng: g.back.lng }, source !== 'demo' && navigator.onLine !== false);
+  }, [g, lost, street.current.line]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wayLine = way && metres(way.points[0], way.points.at(-1)) > 1 ? new Line(way.points) : null;
+  const wayTo = wayLine ? wayWord(turnTo(me, wayLine.at(15), heading ?? 0)) : null;
+
   // Speak each new instruction once, and buzz when leaving the path or arriving.
   useEffect(() => {
     if (!g || !trail || !me) return;
-    const hd = (source !== 'demo' && live.heading != null ? live.heading : course) ?? 0;
-    const c = cue(g, { tower: trail.tower, where: g.back ? sideWords(turnTo(me, g.back, hd)) : null, gateFirst: !detour?.points && !g.joined && metres(me, trail.line[0]) > LIMITS.offPathMin }, said.current, lang);
+    const c = cue(g, { tower: trail.tower, way: wayTo, gateFirst: !detour?.points && !g.joined && metres(me, trail.line[0]) > LIMITS.offPathMin }, said.current, lang);
     if (!c) return;
     said.current.set(c.key, Date.now());
     speak(c.text, lang);
-    if (c.key === 'lost' || c.key.startsWith('wrong')) buzz('wrong'); else if (c.key === 'arrived') buzz('right');
+    if (c.key.startsWith('lost') || c.key.startsWith('wrong')) buzz('wrong'); else if (c.key === 'arrived') buzz('right');
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** At the end: a walk by someone other than the maker is the second-person check. */
@@ -87,8 +101,7 @@ export default function Follow({ id, back, arrived, other }) {
     const r = findRoute(await listTrails(), { from: me, place: trail.place, tower: trail.tower, pretendMode: source === 'demo' });
     if (!r) { setDetour('none'); return; }
     guide.current = new Guide(r.points); said.current = new Map(); setG(guide.current.update(me)); setDetour(r);
-    const hd = (source !== 'demo' && live.heading != null ? live.heading : course) ?? 0;
-    if (Math.abs(turnTo(me, guide.current.line.at(10), hd)) > 120) { said.current.set('start', Date.now()); if (lang !== 'off') speak(lang === 'hi' ? 'पीछे मुड़ें। दूसरे रास्ते से चलें।' : 'Turn back. Take the other recorded path.', lang); }
+    if (Math.abs(turnTo(me, guide.current.line.at(10), heading ?? 0)) > 120) { said.current.set('start', Date.now()); if (lang !== 'off') speak(lang === 'hi' ? 'पीछे मुड़ें। दूसरे रास्ते से चलें।' : 'Turn back. Take the other recorded path.', lang); }
   }
   async function saveReports(reports, msg) {
     const t = { ...trail, reports }; await saveTrail(t); setTrail(t); flash(msg);
@@ -126,16 +139,14 @@ export default function Follow({ id, back, arrived, other }) {
   if (trail === undefined) return <main className="screen"><p className="muted">Loading…</p></main>;
   if (!trail) return <main className="screen"><button className="link" onClick={back}>← Back</button><p>This trail is no longer on the phone.</p></main>;
 
-  const heading = source !== 'demo' && live.heading != null ? live.heading : course;
-  const onDetour = !!detour?.points;
   const soon = g && !onDetour ? ahead(trail.reports, g.at).filter((r) => source === 'demo' || !r.pretend).slice(0, 2) : [];
   const answered = (r) => r.by === who || [...r.confirms, ...r.clears].some((c) => c.by === who);
   const askAbout = me && who ? (trail.reports || []).find((r) => !answered(r) && !skip.includes(r.id) && ['reported', 'confirmed'].includes(status(r)) && metres(me, r.pos) <= LIMITS.reportNear) : null;
-  const toGate = me && !onDetour ? metres(me, trail.line[0]) : null, notStarted = !onDetour && (!g || g.at < 5);
+  const toGate = me && !onDetour ? metres(me, trail.line[0]) : null, notStarted = !onDetour && !g?.joined;
   let say = 'Waiting for GPS…', detail = '';
   if (g?.arrived) { say = `You have arrived at ${trail.tower}`; detail = 'Look for the entrance and the lift.'; }
   else if (!onDetour && g && !g.joined && toGate > LIMITS.offPathMin) { say = `Go to ${trail.gate} first`; detail = `It is ${metresText(toGate)} away, ${sideWords(turnTo(me, trail.line[0], heading ?? 0))}.`; }
-  else if (g?.lost) { say = 'You have left the path'; detail = `The path is ${sideWords(turnTo(me, g.back, heading ?? 0))}, ${metresText(metres(me, g.back))} away.`; }
+  else if (lost) { say = { around: 'Turn around', ahead: 'Path is straight ahead', left: 'Path is on your left', right: 'Path is on your right' }[wayTo ?? 'ahead']; detail = `You have left the path. It is ${metresText(wayLine?.len ?? 0)} away: follow the dashed line.`; }
   else if (onDetour && g && g.at < 10 && Math.abs(turnTo(me, line.at(10), heading ?? 0)) > 120) { say = 'Turn back'; detail = `The detour starts behind you. ${metresText(g.left)} to ${trail.tower}.`; }
   else if (g?.wrong) { say = "You're going the wrong way"; detail = 'Turn around.'; }
   else if (g?.turn && g.turn.in < 60) { say = g.turn.in < 8 ? `Turn ${g.turn.side} now` : `In ${metresText(g.turn.in)}, turn ${g.turn.side}`; detail = `${metresText(g.left)} to ${trail.tower}`; }
@@ -156,11 +167,12 @@ export default function Follow({ id, back, arrived, other }) {
       <header className="bar"><button className="link" onClick={back}>← Back</button><h1>{trail.tower}</h1>{source === 'demo' && <span className="badge">DEMO</span>}</header>
       {live.perm !== 'on' && live.perm !== 'idle' && <Permission perm={live.perm} source={source} onAllow={live.listen} onDemo={() => setSource('demo')} why="Following a trail needs your precise location while the app is open." />}
       {live.perm === 'on' && <>
-        <section className={`say ${(g?.lost && (g.joined || onDetour)) || g?.wrong ? 'say-lost' : g?.arrived ? 'say-done' : ''}`} aria-live="assertive">
+        <section className={`say ${lost || g?.wrong ? 'say-lost' : g?.arrived ? 'say-done' : ''}`} aria-live="assertive">
           <div className="say-big">{say}</div>
           {detail && <div className="say-small">{detail}</div>}
         </section>
-        {line && <FollowMap line={line} at={g?.at ?? 0} me={g?.shown ?? me} heading={heading} stops={onDetour ? [] : trail.stops} lost={g?.lost && (g.joined || onDetour)} back={g?.back} />}
+        {line && <FollowMap line={line} at={g?.at ?? 0} me={g?.shown ?? me} heading={heading} stops={onDetour ? [] : trail.stops} lost={lost} way={way?.points} />}
+        {way?.streets && <p className="muted small">Walking route: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">FOSSGIS</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Fix the map</a></p>}
         {heading == null && <p className="muted small">No compass yet: the map turns once you start walking.</p>}
         {soon.map((r) => (
           <section key={r.id} className={`warn-box ${r.kind === 'closed' ? 'warn-closed' : ''}`} role="status">

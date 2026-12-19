@@ -5,9 +5,9 @@ const RING = [20, 40];
 
 /**
  * Heading-up radar drawn from our own recorded path (no map tiles, works offline).
- * line: Line of the trail; at: metres along it; me: {lat,lng}; heading: degrees; stops: [{at}]; back: point to return to.
+ * line: Line of the trail; at: metres along it; me: {lat,lng}; heading: degrees; stops: [{at}]; way: points of the dashed line back to the path.
  */
-export default function Radar({ line, at, me, heading, stops = [], lost, back }) {
+export default function Radar({ line, at, me, heading, stops = [], lost, way }) {
   const ref = useRef(null);
   useEffect(() => {
     const c = ref.current; if (!c) return;
@@ -27,10 +27,10 @@ export default function Radar({ line, at, me, heading, stops = [], lost, back })
     for (const s of stops) { if (s.at < at - 5 || s.at > to) continue; const p = P(project([line.at(s.at)], me, hd)[0]); g.beginPath(); g.arc(p.X, p.Y, 7, 0, 7); g.fillStyle = '#FFFFFF'; g.fill(); }
     const end = P(project([line.at(line.len)], me, hd)[0]);
     g.fillStyle = '#FFFFFF'; g.fillRect(end.X - 9, end.Y - 9, 18, 18); g.fillStyle = '#0F2E22'; g.font = '700 12px sans-serif'; g.textAlign = 'center'; g.fillText('T', end.X, end.Y + 4);
-    if (lost && back) { const b = P(project([back], me, hd)[0]); stroke([{ X: cx, Y: cy }, b], '#FF8A65', 4, [10, 8]); }
-    // You: an arrow pointing up, which is the way the phone faces.
+    if (lost && way) stroke(project(way, me, hd).map(P), '#FF8A65', 4, [10, 8]);
+    // You: an arrow pointing up, which is the way they walk (or the phone faces, when standing).
     g.beginPath(); g.moveTo(cx, cy - 18); g.lineTo(cx + 12, cy + 12); g.lineTo(cx, cy + 5); g.lineTo(cx - 12, cy + 12); g.closePath();
     g.fillStyle = lost ? '#FF8A65' : '#FFFFFF'; g.fill(); g.strokeStyle = '#0F2E22'; g.lineWidth = 2; g.stroke();
-  }, [line, at, me, heading, stops, lost, back]);
+  }, [line, at, me, heading, stops, lost, way]);
   return <canvas ref={ref} className="radar" role="img" aria-label="Radar: the path ahead, with you in the middle facing up" />;
 }

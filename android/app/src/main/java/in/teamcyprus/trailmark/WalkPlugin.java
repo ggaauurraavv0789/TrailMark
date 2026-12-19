@@ -180,6 +180,8 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
         f.put("lng", l.getLongitude());
         f.put("acc", l.hasAccuracy() ? (double) l.getAccuracy() : 999.0);
         if (l.hasSpeed()) f.put("speed", (double) l.getSpeed());
+        // The direction of movement, when the phone is sure enough of it.
+        if (l.hasBearing() && (!l.hasBearingAccuracy() || l.getBearingAccuracyDegrees() <= 45)) f.put("course", (double) l.getBearing());
         f.put("t", l.getTime());
         boolean mock = Build.VERSION.SDK_INT >= 31 ? l.isMock() : l.isFromMockProvider();
         f.put("mock", mock);

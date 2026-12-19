@@ -13,7 +13,7 @@ const fail = (code, message) => Object.assign(new Error(message), { code });
 
 /**
  * Starts listening. Returns a function that stops everything.
- * on: { fix({lat,lng,acc,speed,t,mock}), steps(count), heading(deg), error(err) }
+ * on: { fix({lat,lng,acc,speed,course,t,mock}), steps(count), heading(deg), error(err) }
  */
 export async function startWalk(source, on) {
   if (source === 'phone') return startPhone(on);
@@ -41,7 +41,7 @@ async function startPhone(on) {
 function startBrowser(on) {
   if (!navigator.geolocation) throw fail('unsupported', 'This browser has no GPS');
   const id = navigator.geolocation.watchPosition(
-    (p) => on.fix?.({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, speed: p.coords.speed ?? undefined, t: p.timestamp, mock: false }),
+    (p) => on.fix?.({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, speed: p.coords.speed ?? undefined, course: p.coords.heading ?? undefined, t: p.timestamp, mock: false }),
     (e) => on.error?.(fail(e.code === 1 ? 'denied' : 'failed', e.message)),
     { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
   );

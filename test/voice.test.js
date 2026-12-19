@@ -13,11 +13,13 @@ test('says the start once, then each turn once at 35 m and once at the turn', ()
   expect(say({ at: 50, turn: { side: 'right', in: 5 } }, {}, said)).toBe(null);
 });
 
-test('left the path repeats every 20 seconds, arrival once', () => {
+test('left the path: says which way, repeats every 20 seconds, arrival once', () => {
   const said = new Map();
-  expect(say({ lost: true }, { where: 'on your left', now: 1000 }, said)).toBe('You have left the path. The path is on your left.');
-  expect(say({ lost: true }, { where: 'on your left', now: 5000 }, said)).toBe(null);
-  expect(say({ lost: true }, { where: 'on your left', now: 21500 }, said)).toMatch(/left the path/);
+  expect(say({ lost: true }, { way: 'left', now: 1000 }, said)).toBe('You have left the path. The path is on your left.');
+  expect(say({ lost: true }, { way: 'around', now: 5000 }, said)).toBe(null);
+  expect(say({ lost: true }, { way: 'around', now: 9500 }, said)).toBe('You have left the path. Turn around.');   // new advice comes sooner
+  expect(say({ lost: true }, { way: 'around', now: 21500 }, said)).toBe(null);
+  expect(say({ lost: true }, { way: 'right', now: 22000 }, said)).toMatch(/on your right/);
   expect(say({ arrived: true }, {}, said)).toBe('You have arrived at Tower B.');
   expect(say({ arrived: true }, {}, said)).toBe(null);
 });

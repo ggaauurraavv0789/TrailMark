@@ -46,7 +46,8 @@ export function splitRoute(line, at) {
   return { walked: feature('LineString', before.length ? [...before, here] : [here, here]), left: feature('LineString', after.length ? [here, ...after] : [here, here]) };
 }
 export const stopPoints = (line, stops = []) => ({ type: 'FeatureCollection', features: stops.map((s) => feature('Point', pt(line.at(s.at)))) });
-export const wayBack = (me, back) => ({ type: 'FeatureCollection', features: me && back ? [feature('LineString', [pt(me), pt(back)])] : [] });
+/** The dashed line back to the path: points from the rider to the rejoin point. */
+export const wayBack = (points) => ({ type: 'FeatureCollection', features: points?.length > 1 ? [feature('LineString', points.map(pt))] : [] });
 
 /** Our own layers, drawn over the streets. The route has a darker outline; the part walked is grey. */
 export const routeLayers = [

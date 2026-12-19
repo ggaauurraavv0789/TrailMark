@@ -14,7 +14,7 @@ const marker = (html, name) => { const d = document.createElement('div'); d.clas
  * until the map is ready and whenever it cannot load, so following never depends on the internet.
  */
 export default function FollowMap(props) {
-  const { line, at, me, heading, stops, lost, back } = props;
+  const { line, at, me, heading, stops, lost, way } = props;
   const box = useRef(null), map = useRef(null), arrow = useRef(null), pin = useRef(null), seen = useRef(null), frame = useRef(0), held = useRef(false), following = useRef(true), latest = useRef(props);
   latest.current = props;
   const [mode, setMode] = useState('waiting');   // waiting, map or canvas
@@ -57,9 +57,9 @@ export default function FollowMap(props) {
     const m = map.current; if (mode !== 'map' || !m) return;
     const r = splitRoute(line, at), end = line.at(line.len);
     m.getSource('walked').setData(r.walked); m.getSource('left').setData(r.left);
-    m.getSource('stops').setData(stopPoints(line, stops)); m.getSource('back').setData(wayBack(lost && me, back));
+    m.getSource('stops').setData(stopPoints(line, stops)); m.getSource('back').setData(wayBack(lost && way));
     pin.current.setLngLat([end.lng, end.lat]);
-  }, [mode, line, at, stops, lost, me, back]);
+  }, [mode, line, at, stops, lost, way]);
   useEffect(() => { arrow.current?.getElement().classList.toggle('is-lost', !!lost); }, [mode, lost]);
 
   // Glides the arrow and camera to the newest position and direction, then rests.
@@ -98,7 +98,7 @@ export default function FollowMap(props) {
   );
 }
 
-/** Compass direction, or the direction of the path when there is none yet. */
+/** Where they are going (or facing, when standing), or the direction of the path when there is none yet. */
 function facing({ heading, line, at }) {
   if (heading != null) return heading;
   return line ? bearing(line.at(Math.min(at, line.len - 8)), line.at(Math.min(line.len, at + 8))) : 0;

@@ -1,0 +1,87 @@
+// Walking direction, wrong way, rejoining ahead, and the polite walking route back to the path.
+import { beforeEach, expect, test } from 'vitest';
+import { Guide, Line, Track, bearing, metres, turnAngle } from '../src/lib/geo.js';
+import { Motion, facingOf } from '../src/lib/motion.js';
+import { FootRoute, SERVER, resetAsk } from '../src/lib/footroute.js';
+import { fakeWalk } from '../src/lib/sim.js';
+
+const M = (x, y) => ({ lat: 23.03 + y / 111195, lng: 72.52 + x / (111195 * Math.cos(23.03 * Math.PI / 180)) });
+const road = [M(0, 0), M(0, 80), M(80, 80), M(80, 200)];
+/** Walks like the app does. heading: what the compass says at each reading. */
+const go = (raw, compass = () => 0, trail = road) => { const g = new Guide(trail), t = new Track(), m = new Motion(); return raw.map((f, i) => { const n = t.add(f), mo = m.update(f, n); return n && { ...g.update({ ...n, ...mo }), ...mo, i, max: g.max, face: facingOf(mo, compass(i)) }; }).filter(Boolean); };
+// Drifting GPS around one place: a noisy walk with the walking taken out.
+const still = (p, secs, seed) => fakeWalk([p, { ...p, lat: p.lat + secs * 1.3 / 111195 }], { noise: 6, seed }).slice(0, secs).map((f, i) => ({ ...f, lat: f.lat - i * 1.3 / 111195, speed: 0 }));
+const spinning = (i) => (i * 97) % 360;
+
+test('walking: the GPS direction is used, not the compass', () => {
+  for (const r of go(fakeWalk([M(0, 0), M(0, 80)], { seed: 5 }), () => 180).slice(10)) { expect(r.moving).toBe(true); expect(Math.abs(turnAngle(0, r.face))).toBeLessThan(45); }
+  const raw = fakeWalk([M(0, 0), M(0, 80)], { seed: 5 }).map((f) => ({ ...f, course: 20 }));       // a phone that reports its direction
+  expect(go(raw, () => 180).at(-1).face).toBeCloseTo(20, 0);
+});
+
+test('standing still: the compass is used, and a spinning compass or GPS drift never says wrong way', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const walk = fakeWalk([M(0, 0), M(0, 80)], { noise: 6, seed }), stop = still(M(0, 80), 300, seed * 3).map((f, i) => ({ ...f, t: walk.at(-1).t + (i + 1) * 1000 }));
+    const r = go([...walk, ...stop], spinning).filter((x) => x.i > walk.length + 5);
+    expect(r.every((x) => !x.moving && x.face === spinning(x.i))).toBe(true);
+    expect(r.some((x) => x.wrong || x.lost), `seed ${seed}`).toBe(false);
+  }
+});
+
+test('phones that give no speed still know walking from standing', () => {
+  const none = (w) => w.map(({ speed, ...f }) => f); // eslint-disable-line no-unused-vars
+  expect(go(none(fakeWalk([M(0, 0), M(0, 80)], { seed: 3 }))).at(-1).moving).toBe(true);
+  expect(go(none(still(M(0, 0), 60, 4))).at(-1).moving).toBe(false);
+});
+
+test('wrong way is said within 30 m of turning back, typically under 20 m', () => {
+  const late = [];
+  for (let s = 1; s <= 40; s++) { const r = go(fakeWalk([M(0, 0), M(0, 80), M(60, 80), M(0, 80), M(0, 0)], { seed: s * 13 })).find((x) => x.wrong); late.push(r.i * 1.3 - 140); }
+  late.sort((a, b) => a - b); expect(late[0]).toBeGreaterThan(0); expect(late[20]).toBeLessThan(20); expect(late.at(-1)).toBeLessThan(30);
+});
+
+test('a detour round a block: always sent to a place ahead, and carries on when back on the path', () => {
+  for (let s = 1; s <= 20; s++) {
+    const r = go(fakeWalk([M(0, 0), M(0, 40), M(-50, 40), M(-50, 140), M(80, 140), M(80, 200)], { seed: s * 7 })), l = new Line(road), lost = r.filter((x) => x.lost);
+    expect(lost.length).toBeGreaterThan(20);
+    for (const x of lost) { const at = l.near(x.back).at; expect(at).toBeGreaterThanOrEqual(x.max - 0.5); expect(at).toBeGreaterThan(20); }
+    expect(r.at(-1)).toMatchObject({ lost: false, arrived: true, wrong: 0 });
+  }
+});
+
+test('after arriving, walking away never brings back directions; starting again at the gate does', () => {
+  const g = new Guide(road), at = (p) => g.update({ ...p, acc: 5, moving: true, course: 0 }); let r;
+  for (let y = 0; y <= 80; y += 2) at(M(0, y)); for (let x = 0; x <= 80; x += 2) at(M(x, 80)); for (let y = 80; y <= 200; y += 2) r = at(M(80, y));
+  expect(r.arrived).toBe(true);
+  for (let y = 200; y <= 400; y += 5) { r = at(M(80, y)); expect(r).toMatchObject({ arrived: true, lost: false, wrong: 0 }); }
+  for (let i = 0; i < 4; i++) r = at(M(0, 0)); expect(r).toMatchObject({ arrived: false, lost: false });
+});
+
+// The shared routing server. Never called for real here.
+beforeEach(resetAsk);
+const me = M(-60, 40), to = M(0, 60), later = () => new Promise((r) => setTimeout(r, 0));
+const answer = (pts) => async () => ({ ok: true, json: async () => ({ code: 'Ok', routes: [{ geometry: { coordinates: pts.map((p) => [p.lng, p.lat]) } }] }) });
+
+test('off the path: a straight line first, then the walking route, trimmed as you go', async () => {
+  let drawn = 0; const urls = [], f = new FootRoute({ fetchFn: (u) => { urls.push(u); return answer([M(-60, 60), M(-30, 60)])(); }, onRoute: () => drawn++ });
+  expect(f.way(me, to, true)).toEqual({ streets: false, points: [me, to] }); await later(); await later();
+  expect(drawn).toBe(1); expect(urls[0].startsWith(SERVER)).toBe(true); expect(urls[0]).toContain('/routed-foot/');
+  const w = f.way(me, to, true); expect(w.streets).toBe(true); expect(w.points.length).toBe(4); expect(metres(w.points.at(-1), to)).toBeLessThan(0.1);
+  expect(f.way(M(-40, 60), to, true).points.length).toBe(3);
+  f.clear(); expect(f.way(me, to, false).streets).toBe(false);
+});
+
+test('asks at most once every 20 seconds for the whole app, and never when offline', async () => {
+  let n = 0, t = 1e6; const opt = { now: () => t, fetchFn: async () => { n++; throw new Error('down'); } }, a = new FootRoute(opt), b = new FootRoute(opt);
+  a.way(me, to, false); expect(n).toBe(0);
+  for (const s of [0, 5, 10, 19.9]) { t = 1e6 + s * 1000; a.way(me, to, true); b.way(me, to, true); await later(); } expect(n).toBe(1);
+  t = 1e6 + 20001; b.way(me, to, true); await later(); expect(n).toBe(2);
+  expect(a.way(me, to, true)).toEqual({ streets: false, points: [me, to] });      // failed: the straight line stays
+});
+
+test('a bad answer, a huge way round or rejoining keeps the straight line', async () => {
+  for (const fetchFn of [async () => ({ ok: false, status: 429 }), async () => ({ ok: true, json: async () => ({ code: 'NoRoute' }) }), async () => ({ ok: true, json: async () => ({ code: 'Ok', routes: [{ geometry: { coordinates: [[1], ['x', 2]] } }] }) }), answer([M(-60, 900), M(0, 900)])]) {
+    resetAsk(); const f = new FootRoute({ fetchFn }); f.way(me, to, true); await later(); await later(); expect(f.way(me, to, false).streets).toBe(false);
+  }
+  resetAsk(); let seen; const f = new FootRoute({ fetchFn: (u, { signal }) => { seen = signal; return new Promise(() => {}); } }); f.way(me, to, true); f.clear(); expect(seen.aborted).toBe(true);
+});
