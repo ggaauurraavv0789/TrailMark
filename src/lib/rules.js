@@ -27,7 +27,7 @@ function tidy(line) {
 }
 
 // Phrases end at a full stop or a comma, or where a new instruction starts. A line that stops in the middle goes on in the next one.
-const GOES_ON = /\b(from|at|use|using|in|the|for|through|via|to|of|after|before|by|only|no|not|service|main|and|or|ka|ki|ke|se|par|sirf|delivery)$/;
+const GOES_ON = /\b(from|at|use|using|in|the|for|through|via|to|of|after|before|by|no|not|service|main|and|or|ka|ki|ke|se|par|sirf|delivery)$/;
 function phrases(raw) {
   const lines = [];
   for (const line of String(raw ?? '').split(/\r?\n/)) {
