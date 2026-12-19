@@ -20,13 +20,15 @@ In Terminal, inside this repository:
 brew install supabase/tap/supabase
 supabase login
 supabase link --project-ref YOUR_PROJECT_ID
-supabase db push
+supabase db push --remote --dry-run
+supabase db push --remote
 supabase functions deploy
 ```
 
 - `supabase login` opens the browser; you sign in there, not in Terminal.
-- `supabase link` asks for the database password. Type it into Terminal only.
-- `supabase db push` creates the tables, access rules and the photo store from `supabase/migrations/`.
+- If any step asks for the database password, type it into Terminal only.
+- `--dry-run` only lists the files that would be loaded. Check the list, then run the real one.
+- `supabase db push --remote` creates the tables, access rules and the photo store from `supabase/migrations/`. Without `--remote`, newer versions of the tool look for a database on your Mac instead.
 - `supabase functions deploy` uploads the seven server functions: `assign-checker`, `submit-check`, `gate-register`, `gate-verify`, `clip-check`, `report-add`, `report-answer`.
 
 Check: in the Supabase dashboard, **Table Editor** shows `trails`, `points_ledger`, `gates` and others, and **Edge Functions** lists seven functions.

@@ -7,3 +7,4 @@ _local
 android/.gradle
 android/local.properties
 android/**/build
+supabase/.temp

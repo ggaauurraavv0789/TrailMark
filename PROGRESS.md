@@ -17,7 +17,7 @@ A part reaches 100% only after it works on a real Android phone. Passing tests o
 | 9 | Inside the tower: clip and photos | 50% | 5-second clip with no sound, lift photo, sign check. Clip recorded and played in a browser. Not tried on a phone |
 | 10 | Second-person check | 85% | Passed on real phones with real GPS: one person recorded, another followed, and the trail became Checked (18 Dec, one trail). Own trail, demo trail and demo GPS never count. The path limit is now 20 m instead of 15 m, and the walker must make each turn; both tried only with pretend walks. Not yet tried on other trails or through the server |
 | 11 | Closed paths and reroute | 55% | Fixed-choice reports, a second nearby person confirms, expire after 24 or 72 hours. "Find a way around" joins saved trails of the same society where they meet and finds the shortest way avoiding closed parts; says so when there is none. When signed in, reports and answers go through the server, which checks the person's recent GPS is near. Tested with pretend paths, a fake server and in a browser |
-| 12 | Sign-in and shared trails | 35% | Supabase tables, access rules and server functions, tested against a local copy of Postgres with fake users. App screens tested with a fake server. A trail and its files are locked once a check starts. Never run against a real Supabase project; Google sign-in never tried |
+| 12 | Sign-in and shared trails | 35% | Supabase tables, access rules and server functions, tested against a local copy of Postgres with fake users. App screens tested with a fake server. A trail and its files are locked once a check starts. Tables and all seven functions are on the real Supabase project since 19 Dec, and they refuse anyone not signed in. Nobody has signed in from the app yet |
 | 13 | Points wallet | 35% | Server locks 10 points when a trail is uploaded, releases them only after a server-chosen second person passes, and gives the checker 5. No points for a near-copy of a shared path, or for deleting and sharing a checked path again. Tested in the local database only |
 | 14 | AI clip check | 25% | Server function asks Gemini 3.8 Flash (low thinking) yes, no or not sure, as advice only, 20 a day per person. It goes through OpenRouter, or to Google directly with a server setting. Tested with a fake key and fake answers. Never called the real model |
 | 15 | Arrival feedback and clip editing | 55% | Easy, Wrong gate, Path closed after arriving (one per person per day). The maker can add or replace the tower clip later. Browser only |
@@ -31,7 +31,7 @@ Website: built separately by Gaurav.
 
 1. Kunal: walk one route 5 times with the GPS test (main APK) and send the copied result
 2. Kunal: follow the campus trail again with the new trailmark-full.apk: street map, walking at the road edge, turning back for 15 m, and once with mobile data off
-3. Kunal: create the Supabase project and keys with `docs/server-setup.md`, then try sign-in and a server check on two phones
+3. Gaurav: add the two GitHub variables (step 5 of `docs/server-setup.md`) and rebuild. Then Kunal: try sign-in and a server check on two phones
 4. Change limits in `src/lib/limits.js` after real walks, and write down why
 
 Prototype round ends 20 December 2026.
@@ -41,7 +41,7 @@ Prototype round ends 20 December 2026.
 - The street map on a real phone: speed, battery, data use, and switching to the radar when the signal drops
 - The new off-path limits and the wrong-way warning on a real walk
 - Permission prompts when refused, and the step counter
-- Everything on the server: no real Supabase project or Gemini key exists yet
+- Everything that needs a signed-in person on the real server: uploads, checks, points, gate codes, reports, and a clip check with the real model
 - Google sign-in coming back to the app, the Wi-Fi scan, the guard screen staying awake
 - On the next and full builds: camera, clip recording, Hindi voice on the phone, Google Maps opening, sharing a file between two phones, opening a shared file
 - GPS beside tall towers
@@ -61,4 +61,4 @@ Prototype round ends 20 December 2026.
 | 18 Dec | full branch: arrival feedback, clip editing, rerouting over saved paths, gate code, Supabase server with tests, AI clip check, Wi-Fi as a soft signal, 3D view. Browser, demo GPS and fake server only |
 | 18 Dec | full branch fixes: trails and files locked once a check starts, stricter gate code, no points for copied paths or re-uploads, reports through the server with a nearby check, settable Gemini address. Tested with a local database and fake keys only |
 | 18 Dec | full branch: light redesign (theme, logo, splash animation, home screen, app icon). Browser only |
-| 19 Dec | full branch, after the campus walk: wider off-path and arrival limits, pointer snaps to the path, wrong-way warning, street map (MapLibre, OpenFreeMap) with the radar as offline fallback. Second-person path limit 15 to 20 m, and each turn must be made. Clip check goes through OpenRouter, with a 20 second limit |
+| 19 Dec | full branch, after the campus walk: wider off-path and arrival limits, pointer snaps to the path, wrong-way warning, street map (MapLibre, OpenFreeMap) with the radar as offline fallback. Second-person path limit 15 to 20 m, and each turn must be made. Clip check goes through OpenRouter, with a 20 second limit. Tables and functions loaded into the real Supabase project |
