@@ -14,6 +14,7 @@ export const HI = {
   'About': 'ऐप के बारे में',
   'TRAILMARK guides riders from the society gate to the right tower, along a path someone has walked.': 'TRAILMARK राइडर को सोसाइटी के गेट से सही टावर तक ले जाता है, उस रास्ते से जिस पर कोई पहले चल चुका है।',
   'This is a student prototype. Follow signs and the guard over the app.': 'यह छात्रों का बनाया नमूना ऐप है। ऐप से ज़्यादा बोर्ड और गार्ड की बात मानें।',
+  'When you leave the path with internet on, your position is sent to a free walking-route service (FOSSGIS) to find the way back.': 'इंटरनेट चालू होने पर जब आप रास्ते से हटते हैं, तो वापस आने का रास्ता ढूँढने के लिए आपकी जगह एक मुफ़्त पैदल-रास्ता सेवा (FOSSGIS) को भेजी जाती है।',
   'Street map': 'सड़क का नक्शा',
   'Walking routes': 'पैदल रास्ते',
   'TRAILMARK is starting': 'TRAILMARK शुरू हो रहा है',
