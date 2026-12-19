@@ -4,6 +4,8 @@ export function makeStore(admin) {
   return {
     trail: (id) => one(admin.from('trails').select('*').eq('id', id).maybeSingle()),
     assignment: (id) => one(admin.from('check_assignments').select('*').eq('id', id).maybeSingle()),
+    /** Was this person picked to check the trail? Same rule as is_checker_of() in the database. */
+    isChecker: async (trailId, userId) => (await one(admin.from('check_assignments').select('id').eq('trail_id', trailId).eq('checker', userId).neq('state', 'expired').limit(1))).length > 0,
     pickChecker: async (trailId, pay = true) => one(admin.rpc('pick_checker', { p_trail: trailId, p_pay: pay })),
     /** Paths starting near this trail's start: other trails shared before it, and every path that ever passed a check. */
     pathsNear: async (t, box = 0.002) => {

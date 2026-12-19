@@ -14,6 +14,24 @@ export async function me() {
   return id;
 }
 
+/** The account signed in on this phone, kept so it is also known without internet. */
+export const account = () => kv.get('account', null);
+export const setAccount = (id) => (id ? kv.set('account', id) : kv.del('account'));
+/** Writes the maker's account into a trail made on this phone, so their other phones are recognised too. */
+export async function withMaker(t) {
+  if (!t || t.makerAccount || t.demo || t.createdBy !== await me()) return t;
+  const a = await account(); return a ? { ...t, makerAccount: a } : t;
+}
+
+// An unfinished recording. It is not in the trail list, so it cannot be followed, shared, uploaded or checked.
+// Photos are kept apart from the path, so saving every few seconds stays small.
+export const saveDraft = (walk, media) => Promise.all([kv.set('draft', walk), ...(media ? [kv.set('draft:media', { ...media, id: walk.id })] : [])]);
+export async function getDraft() {
+  const [d, m] = await Promise.all([kv.get('draft', null), kv.get('draft:media', null)]);
+  return d && { stops: [], inside: [], rules: null, ...(m?.id === d.id ? m : {}), ...d };
+}
+export const clearDraft = () => Promise.all([kv.del('draft'), kv.del('draft:media')]);
+
 export async function listTrails() {
   const ids = await kv.get('trails', []);
   const all = await Promise.all(ids.map((id) => kv.get('trail:' + id, null)));

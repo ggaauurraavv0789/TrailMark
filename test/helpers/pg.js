@@ -16,7 +16,7 @@ export const SUPABASE_STUB = `
   alter table storage.objects enable row level security;
   create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
   grant usage on schema storage, public to anon, authenticated, service_role;
-  grant all on storage.objects to authenticated, service_role; grant execute on function storage.foldername(text) to authenticated;
+  grant all on storage.objects to anon, authenticated, service_role; grant execute on function storage.foldername(text) to anon, authenticated;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 `;
@@ -34,6 +34,7 @@ export async function startDb() {
     await db.exec('begin');
     try {
       if (who === 'server') await db.exec('set local role service_role');
+      else if (who === 'anon') await db.exec('set local role anon');
       else { await db.exec('set local role authenticated'); await db.query("select set_config('request.jwt.claim.sub', $1, true)", [U[who]]); }
       const r = await db.query(sql, params);
       await db.exec('commit'); return r.rows;

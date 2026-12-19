@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Each branch is its own app with its own release, so no build ever replaces another:
-      # main -> trailmark.apk (prototype), next -> trailmark-next.apk (next-apk), full -> trailmark-full.apk (full-apk).
+      # main -> trailmark.apk (prototype, public), next -> trailmark-next.apk (next-apk), full -> trailmark-full.apk (full-apk). The last two are drafts.
       - name: Choose the app for this branch
         run: |
           case "$GITHUB_REF_NAME" in
@@ -38,11 +38,19 @@ jobs:
       - run: npx cap sync android
       - name: Name the app
         run: sed -i "s|<string name=\"app_name\">TRAILMARK</string>|<string name=\"app_name\">$NAME</string>|" android/app/src/main/res/values/strings.xml
-      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace ${SUFFIX:+-PidSuffix=$SUFFIX}
+      # Three APKs from the same code, key, app ID and version: new phones (arm64), old 32-bit phones, and both in one file.
+      - name: Build the three APKs
         working-directory: android
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
-      - name: Publish the download link
+        run: |
+          chmod +x gradlew
+          for kind in "=arm64-v8a" "-32bit=armeabi-v7a" "-universal=arm64-v8a,armeabi-v7a"; do
+            rm -rf app/build/outputs/apk
+            ./gradlew assembleDebug --no-daemon --stacktrace "-Pabis=${kind#*=}" ${SUFFIX:+-PidSuffix=$SUFFIX}
+            cp app/build/outputs/apk/debug/app-debug.apk "../${APK%.apk}${kind%%=*}.apk"
+          done
+          ls -l ../trailmark*.apk
+      - name: Publish the download links
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release view "$TAG" || gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "$TITLE" --notes "Download $APK on an Android phone and open it."
-          gh release upload "$TAG" "$APK" --clobber
+          gh release view "$TAG" || gh release create "$TAG" $([ -n "$SUFFIX" ] && echo --draft) --prerelease --target "$GITHUB_SHA" --title "$TITLE" --notes "Download $APK on an Android phone and open it."
+          gh release upload "$TAG" "$APK" "${APK%.apk}-32bit.apk" "${APK%.apk}-universal.apk" --clobber

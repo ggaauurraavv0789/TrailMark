@@ -95,6 +95,8 @@ export const LIMITS = {
   spreadGood: 8,         // m: 90% of points within this = good
   spreadUsable: 15,      // m: within this = usable, above = poor
   readyAcc: 12,          // m: start a walk or recording only at this accuracy or better
+  draftEvery: 10,        // s: an unfinished recording is saved this often
+  resumeNear: 20,        // m: a recording goes on only once the rider is this close to where it stopped
   minWalk: 20,           // m: a test walk shorter than this is not counted
   minWalkPoints: 5,      // good readings needed in a test walk
 

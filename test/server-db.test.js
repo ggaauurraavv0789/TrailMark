@@ -121,9 +121,25 @@ test('the owner can replace files only while the trail is new', async () => {
 
 test('rules travel with a trail, and only its maker can change them', async () => {
   await as('maker', "insert into trails (id, place, gate, tower, line, rules) values ('trail-rules', 'Rule Park', 'Gate 2', 'Tower B', $1, $2)", [line, JSON.stringify({ liftRule: 'Stairs Only', curfewHour: 22 })]);
-  expect((await as('rider2', "select rules from trails where id = 'trail-rules'"))[0].rules).toEqual({ liftRule: 'Stairs Only', curfewHour: 22 });
+  expect((await as('maker', "select rules from trails where id = 'trail-rules'"))[0].rules).toEqual({ liftRule: 'Stairs Only', curfewHour: 22 });
   expect((await as('rider2', "update trails set rules = '{}' where id = 'trail-rules' returning id")).length).toBe(0);
   expect((await as('maker', "update trails set rules = '{\"curfewHour\": 23}' where id = 'trail-rules' returning id")).length).toBe(1);
   await expect(as('maker', "update trails set rules = '[1]' where id = 'trail-rules'")).rejects.toThrow(/check constraint/);
   await expect(as('maker', "update trails set rules = $1 where id = 'trail-rules'", [JSON.stringify({ rawNote: 'x'.repeat(3000) })])).rejects.toThrow(/check constraint/);
+});
+
+test('a trail and its files can be read only by its maker and its checkers', async () => {
+  const sees = async (who, id) => [(await as(who, 'select id from trails where id = $1', [id])).length, (await as(who, "select id from storage.objects where name like $1", [id + '/%'])).length];
+  await share('maker', 'trail-priv'); await as('maker', "insert into storage.objects (bucket_id, name) values ('trail-media', 'trail-priv/clip')");
+  expect(await sees('maker', 'trail-priv')).toEqual([1, 1]);
+  for (const who of ['rider2', 'rider3', 'anon']) expect(await sees(who, 'trail-priv'), who).toEqual([0, 0]);
+  await as('server', "insert into check_assignments (trail_id, checker) values ('trail-priv', $1)", [U.rider2]);
+  expect(await sees('rider2', 'trail-priv')).toEqual([1, 1]);
+  for (const who of ['rider3', 'anon']) expect(await sees(who, 'trail-priv'), who).toEqual([0, 0]);
+  for (const [state, n] of [['passed', 1], ['failed', 1], ['expired', 0]]) {
+    await as('server', "update check_assignments set state = $1 where trail_id = 'trail-priv'", [state]);
+    expect(await sees('rider2', 'trail-priv'), state).toEqual([n, n]);
+  }
+  expect((await as('rider2', "update trails set tower = 'x' where id = 'trail-priv' returning id")).length).toBe(0);
+  await expect(as('anon', "select is_checker_of('trail-priv')")).rejects.toThrow(/permission denied/);
 });

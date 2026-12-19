@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { tap } from './lib/device.js';
 import { T, getLang } from './lib/i18n.js';
 import { parseNoticeText, joinRules, cleanRules, hasRules, nightRule, RULE_KEYS } from './lib/rules.js';
 import { gateParts, hourText } from './lib/voice.js';
@@ -72,9 +73,9 @@ export function NoticeScan({ old, onSave, onCancel }) {
           <p className="muted">{T('Check these against the board. Tap a rule to take it out.')}</p>
           <div className="rule-pick">{keys.map((k) => { const on = !off.includes(k); return <button key={k} className={`rule rule-btn ${on ? 'rule-on' : ''}`} aria-pressed={on} onClick={() => setOff(on ? [...off, k] : off.filter((x) => x !== k))}>{on ? <IconTick /> : <IconClose />}{ruleText(k, read[k])}</button>; })}</div>
           {read.rawNote && <p className="rule-note"><span className="muted small">{T('Read from the board')}</span>{read.rawNote}</p>}
-          <button className="big go" disabled={!keep.length} onClick={save}>{T('Save these rules')}</button>
+          <button className="big go" disabled={!keep.length} onClick={() => { tap(); save(); }}>{T('Save these rules')}</button>
         </> : <p className="warn-box">{T('No rules found in this picture. Go closer, hold the phone straight and try again.')}</p>}
-        <button className="big" onClick={() => setRead(null)}>{T('Scan again')}</button>
+        <button className="big" onClick={() => { tap(); setRead(null); }}>{T('Scan again')}</button>
         <p className="muted small">{T('The camera can misread. The photo is not kept, only the rules.')}</p>
       </section>
     </main>
@@ -85,7 +86,7 @@ export function RuleEditor({ rules, onChange, onScan }) {
   return (
     <section className="rule-edit">
       <RuleChips rules={rules} onRemove={(k) => onChange(cleanRules({ ...rules, [k]: null }))} />
-      <button className="big" onClick={onScan}>{T('Scan a notice board')}</button>
+      <button className="big" onClick={() => { tap(); onScan(); }}>{T('Scan a notice board')}</button>
     </section>
   );
 }

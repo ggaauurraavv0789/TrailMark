@@ -47,6 +47,10 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | Screens | `src/screens/` | Built |
 | Street map on the follow screen | `src/FollowMap.jsx`, `src/lib/mapstyle.js`, `src/lib/mapwatch.js`, `src/lib/maplib.js` | Built, not yet tried on a phone |
 | Riding to the gate: road route, turns, new routes | `src/lib/ride.js` | Built, tried with pretend rides, not on a road |
+| Search: saved trails, places, recent picks | `src/lib/search.js`, `src/screens/Search.jsx` | Built, tried in a browser |
+| A ride to a place without a trail | `src/screens/RideTo.jsx` | Built, tried with pretend rides |
+| Map credits, GPS badge | `src/Credits.jsx`, `src/GpsChip.jsx` | Built |
+| Quick tour | `src/components/QuickTour.jsx` | Built |
 | Offline map, the fallback without internet | `src/Radar.jsx` | Built. The older green version worked on a real phone; this look has not been tried on one |
 | Arrival feedback (Easy, Wrong gate, Path closed) | `src/lib/feedback.js`, `src/screens/Inside.jsx` | Built |
 | Rerouting over saved paths | `src/lib/route.js` | Built |
@@ -146,9 +150,13 @@ Streets come from OpenFreeMap (OpenStreetMap data): no key, no cost, commercial 
 
 `Guide` snaps the pointer to the path while the rider is within the off-path limit. "You have left the path" needs 5 readings in a row away from every part of it. Someone who has not reached the path yet is sent to the gate instead. Walking back 15 m, or 3 readings in a row against the path's direction, gives one wrong-way warning, which ends after 5 m in the right direction.
 
+## Unfinished recordings
+
+While recording, `Record.jsx` saves a draft every 10 seconds, at every stop photo or change, and when the app goes to the back. `draft` holds the raw readings, `draft:media` the photos and clip. A draft is not in the trail list, so it cannot be followed, shared, uploaded or checked. On the next start Home asks to continue or save it. After "Continue" nothing is recorded until the rider is within 20 m of where it stopped (`goesOn()` in `src/lib/draft.js`), so the path never gets a straight line nobody walked. After "I've arrived" the path no longer grows.
+
 ## Second-person check and sharing
 
-Each phone has a random id (`me()`), stored on the phone. `createdBy` on a trail is the maker's id. After following, `secondPersonCheck()` runs `confirms()` on the walk from the gate onwards. It never counts for the maker's own id, the demo trail, or demo GPS. A trail is Checked when someone other than the maker passed. Without a server this can be fooled by reinstalling the app, so the server must pick checkers later.
+Each phone has a random id (`me()`), stored on the phone. `createdBy` on a trail is the maker's id. After following, `secondPersonCheck()` runs `confirms()` on the walk from the gate onwards. It never counts for the maker, the demo trail, or demo GPS. `isOwn()` finds the maker by phone id or by signed-in account (`makerAccount` on the trail, a random server id that also travels in a shared file), so a second phone does not help. A trail is Checked when someone other than the maker passed. Without sign-in a local check can still be fooled with a second phone or by reinstalling the app. Checks by the server go by account.
 
 A shared file (`trailmark-trail`, version 1) holds the trail, its photos and clip as data URLs, checks and reports. The maker's raw GPS stays on the phone. Opening a file for a trail already on the phone joins checks and reports by person.
 
@@ -179,11 +187,17 @@ Nothing is asked at first launch. Each one is asked when its feature is first us
 | Camera | The first photo, clip or sign check (`CameraReason` in `Camera.jsx`) | Trails can be recorded and followed without photos |
 | SMS and calls | Only by a button in the impact check-in setup | The SMS app and the dialer open filled in |
 
+## Search (`search.js`)
+
+Saved trails are matched on the phone by society, gate, tower and stop notes. Places come from `photon.komoot.io`: 300 ms after the last letter, from 3 letters, the older request is stopped, answers are kept while the page is open, and it gives up after 6 seconds. Only the typed words and a position rounded to 2 decimals (about 1 km) are sent. A saved trail is offered for a place when it ends within 150 m of it, checked trails first. These numbers are starting guesses and live in `SEARCH`. GPS runs only until the first position. The last 8 picks stay on the phone.
+
 ## Ride mode (`ride.js`)
 
 `Follow.jsx` offers "Ride to the gate" when the rider is more than 150 m from the trail's start. `Ride` asks `routing.openstreetmap.de` (FOSSGIS, car profile) for a route with steps, follows it, and asks again when the rider is more than 40 m off it for 3 readings while moving. One request in 20 seconds at most, counted together with the walking route (`slot` in `footroute.js`), given up after 6 seconds. Without a route there is an arrow to the gate, the distance and a hint about Google Maps. Where the road ends before the gate, the arrow shows the rest.
 
 Steps are not used while riding: `Motion` gets no step count, so GPS speed and movement decide. `Speed` works out a speed for phones that give none. Within 30 m of the gate `walkNow()` throws away everything from the ride and starts the trail from zero (GPS readings, steps, Wi-Fi), so only the walked trail can count for a check or points.
+
+**Any place.** `RideTo.jsx` uses the same `Ride` for a place from the search. Only the words differ (`place: true` in `rideInstruction` and `rideCue`). From the search, Follow can open with the ride already started (`rideFirst`).
 
 **Sample walk.** The demo trail uses the same screen. Its ride (`sampleRide.js`) is a real road route kept in the app, plus a made-up last 50 m, so no server is asked and it works offline. It starts at night so that the night rule is seen; a switch changes it to day. The impact check-in never runs in the sample.
 
@@ -231,9 +245,9 @@ Supabase: Postgres with row-level security, Google sign-in, file storage and edg
 | Table | Who can do what |
 |---|---|
 | `profiles` | Each person reads and edits their own: can check, usual society |
-| `trails` | Signed-in riders read all. The owner inserts and may change only names, stops and inside media, and only while the trail is new (not being checked or checked). Path, proof, status and gate result are server-only |
+| `trails` | Read only by the maker and the people the server picked to check it (`is_checker_of()`; not after their time ran out). The owner inserts and may change only names, stops and inside media, and only while the trail is new (not being checked or checked). Path, proof, status and gate result are server-only |
 | `checked_paths` | Server only. Every path that passed a check, kept even after its trail is deleted |
-| storage `trail-media` | Signed-in riders read. The owner adds, replaces or removes files only while the trail is new |
+| storage `trail-media` | Read by whoever can read the trail. The owner adds, replaces or removes files only while the trail is new |
 | `check_assignments` | The chosen checker sees their own. Only server functions create or close them |
 | `points_ledger`, view `my_points` | Each person reads their own. Only server functions write |
 | `reports`, `report_answers` | Riders read. Only server functions write them, after checking the person's GPS |
@@ -249,7 +263,7 @@ SQL functions only the server may run: `pick_checker` (never the owner, prefers 
 | `gate-register`, `gate-verify` | Make a gate secret; check the code typed when recording started (not from the maker's own gate, only within the recording) |
 | `report-add` | A report with the rider's last GPS readings, which must be recent, accurate, not from a fake GPS app and within 40 m of the path. The server works out the place from the distance along the path. 20 a day |
 | `report-answer` | Someone else says still there or gone. Their last readings must be within 25 m of the place in the last 2 minutes (`nearby.js`) |
-| `clip-check` | Sends the tower clip to an AI model through an outside service. Which model and service, and what they may keep, is in `docs/server-setup.md`. Waits at most 20 seconds; a failed call is "not sure" and is not saved. Answers yes, no or not sure. Advice only, saved for the owner, 20 a day per person. The key is a server secret. |
+| `clip-check` | Only for the maker and the picked checkers. Sends the tower clip to an AI model through an outside service. Which model and service, and what they may keep, is in `docs/server-setup.md`. Waits at most 20 seconds; a failed call is "not sure" and is not saved. Answers yes, no or not sure. Advice only, saved for the owner, 20 a day per person. The key is a server secret. |
 
 Shared code (`geo.js`, `limits.js`, `gatecode.js`, `privacy.js`, `checks.js`, `wifi.js`, `reportrules.js`, `nearby.js`) is copied into `supabase/functions/_shared/` by `npm run sync:server`; a test fails if the copies differ. Tests run every migration in order in PGlite (Postgres in memory) with fake users, and the functions with fake keys.
 

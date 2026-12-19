@@ -37,3 +37,6 @@ export const ManRide = () => <Man className="man-ride">
   <path d="M13.6 20.4L15.8 12M14 20.2l7.2.6.8 6.4M16.2 13.4l4.4 4 6.2-1" />
   <path d="M13.4 7.4a4 4 0 0 1 8 0v1h-8z" fill="currentColor" stroke="none" /><path d="M14.6 9.4h5.4" strokeWidth="2.4" />
 </Man>;
+export const IconSearch = () => <I><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></I>;
+export const IconBack = () => <I d="M15 5l-7 7 7 7" />;
+export const IconRoute = () => <I><circle cx="6" cy="18.5" r="2.5" /><circle cx="18" cy="5.5" r="2.5" /><path d="M8.5 18.5H15a3.5 3.5 0 0 0 0-7H9a3 3 0 0 1 0-6h6.5" /></I>;
