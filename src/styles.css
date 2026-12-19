@@ -221,3 +221,13 @@ pre { white-space:pre-wrap; font-size:.85rem; background:var(--card); border:1.5
 @keyframes tm-join { from { opacity:0; transform:translateY(16px) scale(.6); } to { opacity:1; transform:none; } }
 .splash.calm *, .splash.calm { animation:none !important; }
 @media (prefers-reduced-motion:reduce) { .big, .trail-card { transition:none; } }
+
+/* Street map on the follow screen */
+.follow-map { position:relative; }
+.map-box { width:100%; height:min(60vh, 520px); border-radius:var(--r); overflow:hidden; box-shadow:var(--shadow); background:var(--bg); font:12px/1.4 var(--body); }
+.map-box.map-hidden { position:absolute; inset:0; visibility:hidden; pointer-events:none; }
+.map-arrow { filter:drop-shadow(0 2px 3px rgba(16,38,28,.35)); } .map-arrow svg, .map-pin svg { display:block; }
+.map-arrow.is-lost path { fill:#C2410C; }
+.map-box .maplibregl-ctrl-attrib { font-size:11px; }
+.recentre { position:absolute; right:12px; bottom:38px; min-height:48px; padding:10px 18px; border-radius:999px; border:0; background:var(--forest); color:#fff; font-weight:700; box-shadow:var(--shadow-lift); }
+.map-note { margin-top:6px; }

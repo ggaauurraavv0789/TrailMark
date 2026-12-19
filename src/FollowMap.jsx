@@ -1,0 +1,104 @@
+import { useEffect, useRef, useState } from 'react';
+import Radar from './Radar.jsx';
+import { bearing } from './lib/geo.js';
+import { mapStyle, routeLayers, splitRoute, stopPoints, wayBack } from './lib/mapstyle.js';
+import { startMap, MAP_RETRY } from './lib/mapwatch.js';
+
+const ZOOM = 18, PITCH = 50;
+const ARROW = '<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M24 4 L41 42 L24 33 L7 42 Z" fill="#14432E" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/></svg>';
+const PIN = '<svg viewBox="0 0 40 52" width="40" height="52" aria-hidden="true"><path d="M20 50 C20 50 37 31 37 19 A17 17 0 0 0 3 19 C3 31 20 50 20 50 Z" fill="#F5B800" stroke="#8A6200" stroke-width="2.5"/><path d="M13 27 V13 H27 V27 Z M17 17 V19 M23 17 V19 M17 22 V24 M23 22 V24" fill="#14432E" stroke="#F5B800" stroke-width="2"/></svg>';
+const marker = (html, name) => { const d = document.createElement('div'); d.className = name; d.innerHTML = html; return d; };
+
+/**
+ * Street map that turns with the rider, like a navigation app. Same props as Radar, which is shown
+ * until the map is ready and whenever it cannot load, so following never depends on the internet.
+ */
+export default function FollowMap(props) {
+  const { line, at, me, heading, stops, lost, back } = props;
+  const box = useRef(null), map = useRef(null), arrow = useRef(null), pin = useRef(null), seen = useRef(null), frame = useRef(0), held = useRef(false), following = useRef(true), latest = useRef(props);
+  latest.current = props;
+  const [mode, setMode] = useState('waiting');   // waiting, map or canvas
+  const [free, setFree] = useState(false);       // the rider moved the map themselves
+  const [attempt, setAttempt] = useState(0);
+  const here = !!me;
+
+  useEffect(() => {
+    if (!here || !line) return undefined;
+    let retry = 0;
+    const again = () => setAttempt((n) => n + 1);
+    const stop = startMap(async () => {
+      const { Map, Marker, AttributionControl } = await import('./lib/maplib.js');
+      const p = latest.current, m = new Map({ container: box.current, style: mapStyle, center: [p.me.lng, p.me.lat], zoom: ZOOM, pitch: PITCH, bearing: facing(p), maxPitch: 60, attributionControl: false, fadeDuration: 100 });
+      m.addControl(new AttributionControl({ compact: false }), 'bottom-left');
+      m.on('load', () => {
+        const empty = { type: 'FeatureCollection', features: [] };
+        for (const id of ['walked', 'left', 'back', 'stops']) m.addSource(id, { type: 'geojson', data: empty });
+        routeLayers.forEach((l) => m.addLayer(l, m.getLayer('road-name') ? 'road-name' : undefined));
+      });
+      arrow.current = new Marker({ element: marker(ARROW, 'map-arrow'), rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([p.me.lng, p.me.lat]).addTo(m);
+      const end = p.line.at(p.line.len);
+      pin.current = new Marker({ element: marker(PIN, 'map-pin'), anchor: 'bottom' }).setLngLat([end.lng, end.lat]).addTo(m);
+      // A finger on the map stops the camera from fighting it; moving the map frees it until Recentre.
+      const c = m.getCanvasContainer();
+      const hold = () => { held.current = true; }, letGo = () => { held.current = false; glide(); };
+      c.addEventListener('pointerdown', hold); c.addEventListener('pointerup', letGo); c.addEventListener('pointercancel', letGo);
+      for (const e of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart']) m.on(e, (x) => { if (x.originalEvent) { following.current = false; setFree(true); } });
+      return m;
+    }, {
+      online: () => navigator.onLine !== false,
+      onReady: (m) => { map.current = m; following.current = true; held.current = false; seen.current = null; setFree(false); setMode('map'); },
+      onFail: () => { map.current = null; setMode('canvas'); retry = setTimeout(again, MAP_RETRY); window.addEventListener('online', again); },
+    });
+    return () => { clearTimeout(retry); window.removeEventListener('online', again); cancelAnimationFrame(frame.current); frame.current = 0; map.current = null; stop(); };
+  }, [here, !!line, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The route, stops and tower pin.
+  useEffect(() => {
+    const m = map.current; if (mode !== 'map' || !m) return;
+    const r = splitRoute(line, at), end = line.at(line.len);
+    m.getSource('walked').setData(r.walked); m.getSource('left').setData(r.left);
+    m.getSource('stops').setData(stopPoints(line, stops)); m.getSource('back').setData(wayBack(lost && me, back));
+    pin.current.setLngLat([end.lng, end.lat]);
+  }, [mode, line, at, stops, lost, me, back]);
+  useEffect(() => { arrow.current?.getElement().classList.toggle('is-lost', !!lost); }, [mode, lost]);
+
+  // Glides the arrow and camera to the newest position and direction, then rests.
+  function glide() {
+    if (frame.current || !map.current) return;
+    const step = () => {
+      frame.current = 0;
+      const m = map.current, p = latest.current; if (!m || !p.me) return;
+      const to = { lng: p.me.lng, lat: p.me.lat, hd: facing(p) }, s = seen.current || to;
+      const turn = ((to.hd - s.hd + 540) % 360) - 180, far = Math.abs(to.lng - s.lng) + Math.abs(to.lat - s.lat);
+      const done = far < 2e-7 && Math.abs(turn) < 0.5, k = done || far > 0.002 ? 1 : 0.12;
+      const n = { lng: s.lng + (to.lng - s.lng) * k, lat: s.lat + (to.lat - s.lat) * k, hd: s.hd + turn * k };
+      seen.current = n;
+      arrow.current.setLngLat([n.lng, n.lat]).setRotation(n.hd);
+      if (following.current && !held.current) m.jumpTo({ center: [n.lng, n.lat], bearing: n.hd });
+      if (!done) frame.current = requestAnimationFrame(step);
+    };
+    frame.current = requestAnimationFrame(step);
+  }
+  useEffect(() => { if (mode === 'map') glide(); }, [mode, me, heading, at]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function recentre() {
+    const m = map.current, s = seen.current; setFree(false); if (!m || !s) return;
+    m.once('moveend', () => { following.current = true; glide(); });
+    m.easeTo({ center: [s.lng, s.lat], bearing: s.hd, zoom: ZOOM, pitch: PITCH, duration: 500 });
+  }
+
+  return (
+    <div className="follow-map" data-mode={mode}>
+      <div ref={box} className={`map-box ${mode === 'map' ? '' : 'map-hidden'}`} role="region" aria-label="Map of the path ahead" />
+      {mode !== 'map' && <Radar {...props} />}
+      {mode === 'map' && free && <button className="recentre" onClick={recentre}>Recentre</button>}
+      {mode === 'canvas' && <p className="muted small map-note">Street map not available, showing the saved path.</p>}
+    </div>
+  );
+}
+
+/** Compass direction, or the direction of the path when there is none yet. */
+function facing({ heading, line, at }) {
+  if (heading != null) return heading;
+  return line ? bearing(line.at(Math.min(at, line.len - 8)), line.at(Math.min(line.len, at + 8))) : 0;
+}
