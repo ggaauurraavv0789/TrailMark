@@ -112,6 +112,25 @@ export function samePath(a, b) {
   const on = (x, y) => { const pts = x.every(L.confirmEvery); return pts.filter((p) => y.near(p).off <= L.sameTol).length / pts.length; };
   return on(A, B) >= L.sameCover && on(B, A) >= L.sameCover;
 }
+
+/**
+ * How many turns the walk made, in order, before missing one. Near each turn it must go along the path's
+ * direction before the turn, then its direction after. Distance alone cannot tell the inside of a corner from a short cut.
+ */
+function turnsMade(line, turns, walk) {
+  let pos = 0;
+  for (let i = 0; i < turns.length; i++) {
+    const m = turns[i].at, prev = i ? turns[i - 1].at : 0, next = turns[i + 1]?.at ?? line.len, c = line.at(m);
+    const ways = [];
+    if (m - prev >= L.turnLeg) ways.push(bearing(line.at(m - L.turnLeg), c));
+    if (next - m >= L.turnLeg) ways.push(bearing(c, line.at(m + L.turnLeg)));
+    for (const way of ways) {
+      while (pos + L.turnStretch <= walk.len && !(metres(walk.at(pos + L.turnStretch / 2), c) <= L.turnNear && Math.abs(turnAngle(way, bearing(walk.at(pos), walk.at(pos + L.turnStretch)))) <= L.turnWithin)) pos++;
+      if (pos + L.turnStretch > walk.len) return i;
+    }
+  }
+  return turns.length;
+}
 /** Did a second person really walk this trail, from gate to tower, in the right order? */
 export function confirms(trailPts, raw, steps) {
   const line = new Line(trailPts), t = new Track(); raw.forEach((p) => t.add(p)); const w = t.points;
@@ -120,5 +139,7 @@ export function confirms(trailPts, raw, steps) {
   for (const p of want) { const n = walk.near(p, pos - 12, pos + 60); if (n.off <= L.confirmTol) { hit++; pos = Math.max(pos, n.at); } }
   const cover = hit / want.length, start = Math.min(...w.slice(0, 15).map((p) => metres(p, trailPts[0]))), end = Math.min(...w.slice(-15).map((p) => metres(p, trailPts.at(-1))));
   const checks = [...realWalk(raw, steps), { id: 'cover', state: cover >= L.confirmCover ? 'pass' : 'fail', text: `Stayed on ${Math.round(cover * 100)}% of the path` }, { id: 'ends', state: start <= L.confirmStart && end <= L.confirmEnd ? 'pass' : 'fail', text: start > L.confirmStart ? 'Did not start at the gate' : end > L.confirmEnd ? 'Did not reach the tower' : 'Started at the gate and reached the tower' }];
+  const turns = line.turns(), made = turnsMade(line, turns, walk);
+  if (turns.length) checks.push({ id: 'turns', state: made === turns.length ? 'pass' : 'fail', text: made === turns.length ? 'Made every turn' : `Did not make turn ${made + 1} of ${turns.length}` });
   return { ok: checks.every((c) => c.state !== 'fail'), cover, checks };
 }

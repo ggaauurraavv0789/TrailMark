@@ -61,8 +61,25 @@ test('second person: a walk 15 m to one side passes, skipping the middle fails',
   for (let s = 1; s <= 40; s++) {                          // gate to tower, but straight past the loop
     const w = fakeWalk([loop[0], loop.at(-1)], { seed: s * 53 }), r = confirms(loop, w, steps(w));
     expect(r.ok).toBe(false);
-    expect(r.checks.filter((c) => c.state === 'fail').map((c) => c.id)).toEqual(['cover']);
+    expect(r.checks.filter((c) => c.state === 'fail').map((c) => c.id)).toEqual(['cover', 'turns']);
   }
+});
+
+test('second person: must make each turn; cutting across corners fails', () => {
+  const passes = (trail, path) => { let n = 0; for (let s = 1; s <= 100; s++) { const w = fakeWalk(path, { seed: s * 53 }); if (confirms(trail, w, steps(w)).ok) n++; } return n; };
+  const cut = (m) => [road[0], M(0, 60 - m), M(60, 60 + m), road[3]];
+  const straight = [M(0, 0), M(0, 120)], straightSide = [M(15, 0), M(15, 120)], got = {
+    onPath: passes(road, road), left: passes(road, beside.left), right: passes(road, beside.right), demo: passes(demoLine, demoLine),
+    noTurns: passes(straight, straightSide), bigCut: passes(road, cut(40)), smallerCut: passes(road, cut(30)), cornerCut: passes(road, cut(20)),
+  };
+  console.log('second person, of 100', got);
+  expect(got.onPath).toBe(100); expect(got.demo).toBe(100); expect(got.noTurns).toBe(100);
+  expect(got.left).toBeGreaterThanOrEqual(97); expect(got.right).toBeGreaterThanOrEqual(97);
+  expect(got.bigCut).toBe(0); expect(got.smallerCut).toBeLessThanOrEqual(5);
+  const w = fakeWalk(cut(40)), failed = confirms(road, w, steps(w)).checks.filter((c) => c.state === 'fail');
+  expect(failed.map((c) => c.id)).toEqual(['turns']);                                // caught by the turn rule alone
+  const s = fakeWalk(straightSide);
+  expect(confirms(straight, s, steps(s)).checks.some((c) => c.id === 'turns')).toBe(false);   // no turns, no turn check
 });
 
 const north = (p, m) => ({ ...p, lat: p.lat + m / 111195 }), at = (p) => ({ ...p, acc: 5 });

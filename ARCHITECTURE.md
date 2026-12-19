@@ -55,14 +55,17 @@ The interface is React inside Capacitor, so one codebase gives an Android app an
 | `Guide` | Follows a rider: distance left, next turn, off the path, arrived |
 | `spread` | GPS test: how far apart several walks of one route are |
 | `realWalk` | Checks a recording for fake GPS, gaps, impossible speed and missing steps |
-| `confirms` | Checks that a second person walked the trail from gate to tower |
+| `confirms` | Checks that a second person walked the trail from gate to tower and made each turn, in order |
 
 **The limits are starting guesses** tuned on pretend GPS noise (for example 80% coverage). Change them after real walks, and record why here.
 
 | Date | Change | Why |
 |---|---|---|
 | 19 Dec | `offPathMin` 14 to 22 m, `offPathMax` 25 to 30 m, `arriveMin` 12 to 22 m, `arriveMax` 20 to 30 m, `lostCount` 3 to 5 readings | On the campus walk of 18 Dec 90% of GPS points were within 11 m of the path, and the road has its own width. The app said "You have left the path" 17 m away, on the same road |
-| 19 Dec | `confirmTol` 15 to 20 m | Someone walking 15 m to the side arrived but failed the second-person check. In pretend walks on a made-up trail they now pass 78 of 80 (3 of 80 before). Skipping a 60 m deep loop still fails 40 of 40. The cost: cutting diagonally across two 60 m corners now passes 40 of 40 (1 of 40 before), because it stays within about 24 m of the path |
+| 19 Dec | `confirmTol` 15 to 20 m | Someone walking 15 m to the side arrived but failed the second-person check. In pretend walks on a made-up trail they now pass 78 of 80 (3 of 80 before). Skipping a 60 m deep loop still fails 40 of 40. The cost: cutting diagonally across two 60 m corners now passes 40 of 40 (1 of 40 before), because it stays within about 24 m of the path. The turn rule below deals with this |
+| 19 Dec | New turn rule: `turnStretch` 15 m, `turnWithin` 30 degrees, `turnNear` 40 m, `turnLeg` 20 m | Near each turn the second person must walk 15 m in the path's direction before it, then 15 m in its direction after it. Passing within 20 m of the turn was tried first and dropped: a fair walk 15 m to the side passes 21 m from an inside corner and the short cut 24 m, too close for GPS to tell apart. Parts shorter than 20 m are skipped, and a trail with no turns is not affected |
+
+Turn rule results, out of 100 pretend walks each: on the path 100, 15 m to the left 97 and right 99, demo trail 100, no turns 100 (all the same as before the rule). Short cuts across two 60 m corners: cutting 40 m off each passes 0, 30 m passes 3, 20 m passes 73. When the trail itself is recorded with GPS noise, 7 and 26 of the two larger cuts still pass, so the rule stops most big short cuts, not all.
 
 Kunal's test behind the off-path and arrival limits used the real 298 m campus trail with pretend walks shifted sideways, 20 for each distance. Old limits: a walk 12 m to the side was "lost" every time and arrived 8 of 20. New limits: 12 m arrives 20 of 20 with no false alarms, 15 m arrives 19 of 20, 17 m arrives 18 of 20. The campus trail is not in this repository, so the tests here use a made-up trail with 60 m legs.
 

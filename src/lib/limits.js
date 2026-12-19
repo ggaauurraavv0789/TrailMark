@@ -52,6 +52,10 @@ export const LIMITS = {
   confirmStart: 30,      // m: must start this close to the gate
   confirmEnd: 25,        // m: must end this close to the tower
   confirmEvery: 4,       // m: spacing of trail points checked
+  turnStretch: 15,       // m: walked this far in the path's direction before and after each turn
+  turnWithin: 30,        // degrees: how close the walking direction must be to the path's
+  turnNear: 40,          // m: that stretch must be this close to the turn
+  turnLeg: 20,           // m: direction is not checked on parts of the path shorter than this
 
   // Near-copies of a path already shared earn no points
   sameEnds: 25,          // m: gates and towers this close count as the same
