@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { T, Tn, Tmade } from '../lib/i18n.js';
+import { draftOf, recFrom, goesOn, recSecs } from '../lib/draft.js';
 import { Track, simplify, realWalk } from '../lib/geo.js';
-import { saveTrail, saveMedia, privacyProblem, me, listGates } from '../lib/trails.js';
+import { saveTrail, saveMedia, privacyProblem, me, listGates, withMaker, saveDraft, clearDraft } from '../lib/trails.js';
 import { checkCode } from '../lib/gatecode.js';
 import { uid } from '../lib/db.js';
 import { defaultSource as source, scanWifi } from '../lib/walk.js';
@@ -18,23 +19,28 @@ import { ClipRecorder, ClipPlayer } from '../Clip.jsx';
 import { places, name as signName } from '../lib/signs.js';
 import { NoticeScan, RuleEditor } from '../Rules.jsx';
 
-/** Record a trail: names, wait for good GPS at the gate, walk with stop photos, arrive, review, save. */
-export default function Record({ back, done }) {
-  const [step, setStep] = useState('names');           // names, gate, walk, review
-  const [names, setNames] = useState({ place: '', gate: '', tower: '' });
-  const [stops, setStops] = useState([]);              // { id, at, photo (data URL until saved), sign, note }
+/** Record a trail: names, wait for good GPS at the gate, walk with stop photos, arrive, review, save. `draft`: go on with an unfinished one. */
+export default function Record({ back, done, draft = null }) {
+  const [step, setStep] = useState(draft?.step ?? 'names');           // names, gate, walk, review
+  const [names, setNames] = useState(draft?.names ?? { place: '', gate: '', tower: '' });
+  const [stops, setStops] = useState(draft?.stops ?? []);              // { id, at, photo (data URL until saved), sign, note }
   const [camera, setCamera] = useState(false);       // false, 'stop', 'lift', 'clip' or 'notice'
-  const [rules, setRules] = useState(null);          // from the notice board: lib/rules.js
-  const [inside, setInside] = useState([]);          // { id, kind: 'clip' | 'photo', data, note }
+  const [rules, setRules] = useState(draft?.rules ?? null);          // from the notice board: lib/rules.js
+  const [inside, setInside] = useState(draft?.inside ?? []);          // { id, kind: 'clip' | 'photo', data, note }
   const [error, setError] = useState('');
   const [gateCode, setGateCode] = useState('');
-  const [gateProof, setGateProof] = useState(null);  // { code, at, result: 'own_gate' | 'server' | 'none' }
+  const [gateProof, setGateProof] = useState(draft?.gateProof ?? null);  // { code, at, result: 'own_gate' | 'server' | 'none' }
   const [codeErr, setCodeErr] = useState('');
   const [, redraw] = useState(0);
-  const rec = useRef(null);                            // { track, raw, startedAt, steps0 }
+  const [away, setAway] = useState(null);              // metres back to where an unfinished walk stopped
+  const rec = useRef(undefined);                       // { id, track, raw, startedAt, lastAt, gapMs, steps0, stepsBefore, wifi }
+  if (rec.current === undefined) rec.current = draft ? recFrom(draft) : null;
   const live = useLive(step === 'names' ? null : source, (f) => {
-    const r = rec.current; if (!r) return;
-    r.raw.push(f); r.track.add(f); redraw((n) => n + 1);
+    const r = rec.current; if (!r || step !== 'walk') return;      // after "I've arrived" the path stays as it is
+    const on = goesOn(r, f); setAway(on.add ? null : on.away);
+    if (on.joined) { r.gapMs += Date.now() - r.lastAt; r.steps0 = live.steps.current ?? 0; }
+    if (on.add) { r.raw.push(f); r.track.add(f); r.lastAt = Date.now(); }
+    redraw((n) => n + 1);
   });
 
   const stepsAsk = useStepsAsk(source, step !== 'names' && live.perm === 'on');
@@ -42,7 +48,7 @@ export default function Record({ back, done }) {
   useBack(() => (stepsAsk.open ? stepsAsk.answer(false) : leave()));
   function leave() {
     if ((step === 'walk' || step === 'review') && !window.confirm(T('Throw away this recording and leave?'))) return;
-    rec.current = null; back();
+    const had = rec.current; rec.current = null; if (had) clearDraft().catch(() => {}); back();
   }
 
   const problems = Object.fromEntries(Object.entries(names).map(([k, v]) => [k, privacyProblem(v)]));
@@ -64,22 +70,33 @@ export default function Record({ back, done }) {
     startWalk();
   }
   function startWalk() {
-    rec.current = { track: new Track(), raw: [], startedAt: Date.now(), steps0: live.steps.current, wifi: {} };
-    const r0 = rec.current; scanWifi(source).then((w) => { r0.wifi.gate = w; });
+    rec.current = { id: uid(), track: new Track(), raw: [], startedAt: Date.now(), lastAt: Date.now(), gapMs: 0, steps0: live.steps.current, stepsBefore: null, wifi: {} };
+    const r0 = rec.current; scanWifi(source).then(async (w) => { r0.wifi.gate = await scramble(w, r0.id); });
     setStops([]); setStep('walk'); live.go();
   }
-  const stepsNow = () => { const r = rec.current; return r && live.steps.current != null ? live.steps.current - (r.steps0 ?? 0) : null; };
+  const stepsNow = () => { const r = rec.current; if (!r) return null; return live.steps.current == null || r.back ? r.stepsBefore : (r.stepsBefore ?? 0) + live.steps.current - (r.steps0 ?? 0); };
   function addStop({ photo, text }) {
     const r = rec.current; setCamera(false); if (!r) return;
     const sign = [...new Set(places(text || '').map(signName))].slice(0, 2).join(' · ');
     setStops((s) => [...s, { id: uid(), at: Math.round(r.track.length), photo, sign, note: '' }]);
   }
-  function arrive() { const r = rec.current; if (r) scanWifi(source).then((w) => { r.wifi.tower = w; }); setStep('review'); }
+  function arrive() { const r = rec.current; if (r) scanWifi(source).then(async (w) => { r.wifi.tower = await scramble(w, r.id); }); setStep('review'); }
+
+  // The unfinished walk is kept on the phone: every few seconds, at every photo or change, and when the app goes to the back.
+  const latest = useRef(null); latest.current = { step, names, gateProof, stops, inside, rules };
+  const keep = (media) => { const r = rec.current, s = latest.current; if (r && (s.step === 'walk' || s.step === 'review')) saveDraft(draftOf(r, { ...s, steps: stepsNow() }), media && { stops: s.stops, inside: s.inside, rules: s.rules }).catch((e) => console.warn('draft not saved', e)); };
+  const keepNow = useRef(keep); keepNow.current = keep;
+  useEffect(() => { keepNow.current(true); }, [step, stops, inside, rules]);
+  useEffect(() => {
+    const save = () => keepNow.current(false), hide = () => { if (document.visibilityState === 'hidden') save(); };
+    const t = setInterval(save, LIMITS.draftEvery * 1000); document.addEventListener('visibilitychange', hide);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', hide); };
+  }, []);
 
   async function save() {
     const r = rec.current; setError('');
     try {
-      const id = uid(), by = await me();
+      const id = r.id, by = await me();
       const saved = [];
       for (const s of stops) saved.push({ id: s.id, at: s.at, sign: s.sign, note: s.note.trim(), photo: await saveMedia(s.photo) });
       const indoor = [];
@@ -88,11 +105,11 @@ export default function Record({ back, done }) {
         id, place: names.place.trim(), gate: names.gate.trim(), tower: names.tower.trim(),
         line: simplify(r.track.points).map((p) => ({ lat: p.lat, lng: p.lng })), stops: saved, inside: indoor,
         createdBy: by, createdAt: Date.now(), demo: false,
-        proof: { gate: gateProof, startedAt: r.startedAt, endedAt: Date.now(), steps: stepsNow(), secs: Math.round((Date.now() - r.startedAt) / 1000), checks: realWalk(r.raw, stepsNow()), raw: r.raw },
+        proof: { gate: gateProof, startedAt: r.startedAt, endedAt: r.lastAt, steps: stepsNow(), secs: recSecs(r, r.lastAt), checks: realWalk(r.raw, stepsNow()), raw: r.raw },
         checks: [], rules,
-        wifi: { gate: await scramble(r.wifi.gate, id), tower: await scramble(r.wifi.tower, id) },
+        wifi: { gate: r.wifi.gate || [], tower: r.wifi.tower || [] },
       };
-      await saveTrail(t); rec.current = null; done(id);
+      await saveTrail(await withMaker(t)); rec.current = null; await clearDraft(); done(id);
     } catch (e) { setError(e.message); }
   }
 
@@ -101,7 +118,7 @@ export default function Record({ back, done }) {
   if (camera === 'clip') return <ClipRecorder title={T('5 seconds: entrance to the lift')} onClip={(blob) => { setInside((x) => [...x.filter((y) => y.kind !== 'clip'), { id: uid(), kind: 'clip', data: blob, note: 'Entrance to the lift' }]); setCamera(false); }} onCancel={() => setCamera(false)} />;
   if (camera === 'notice') return <NoticeScan old={rules} onSave={(x) => { setRules(x); setCamera(false); }} onCancel={() => setCamera(false)} />;
   const r = rec.current, len = r ? r.track.length : 0;
-  const secs = r ? Math.round((Date.now() - r.startedAt) / 1000) : 0;
+  const secs = r ? recSecs(r, r.back || step !== 'walk' ? r.lastAt : Date.now()) : 0;
   const checks = step === 'review' && r ? realWalk(r.raw, stepsNow()) : [];
   const fakeGps = checks.some((c) => c.id === 'mock' && c.state === 'fail');
   const tooShort = step === 'review' && (r?.track.points.length < 2 || len < LIMITS.minWalk);
@@ -125,7 +142,7 @@ export default function Record({ back, done }) {
         </section>
       )}
 
-      {step !== 'names' && live.perm !== 'on' && <Permission perm={live.perm} source={source} onAllow={live.listen} why={T('Recording a trail needs your precise location while the app is open.')} />}
+      {(step === 'gate' || step === 'walk') && live.perm !== 'on' && <Permission perm={live.perm} source={source} onAllow={live.listen} why={T('Recording a trail needs your precise location while the app is open.')} />}
 
       {step === 'gate' && live.perm === 'on' && (
         <section className="actions">
@@ -145,10 +162,11 @@ export default function Record({ back, done }) {
       {step === 'walk' && (
         <section className="actions">
           <Accuracy live={live} />
+          {r?.back && <p className="warn-box">{away == null ? T('Go back to where the recording stopped. It goes on from there.') : T('You are {m} from where the recording stopped. Go back there and it goes on by itself.', { m: metresText(away) })}</p>}
           <p className="rec-line">{clock(secs)} · {metresText(len)}{stepsNow() != null ? ` · ${T('{n} steps', { n: stepsNow() })}` : ''}</p>
           <WalkMap walks={[]} live={r ? [...r.track.points] : null} />
           <button className="big" onClick={() => setCamera('stop')}>{T('Add a stop photo')}</button>
-          <p className="muted small">{T('Take a photo at each turn and at anything a rider should look for: a sign, a gate, a ramp.')}</p>
+          <p className="muted small">{T('Take a photo at each turn and at anything a rider should look for: a sign, a gate, a ramp.')} {T('Your walk is kept on this phone as you go, even if the app closes.')}</p>
           {stops.length > 0 && <Stops stops={stops} />}
           <button className="big go" onClick={arrive}>{T("I've arrived at {tower}", { tower: names.tower })}</button>
         </section>

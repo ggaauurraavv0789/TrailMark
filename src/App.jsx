@@ -27,7 +27,7 @@ function Screens() {
   const home = () => setAt({ name: 'home' });
   switch (at.name) {
     case 'gps': return <GpsTest onBack={home} />;
-    case 'record': return <Record back={home} done={(id) => go('trail', id)} />;
+    case 'record': return <Record back={home} done={(id) => go('trail', id)} draft={at.extra?.draft} />;
     case 'follow': return <Follow key={at.id} id={at.id} back={() => go('trail', at.id)} arrived={(id, extra) => go('inside', id, extra)} other={(id) => go('follow', id)} />;
     case 'inside': return <Inside key={at.id} id={at.id} pretend={!!at.extra?.pretend} fixes={at.extra?.fixes} back={() => go('follow', at.id)} done={(id) => go('trail', id)} />;
     case 'account': return <Account back={home} go={go} />;
