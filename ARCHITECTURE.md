@@ -39,6 +39,7 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | GPS test screen | `src/screens/GpsTest.jsx` | Built, tried in a browser with demo GPS |
 | Screens | `src/screens/` | Built |
 | Street map on the follow screen | `src/FollowMap.jsx`, `src/lib/mapstyle.js`, `src/lib/mapwatch.js`, `src/lib/maplib.js` | Built, not yet tried on a phone |
+| Riding to the gate: road route, turns, new routes | `src/lib/ride.js` | Built, tried with pretend rides, not on a road |
 | Offline map, the fallback without internet | `src/Radar.jsx` | Built. The older green version worked on a real phone; this look has not been tried on one |
 | Arrival feedback (Easy, Wrong gate, Path closed) | `src/lib/feedback.js`, `src/screens/Inside.jsx` | Built |
 | Rerouting over saved paths | `src/lib/route.js` | Built |
@@ -75,6 +76,8 @@ The interface is React inside Capacitor, so one codebase gives an Android app an
 | 19 Dec | Steps: `stepSecs` 8 s, `stepsWalking` 4, `rideSpeed` 2.2 m/s. Without a step counter: `realMove` 10 m in `realSecs` 12 s, `stopSecs` 6 s | GPS wanders while you stand. Fewer than 4 steps in 8 seconds is standing still and no warning starts, unless faster than 2.2 m/s (a scooter). 300 pretend 5-minute stands in weak GPS: 0 false wrong-way warnings, also when the phone reports a made-up speed (282 before) |
 | 19 Dec | Missed turn: `missedPast` 8 m (`missedRough` 12 m when the phone gives no direction), `missedCount` 2, `missedWithin` 35 degrees, `missedOff` 8 m | Walking straight on past a turn is now noticed after 17 m on average, 20 m in weak GPS (33 and 36 before), 300 pretend walks each. The 8 m is about 12 m really walked, because the smoothed position trails behind. No false alarms on walks along the path |
 | 19 Dec | `sideRoom` 12 m, `sideAcc` 8 m, `sideAngle` 25 degrees, `sideGrow` 6 m in `sideSecs` 8 s, `cornerRoom` 8 m, `cornerGrow` 3 m | In weak GPS someone walking along the path and not getting further away gets more room. Hostel trail, 15 m to the side: false "left the path" 14 and 15 of 300 (95 and 106 before). Really leaving is noticed as before: 33 m at 90 degrees, 43 m at 45, 53 m at 30 (52 before) |
+| 20 Dec | Ride mode: `rideOffer` 150 m, `rideOff` 40 m with `rideOffCount` 3, `rideSoon` 200 m, `rideNow` 40 m, `rideArrive` 30 m with `rideArriveCount` 2, `rideBack` 60 m, `rideAhead` 200 m | Starting guesses. Turns are spoken earlier than on the trail because a rider covers 40 m in about 5 seconds. In 100 pretend rides for each case (4, 8 and 14 m/s, GPS noise 3 and 6 m) every one reached the gate and switched 10 to 20 m before it |
+| 20 Dec | `gateAway` 8 m | After a ride the walk starts up to 30 m before the gate, and rolling in could look like walking the wrong way (87 of 100 slow pretend rides). Now no direction warning comes until they walk on from the gate: 0 of 100 |
 
 Still weak: on a made-up trail with six turns, a walk 15 m to the side in weak GPS still gets a false "left the path" in about 1 of 5 walks. Phones that give no walking direction notice a missed turn after about 23 m in weak GPS. A phone with neither speed nor steps still gave a false wrong-way warning in up to 4 of 300 stands.
 
@@ -142,6 +145,14 @@ The plugin asks for location, then for physical activity (steps, Android 10+; th
 `Motion` (`motion.js`) decides whether the person is walking, from steps when the phone counts them (`StepLog`) and otherwise from a real move of 10 m. `Guide` starts no warning while they stand.
 
 Before the page loads, Android shows a plain screen in the splash colour (`res/values/colors.xml`, `res/values-night/colors.xml`; keep them the same as `--splash` in `styles.css`). `nightMode` in the plugin tells Android 12 and newer which theme was chosen in the menu.
+
+## Ride mode (`ride.js`)
+
+`Follow.jsx` offers "Ride to the gate" when the rider is more than 150 m from the trail's start. `Ride` asks `routing.openstreetmap.de` (FOSSGIS, car profile) for a route with steps, follows it, and asks again when the rider is more than 40 m off it for 3 readings while moving. One request in 20 seconds at most, counted together with the walking route (`slot` in `footroute.js`), given up after 6 seconds. Without a route there is an arrow to the gate, the distance and a hint about Google Maps. Where the road ends before the gate, the arrow shows the rest.
+
+Steps are not used while riding: `Motion` gets no step count, so GPS speed and movement decide. `Speed` works out a speed for phones that give none. Within 30 m of the gate `walkNow()` throws away everything from the ride and starts the trail from zero (GPS readings, steps, Wi-Fi), so only the walked trail can count for a check or points.
+
+The follow screen starts GPS with `askSteps: false`. When walking starts it explains once why steps help, then calls `askSteps()`. If refused, the 10 m rule is used. The GPS test and Record still ask right after location.
 
 ## GPS test
 
