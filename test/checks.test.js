@@ -71,6 +71,17 @@ test('share as a file and open it on another phone, with photo, clip and checks'
   expect((await listTrails()).length).toBe(1);
 });
 
+test('rules travel in the file, the walking time stays on the phone', async () => {
+  const rules = { bikeGate: 'Gate 2 (Service)', liftRule: 'Stairs Only', curfewHour: 23, entryCheck: 'MyGate', rawNote: 'Stairs only' };
+  useStore(memory()); await saveTrail({ ...trail, rules, lastDurationSec: 99, lastDurationDone: true });
+  const file = JSON.parse(JSON.stringify(await exportTrail('t'))); expect(file.trail.rules).toEqual(rules); expect(file.trail).not.toHaveProperty('lastDurationSec');
+  useStore(memory()); await importTrail(file); expect((await getTrail('t')).rules).toEqual(rules);
+  // A file without rules keeps the ones here, a made-up value is dropped, and the time here is kept.
+  await saveTrail({ ...(await getTrail('t')), lastDurationSec: 50 });
+  await importTrail({ ...file, trail: { ...file.trail, rules: undefined, lastDurationSec: 1 } }); expect(await getTrail('t')).toMatchObject({ rules, lastDurationSec: 50 });
+  await importTrail({ ...file, trail: { ...file.trail, rules: { liftRule: 'Jump', curfewHour: 0 } } }); expect((await getTrail('t')).rules).toMatchObject({ liftRule: null, curfewHour: 0 });
+});
+
 test('refuses files that are not trails', async () => {
   await expect(importTrail({ hello: 1 })).rejects.toThrow(/not a TRAILMARK/);
 });
