@@ -48,7 +48,7 @@ export const LIMITS = {
   maxStride: 2,          // m per step: longer means fake movement
 
   // Second person (confirms)
-  confirmTol: 15,        // m: a trail point is covered if the walk passes this close
+  confirmTol: 20,        // m: a trail point is covered if the walk passes this close
   confirmCover: 0.8,     // share of the trail that must be covered
   confirmStart: 30,      // m: must start this close to the gate
   confirmEnd: 25,        // m: must end this close to the tower

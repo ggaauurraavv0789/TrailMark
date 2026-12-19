@@ -52,6 +52,19 @@ test('guide: a walk 15 m to one side stays on the path and arrives', () => {
   }
 });
 
+test('second person: a walk 15 m to one side passes, skipping the middle fails', () => {
+  for (const side of ['left', 'right']) {
+    let pass = 0; for (let s = 1; s <= 40; s++) { const w = fakeWalk(beside[side], { seed: s * 53 }); if (confirms(road, w, steps(w)).ok) pass++; }
+    expect(pass, side).toBeGreaterThanOrEqual(38);
+  }
+  const loop = [M(0, 0), M(0, 30), M(-60, 30), M(-60, 90), M(0, 90), M(0, 120)];
+  for (let s = 1; s <= 40; s++) {                          // gate to tower, but straight past the loop
+    const w = fakeWalk([loop[0], loop.at(-1)], { seed: s * 53 }), r = confirms(loop, w, steps(w));
+    expect(r.ok).toBe(false);
+    expect(r.checks.filter((c) => c.state === 'fail').map((c) => c.id)).toEqual(['cover']);
+  }
+});
+
 const north = (p, m) => ({ ...p, lat: p.lat + m / 111195 }), at = (p) => ({ ...p, acc: 5 });
 test('guide: on the path you are drawn on the route; off it, where you really are', () => {
   const l = new Line(road);
