@@ -23,6 +23,8 @@ export const LIMITS = {
   lostCount: 3,          // readings in a row off the path before "You have left the path"
   searchBack: 15,        // m: look this far behind the last place on the path
   searchAhead: 45,       // m: and this far ahead
+  wrongWay: 10,          // m: moving back along the path this far is the wrong way
+  wrongWayClear: 5,      // m: forward again this far ends the warning
   arriveLeft: 12,        // m: path left before arriving
   arriveMin: 20,         // m: distance to the tower point that counts as arrived, good GPS
   arriveMax: 25,         // m: same, weak GPS

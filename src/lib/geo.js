@@ -49,17 +49,36 @@ export class Line {
   turns(min = L.turnMinAngle) { const out = [], k = L.turnLook; for (let i = 1; i < this.pts.length - 1; i++) { const m = this.s[i]; if (m < L.turnEdge || this.len - m < L.turnEdge) continue; const a = turnAngle(bearing(this.at(m - k), this.at(m)), bearing(this.at(m), this.at(m + k))); if (Math.abs(a) < min) continue; const p = out.at(-1); if (p && m - p.at < L.turnMerge) { if (Math.abs(a) > Math.abs(p.angle)) out[out.length - 1] = { at: m, angle: a }; } else out.push({ at: m, angle: a }); } return out.map((t) => ({ ...t, side: Math.abs(t.angle) > 150 ? 'back' : t.angle > 0 ? 'right' : 'left' })); }
 }
 
-/** Follows someone along a path. Call with each new position. */
+/**
+ * Follows someone along a path. Call with each new position.
+ * joined: has been on the path at least once. lost: really off it, for several readings and from every part of it.
+ * shown: where to draw the person (on the route, unless lost or not there yet). back: nearest place on the path.
+ * wrong: 0, or the number of this wrong-way stretch (1, 2, ...) while they walk back towards the gate.
+ */
 export class Guide {
-  constructor(pts) { this.line = new Line(pts); this.turns = this.line.turns(); this.at = 0; this.bad = 0; }
+  constructor(pts) { this.line = new Line(pts); this.turns = this.line.turns(); this.at = 0; this.bad = 0; this.skip = 0; this.joined = false; this.top = null; this.low = 0; this.wrong = 0; this.count = 0; }
   update(p) {
-    let n = this.line.near(p, this.at - L.searchBack, this.at + L.searchAhead);
-    const lim = Math.max(L.offPathMin, Math.min(L.offPathMax, (p.acc || 5) * L.offPathAccScale));
-    if (n.off > lim) { const any = this.line.near(p); if (any.off <= lim * 0.7 && ++this.skip >= 3) n = any; } else this.skip = 0;
-    this.skip ??= 0;
-    if (n.off > lim) this.bad++; else { this.bad = 0; this.at = n.at; }
+    let n = this.line.near(p, this.at - L.searchBack, this.at + L.searchAhead), jumped = false;
+    const lim = Math.max(L.offPathMin, Math.min(L.offPathMax, (p.acc || 5) * L.offPathAccScale)), any = this.line.near(p);
+    // Near another part of the path: believe it after a few readings, or at once when already lost.
+    if (n.off > lim && any.off <= lim) { if (++this.skip >= L.lostCount || this.bad >= L.lostCount) { n = any; jumped = true; } } else this.skip = 0;
+    if (n.off > lim) this.bad++; else { if (this.bad >= L.lostCount) jumped = true; this.bad = 0; this.at = n.at; this.joined = true; this.direction(p, jumped); }
+    const lost = this.bad >= L.lostCount; if (lost) { this.top = null; this.wrong = 0; }
+    const on = this.joined && !lost, here = this.line.at(this.at);
     const left = this.line.len - this.at, turn = this.turns.find((t) => t.at > this.at + 2);
-    return { at: this.at, off: n.off, lost: this.bad >= L.lostCount, left, turn: turn && { side: turn.side, in: turn.at - this.at }, arrived: left <= L.arriveLeft && metres(p, this.line.pts.at(-1)) <= Math.max(L.arriveMin, Math.min(L.arriveMax, p.acc || 0)), back: this.line.at(this.at) };
+    return { at: this.at, off: n.off, lost, joined: this.joined, wrong: this.wrong, left, shown: on ? here : { lat: p.lat, lng: p.lng }, turn: turn && { side: turn.side, in: turn.at - this.at }, arrived: left <= L.arriveLeft && metres(p, this.line.pts.at(-1)) <= Math.max(L.arriveMin, Math.min(L.arriveMax, p.acc || 0)), back: on ? here : this.line.at(any.at) };
+  }
+  /** Wrong way: well behind the furthest place reached, and the person themselves moved back, not just their nearest point. */
+  direction(p, jumped) {
+    if (!this.top || jumped || (!this.wrong && this.at >= this.top.at)) { this.top = { at: this.at, p }; this.wrong = 0; return; }
+    if (this.wrong) {
+      this.low = Math.min(this.low, this.at);
+      if (this.at >= this.low + L.wrongWayClear) { this.wrong = 0; this.top = { at: this.at, p }; }
+      return;
+    }
+    if (this.top.at - this.at < L.wrongWay) return;
+    const a = this.line.at(this.at), b = this.line.at(Math.min(this.top.at, this.at + L.wrongWay)), f = toXY(a), d = f(b), from = f(this.top.p), to = f(p), len = Math.hypot(d.x, d.y) || 1;
+    if (((from.x - to.x) * d.x + (from.y - to.y) * d.y) / len >= L.wrongWay * 0.7) { this.wrong = ++this.count; this.low = this.at; }
   }
 }
 

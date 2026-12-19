@@ -51,3 +51,40 @@ test('guide: a walk 15 m to one side stays on the path and arrives', () => {
     expect(r.findIndex((x) => x.arrived), `${side} ${seed}`).toBeGreaterThan(r.length * 0.8);   // not early
   }
 });
+
+const north = (p, m) => ({ ...p, lat: p.lat + m / 111195 }), at = (p) => ({ ...p, acc: 5 });
+test('guide: on the path you are drawn on the route; off it, where you really are', () => {
+  const l = new Line(road);
+  for (const side of ['left', 'right']) for (const x of follow(road, fakeWalk(beside[side], { noise: 1 }))) expect(l.near(x.shown).off).toBeLessThan(0.01);
+  const g = new Guide(road), p = at(M(-45, 30));
+  g.update(at(M(0, 30)));
+  expect([1, 2, 3].map(() => g.update(p).lost)).toEqual([false, false, true]);
+  const r = g.update(p);
+  expect(metres(r.shown, p)).toBe(0);
+  expect(metres(p, r.back)).toBeCloseTo(45, 0);            // the nearest place on the path, not the last one
+});
+test('guide: someone who has not reached the path yet has not joined it', () => {
+  const g = new Guide(road), p = at(north(road[0], -80)); let r;
+  for (let i = 0; i < 5; i++) r = g.update(p);
+  expect(r.joined).toBe(false); expect(metres(r.shown, p)).toBe(0);
+  expect(g.update(at(road[0])).joined).toBe(true);
+});
+test('guide: near a later part of the path is not lost', () => {
+  const g = new Guide(road); g.update(at(road[0]));
+  for (let i = 0; i < 6; i++) expect(g.update(at(M(75, 110))).lost).toBe(false);   // a short cut, 15 m from the last leg
+});
+test('guide: walking backwards warns once per stretch, and turning round clears it', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const r = follow(road, fakeWalk([M(0, 0), M(0, 60), M(40, 60), M(0, 60), M(0, 20), M(0, 60), M(60, 60), M(60, 120)], { noise: 2, seed: seed * 41 }));
+    expect(new Set(r.map((x) => x.wrong)), `seed ${seed}`).toEqual(new Set([0, 1]));
+    expect(r.at(-1)).toMatchObject({ wrong: 0, arrived: true });
+    const top = Math.max(...r.slice(0, r.findIndex((x) => x.wrong)).map((x) => x.at)), first = r.find((x) => x.wrong);
+    expect(top - first.at).toBeGreaterThanOrEqual(10); expect(top - first.at).toBeLessThan(22);
+  }
+});
+test('guide: walking the right way never says wrong way, also to one side or with poorer GPS', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    for (const [pts, noise] of [[road, 3], [road, 6], [beside.left, 1], [beside.right, 1]]) expect(follow(road, fakeWalk(pts, { noise, seed: seed * 17 })).some((x) => x.wrong), `${noise} ${seed}`).toBe(false);
+    expect(follow(demoLine, fakeWalk(demoLine, { noise: 3, seed: seed * 17 })).some((x) => x.wrong)).toBe(false);
+  }
+});
