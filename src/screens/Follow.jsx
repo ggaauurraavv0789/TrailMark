@@ -60,11 +60,11 @@ export default function Follow({ id, back, arrived, other }) {
   useEffect(() => {
     if (!g || !trail || !me) return;
     const hd = (source !== 'demo' && live.heading != null ? live.heading : course) ?? 0;
-    const c = cue(g, { tower: trail.tower, where: g.back ? sideWords(turnTo(me, g.back, hd)) : null, gateFirst: !detour?.points && g.at < 5 && metres(me, trail.line[0]) > 40 }, said.current, lang);
+    const c = cue(g, { tower: trail.tower, where: g.back ? sideWords(turnTo(me, g.back, hd)) : null, gateFirst: !detour?.points && !g.joined && metres(me, trail.line[0]) > LIMITS.offPathMin }, said.current, lang);
     if (!c) return;
     said.current.set(c.key, Date.now());
     speak(c.text, lang);
-    if (c.key === 'lost') buzz('wrong'); else if (c.key === 'arrived') buzz('right');
+    if (c.key === 'lost' || c.key.startsWith('wrong')) buzz('wrong'); else if (c.key === 'arrived') buzz('right');
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** At the end: a walk by someone other than the maker is the second-person check. */
@@ -134,9 +134,10 @@ export default function Follow({ id, back, arrived, other }) {
   const toGate = me && !onDetour ? metres(me, trail.line[0]) : null, notStarted = !onDetour && (!g || g.at < 5);
   let say = 'Waiting for GPS…', detail = '';
   if (g?.arrived) { say = `You have arrived at ${trail.tower}`; detail = 'Look for the entrance and the lift.'; }
+  else if (!onDetour && g && !g.joined && toGate > LIMITS.offPathMin) { say = `Go to ${trail.gate} first`; detail = `It is ${metresText(toGate)} away, ${sideWords(turnTo(me, trail.line[0], heading ?? 0))}.`; }
   else if (g?.lost) { say = 'You have left the path'; detail = `The path is ${sideWords(turnTo(me, g.back, heading ?? 0))}, ${metresText(metres(me, g.back))} away.`; }
   else if (onDetour && g && g.at < 10 && Math.abs(turnTo(me, line.at(10), heading ?? 0)) > 120) { say = 'Turn back'; detail = `The detour starts behind you. ${metresText(g.left)} to ${trail.tower}.`; }
-  else if (notStarted && toGate > 40) { say = `Go to ${trail.gate} first`; detail = `It is ${metresText(toGate)} away, ${sideWords(turnTo(me, trail.line[0], heading ?? 0))}.`; }
+  else if (g?.wrong) { say = "You're going the wrong way"; detail = 'Turn around.'; }
   else if (g?.turn && g.turn.in < 60) { say = g.turn.in < 8 ? `Turn ${g.turn.side} now` : `In ${metresText(g.turn.in)}, turn ${g.turn.side}`; detail = `${metresText(g.left)} to ${trail.tower}`; }
   else if (g) { say = `Go straight to ${trail.tower}`; detail = `${metresText(g.left)} left`; }
 
@@ -155,11 +156,11 @@ export default function Follow({ id, back, arrived, other }) {
       <header className="bar"><button className="link" onClick={back}>← Back</button><h1>{trail.tower}</h1>{source === 'demo' && <span className="badge">DEMO</span>}</header>
       {live.perm !== 'on' && live.perm !== 'idle' && <Permission perm={live.perm} source={source} onAllow={live.listen} onDemo={() => setSource('demo')} why="Following a trail needs your precise location while the app is open." />}
       {live.perm === 'on' && <>
-        <section className={`say ${g?.lost ? 'say-lost' : g?.arrived ? 'say-done' : ''}`} aria-live="assertive">
+        <section className={`say ${(g?.lost && (g.joined || onDetour)) || g?.wrong ? 'say-lost' : g?.arrived ? 'say-done' : ''}`} aria-live="assertive">
           <div className="say-big">{say}</div>
           {detail && <div className="say-small">{detail}</div>}
         </section>
-        {line && <Radar line={line} at={g?.at ?? 0} me={me} heading={heading} stops={onDetour ? [] : trail.stops} lost={g?.lost} back={g?.back} />}
+        {line && <Radar line={line} at={g?.at ?? 0} me={g?.shown ?? me} heading={heading} stops={onDetour ? [] : trail.stops} lost={g?.lost && (g.joined || onDetour)} back={g?.back} />}
         {heading == null && <p className="muted small">No compass yet: the radar turns once you start walking.</p>}
         {soon.map((r) => (
           <section key={r.id} className={`warn-box ${r.kind === 'closed' ? 'warn-closed' : ''}`} role="status">

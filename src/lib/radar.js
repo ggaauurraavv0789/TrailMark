@@ -18,5 +18,5 @@ export function sideWords(deg) {
   const a = Math.abs(deg);
   if (a <= 20) return 'straight ahead';
   if (a >= 150) return 'behind you';
-  return deg < 0 ? (a < 60 ? 'slightly left' : 'to your left') : (a < 60 ? 'slightly right' : 'to your right');
+  return deg < 0 ? (a < 60 ? 'slightly left' : 'on your left') : (a < 60 ? 'slightly right' : 'on your right');
 }

@@ -15,11 +15,25 @@ test('says the start once, then each turn once at 35 m and once at the turn', ()
 
 test('left the path repeats every 20 seconds, arrival once', () => {
   const said = new Map();
-  expect(say({ lost: true }, { where: 'to your left', now: 1000 }, said)).toBe('You have left the path. The path is to your left.');
-  expect(say({ lost: true }, { where: 'to your left', now: 5000 }, said)).toBe(null);
-  expect(say({ lost: true }, { where: 'to your left', now: 21500 }, said)).toMatch(/left the path/);
+  expect(say({ lost: true }, { where: 'on your left', now: 1000 }, said)).toBe('You have left the path. The path is on your left.');
+  expect(say({ lost: true }, { where: 'on your left', now: 5000 }, said)).toBe(null);
+  expect(say({ lost: true }, { where: 'on your left', now: 21500 }, said)).toMatch(/left the path/);
   expect(say({ arrived: true }, {}, said)).toBe('You have arrived at Tower B.');
   expect(say({ arrived: true }, {}, said)).toBe(null);
+});
+
+test('wrong way is said once each time, in English and Hindi, and nothing else is said over it', () => {
+  for (const [lang, text] of [['en', "You're going the wrong way. Turn around."], ['hi', 'आप गलत दिशा में जा रहे हैं। वापस मुड़ें।']]) {
+    const said = new Map([['start', 0]]), turn = { side: 'left', in: 6 };
+    expect(say({ at: 30, wrong: 1, turn }, {}, said, lang)).toBe(text);
+    expect(say({ at: 28, wrong: 1, turn }, {}, said, lang)).toBe(null);
+    expect(say({ at: 60, wrong: 0 }, {}, said, lang)).toBe(null);
+    expect(say({ at: 40, wrong: 2 }, {}, said, lang)).toBe(text);
+  }
+});
+
+test('someone not at the gate yet is sent to the gate, not told they left the path', () => {
+  expect(say({ lost: true, joined: false }, { gateFirst: true })).toBe('Go to the gate first.');
 });
 
 test('Hindi and off', () => {

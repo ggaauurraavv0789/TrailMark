@@ -24,5 +24,5 @@ test('turn words', () => {
   expect(turnTo(me, north, 0)).toBeCloseTo(0, 0);
   expect(turnTo(me, east, 0)).toBeCloseTo(90, 0);
   expect(turnTo(me, north, 90)).toBeCloseTo(-90, 0);
-  expect([0, 40, -40, 100, -100, 170].map(sideWords)).toEqual(['straight ahead', 'slightly right', 'slightly left', 'to your right', 'to your left', 'behind you']);
+  expect([0, 40, -40, 100, -100, 170].map(sideWords)).toEqual(['straight ahead', 'slightly right', 'slightly left', 'on your right', 'on your left', 'behind you']);
 });
