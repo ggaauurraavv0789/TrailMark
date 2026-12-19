@@ -18,3 +18,19 @@ export const IconMenu = () => <I d="M4 7h16M4 12h16M4 17h16" />;
 export const IconMoon = () => <I d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />;
 export const IconLanguage = () => <I><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 2.6 3 15.4 0 18M12 3c-3 2.6-3 15.4 0 18" /></I>;
 export const IconInfo = () => <I><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></I>;
+
+// The person on the map: riding, walking, running or standing. Drawn from the side on a 40px grid. Joints are groups, so CSS can swing them.
+const Man = ({ className, children }) => <svg className={`man ${className}`} viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
+const Leg = ({ side }) => <g className={`leg leg-${side}`}><path d="M20 22v7" /><g className="shin"><path d="M20 29v6.5h2.2" /></g></g>;
+const Arm = ({ side }) => <g className={`arm arm-${side}`}><path d="M20 13.6v5" /><g className="hand"><path d="M20 18.6v4.6" /></g></g>;
+/** One body for standing, walking and running: styles.css sets the pose and the movement. */
+const Body = ({ className }) => <Man className={className}><g className="bob"><Arm side="b" /><Leg side="b" /><circle cx="20" cy="6.4" r="3.4" fill="currentColor" stroke="none" /><path d="M20 12.6V22" strokeWidth="4" /><Leg side="a" /><Arm side="a" /></g></Man>;
+export const ManStand = () => <Body className="man-stand" />;
+export const ManWalk = () => <Body className="man-walk" />;
+export const ManRun = () => <Body className="man-run" />;
+export const ManRide = () => <Man className="man-ride">
+  <circle cx="9.5" cy="31" r="3.9" strokeWidth="2.4" /><circle cx="31" cy="31" r="3.9" strokeWidth="2.4" />
+  <path d="M9.5 26.4c-2.6 0-3.8-1.4-3.6-4h10.4l2.4 6.2h6.6L28.4 18M31 30.6L27 15.4h3.6" strokeWidth="2.6" />
+  <path d="M13.6 20.4L15.8 12M14 20.2l7.2.6.8 6.4M16.2 13.4l4.4 4 6.2-1" />
+  <path d="M13.4 7.4a4 4 0 0 1 8 0v1h-8z" fill="currentColor" stroke="none" /><path d="M14.6 9.4h5.4" strokeWidth="2.4" />
+</Man>;
