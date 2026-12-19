@@ -1,6 +1,7 @@
 package in.teamcyprus.trailmark;
 
 import android.Manifest;
+import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -14,6 +15,8 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.location.LocationRequest;
 import android.net.Uri;
+import android.net.wifi.ScanResult;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
@@ -21,6 +24,7 @@ import android.provider.Settings;
 import android.view.WindowManager;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -44,6 +48,7 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
     private SensorManager sensors;
     private LocationListener listener;
     private boolean running = false;
+    private boolean counting = false;
     private float firstSteps = -1;
     private long lastHeading = 0;
     private final float[] rot = new float[9];
@@ -96,11 +101,14 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
         }
     }
 
+    private boolean mayCountSteps() {
+        return Build.VERSION.SDK_INT < 29 || has(Manifest.permission.ACTIVITY_RECOGNITION);
+    }
+
     // Steps need their own permission on Android 10 and newer. The walk carries on if it is refused.
+    // With askSteps false nothing is asked here: the follow screen explains first and then calls askSteps().
     private void askForSteps(PluginCall call) {
-        if (Build.VERSION.SDK_INT >= 29
-            && !has(Manifest.permission.ACTIVITY_RECOGNITION)
-            && getPermissionState("activity") != PermissionState.DENIED) {
+        if (Boolean.TRUE.equals(call.getBoolean("askSteps", true)) && !mayCountSteps() && getPermissionState("activity") != PermissionState.DENIED) {
             requestPermissionForAlias("activity", call, "afterSteps");
         } else {
             begin(call);
@@ -110,6 +118,41 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
     @PermissionCallback
     private void afterSteps(PluginCall call) {
         begin(call);
+    }
+
+    /** { state }: granted, prompt, denied, or none when the phone has no step sensor. Never asks. */
+    @PluginMethod
+    public void stepsState(PluginCall call) {
+        JSObject out = new JSObject();
+        boolean sensor = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null || sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) != null;
+        out.put("state", !sensor ? "none" : mayCountSteps() ? "granted" : getPermissionState("activity") == PermissionState.DENIED ? "denied" : "prompt");
+        call.resolve(out);
+    }
+
+    /** Asks for the physical activity permission. If allowed, steps are counted from now on in the walk that is running. */
+    @PluginMethod
+    public void askSteps(PluginCall call) {
+        if (mayCountSteps()) afterAskSteps(call);
+        else requestPermissionForAlias("activity", call, "afterAskSteps");
+    }
+
+    @PermissionCallback
+    private void afterAskSteps(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("steps", running && countSteps());
+        call.resolve(out);
+    }
+
+    /** Starts the step sensors if they are allowed and not already on. */
+    private boolean countSteps() {
+        if (counting || !mayCountSteps()) return counting;
+        firstSteps = -1;
+        Sensor counter = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+        if (counter != null) counting = sensors.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL);
+        // The counter may report up to 10 seconds late. The detector tells of each step within about 2 seconds.
+        Sensor detector = sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);
+        if (detector != null) counting |= sensors.registerListener(this, detector, SensorManager.SENSOR_DELAY_NORMAL);
+        return counting;
     }
 
     private void begin(PluginCall call) {
@@ -154,12 +197,7 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
             call.reject("Location permission was refused", "denied");
             return;
         }
-        firstSteps = -1;
-        boolean steps = false;
-        if (Build.VERSION.SDK_INT < 29 || has(Manifest.permission.ACTIVITY_RECOGNITION)) {
-            Sensor counter = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
-            if (counter != null) steps = sensors.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL);
-        }
+        boolean steps = countSteps();
         Sensor rotation = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         boolean compass = rotation != null && sensors.registerListener(this, rotation, SensorManager.SENSOR_DELAY_UI);
         keepScreenOn(true);
@@ -177,6 +215,8 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
         f.put("lng", l.getLongitude());
         f.put("acc", l.hasAccuracy() ? (double) l.getAccuracy() : 999.0);
         if (l.hasSpeed()) f.put("speed", (double) l.getSpeed());
+        // The direction of movement, when the phone is sure enough of it.
+        if (l.hasBearing() && (!l.hasBearingAccuracy() || l.getBearingAccuracyDegrees() <= 45)) f.put("course", (double) l.getBearing());
         f.put("t", l.getTime());
         boolean mock = Build.VERSION.SDK_INT >= 31 ? l.isMock() : l.isFromMockProvider();
         f.put("mock", mock);
@@ -190,6 +230,8 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
             JSObject s = new JSObject();
             s.put("count", Math.round(e.values[0] - firstSteps));
             notifyListeners("steps", s);
+        } else if (e.sensor.getType() == Sensor.TYPE_STEP_DETECTOR) {
+            notifyListeners("step", new JSObject());
         } else if (e.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR) {
             long now = System.currentTimeMillis();
             if (now - lastHeading < 100) return; // at most 10 a second
@@ -223,7 +265,7 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
         listener = null;
         sensors.unregisterListener(this);
         keepScreenOn(false);
-        running = false;
+        running = counting = false;
     }
 
     private void keepScreenOn(boolean on) {
@@ -232,6 +274,50 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
             if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         });
+    }
+
+    /**
+     * Nearby Wi-Fi routers: hardware id (BSSID) and signal only, never network names.
+     * Returns the phone's latest scan and asks for a fresh one. Empty if Wi-Fi or location is off or refused.
+     */
+    @PluginMethod
+    public void wifiScan(PluginCall call) {
+        JSArray list = new JSArray();
+        try {
+            WifiManager wifi = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wifi != null && has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                wifi.startScan(); // may be skipped by Android's limit of 4 scans in 2 minutes; the last results are still used
+                for (ScanResult r : wifi.getScanResults()) {
+                    JSObject o = new JSObject();
+                    o.put("bssid", r.BSSID);
+                    o.put("level", r.level);
+                    list.put(o);
+                }
+            }
+        } catch (SecurityException e) {
+            // No permission: return an empty list, Wi-Fi is only a supporting signal.
+        }
+        JSObject out = new JSObject();
+        out.put("list", list);
+        call.resolve(out);
+    }
+
+    /** Keeps the screen on without GPS, for the guard's gate code screen. */
+    @PluginMethod
+    public void keepAwake(PluginCall call) {
+        keepScreenOn(Boolean.TRUE.equals(call.getBoolean("on", false)));
+        call.resolve();
+    }
+
+    /** The theme chosen in the app. Android 12 and newer remember it, so the start screen before the app loads matches. */
+    @PluginMethod
+    public void nightMode(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            UiModeManager modes = (UiModeManager) getContext().getSystemService(Context.UI_MODE_SERVICE);
+            int mode = Boolean.TRUE.equals(call.getBoolean("dark", false)) ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO;
+            if (modes != null) modes.setApplicationNightMode(mode);
+        }
+        call.resolve();
     }
 
     /** Opens this app's page in Android settings, so a refused permission can be turned on. */

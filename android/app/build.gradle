@@ -12,9 +12,13 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "in.teamcyprus.trailmark"
+        // The "next" build passes -PidSuffix=.next so it installs beside the main app.
+        applicationIdSuffix = project.findProperty('idSuffix') ?: ''
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "0.2.0"
+        // Phones only. The emulator processors (x86) made the APK 23 MB bigger.
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

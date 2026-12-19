@@ -6,29 +6,37 @@
     "test": "vitest run",
     "dev": "vite",
     "build": "vite build",
-    "android": "vite build && cap sync android"
+    "android": "vite build && cap sync android",
+    "sync:server": "node scripts/sync-server.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "MIT",
   "private": true,
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "type": "module",
   "dependencies": {
     "@capacitor-community/text-to-speech": "^9.0.0",
     "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.2.0",
     "@capacitor/device": "^9.0.2",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/haptics": "^9.0.0",
     "@capacitor/share": "^9.0.2",
+    "@fontsource-variable/montserrat": "^5.3.1",
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.1",
+    "maplibre-gl": "^6.23.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tesseract.js": "^5.1.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
+    "@electric-sql/pglite": "^0.6.3",
     "@tesseract.js-data/eng": "^1.0.0",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^7.0.2",

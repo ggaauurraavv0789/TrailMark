@@ -1,32 +1,48 @@
 name: Build APK
 on:
   push:
-    branches: [main]
+    branches: [main, next, full]
   workflow_dispatch:
 permissions:
   contents: write
-# One build at a time, so two uploads of trailmark.apk never clash.
+# One build at a time per branch, so two uploads of the same APK never clash.
 concurrency:
-  group: apk
+  group: apk-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Each branch is its own app with its own release, so no build ever replaces another:
+      # main -> trailmark.apk (prototype), next -> trailmark-next.apk (next-apk), full -> trailmark-full.apk (full-apk).
+      - name: Choose the app for this branch
+        run: |
+          case "$GITHUB_REF_NAME" in
+            main) echo "APK=trailmark.apk TAG=prototype TITLE=TRAILMARK prototype NAME=TRAILMARK SUFFIX=" ;;
+            next) echo "APK=trailmark-next.apk TAG=next-apk TITLE=next NAME=TRAILMARK next SUFFIX=.next" ;;
+            full) echo "APK=trailmark-full.apk TAG=full-apk TITLE=full NAME=TRAILMARK full SUFFIX=.full" ;;
+            *) echo "Unknown branch"; exit 1 ;;
+          esac | sed 's/ \([A-Z]*=\)/\n\1/g' >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # Public values, set as GitHub repository variables. Empty means the app runs without the server.
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
       - run: npx cap sync android
-      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Name the app
+        run: sed -i "s|<string name=\"app_name\">TRAILMARK</string>|<string name=\"app_name\">$NAME</string>|" android/app/src/main/res/values/strings.xml
+      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace ${SUFFIX:+-PidSuffix=$SUFFIX}
         working-directory: android
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk trailmark.apk
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
       - name: Publish the download link
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release view prototype || gh release create prototype --prerelease --title "TRAILMARK prototype" --notes "Download trailmark.apk on an Android phone and open it."
-          gh release upload prototype trailmark.apk --clobber
+          gh release view "$TAG" || gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "$TITLE" --notes "Download $APK on an Android phone and open it."
+          gh release upload "$TAG" "$APK" --clobber
