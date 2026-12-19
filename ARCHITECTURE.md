@@ -57,6 +57,11 @@ The interface is React inside Capacitor, so one codebase gives an Android app an
 
 **The limits are starting guesses** tuned on pretend GPS noise (for example 15 m path tolerance, 80% coverage). Change them after real walks, and record why here.
 
+| Date | Change | Why |
+|---|---|---|
+| 18 Dec | `offPathMin` 14 to 20 m, `offPathMax` 25 to 30 m | Real campus walk: 90% of GPS points were within 11 m of the path. Add the width of the road and 14 m was too tight: the app said "You have left the path" 17 m away, on the same road |
+| 19 Dec | `arriveMin` 12 to 20 m, `arriveMax` 20 to 25 m | Someone allowed to walk 15 m to one side of the path must also be able to arrive. The rider must still be within the last 12 m along the path |
+
 ## Main data
 
 ```

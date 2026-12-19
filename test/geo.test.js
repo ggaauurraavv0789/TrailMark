@@ -34,3 +34,20 @@ test('samePath: a re-walk of the same path matches; another way or another tower
   expect(samePath(straight, otherWay)).toBe(false);
   expect(samePath(demoLine, [demoLine[0]])).toBe(false);
 });
+
+// A trail with 60 m legs, and the same walk 15 m to its left or right, like the far edge of a wide road.
+// Outer corners are rounded, so the walker is never more than 15 m from the path.
+const M = (x, y) => ({ lat: 23.03 + y / 111195, lng: 72.52 + x / (111195 * Math.cos(23.03 * Math.PI / 180)) });
+const road = [M(0, 0), M(0, 60), M(60, 60), M(60, 120)];
+const beside = {
+  left: [M(-15, 0), M(-15, 60), M(-10.6, 70.6), M(0, 75), M(45, 75), M(45, 120)],
+  right: [M(15, 0), M(15, 45), M(60, 45), M(70.6, 49.4), M(75, 60), M(75, 120)],
+};
+test('guide: a walk 15 m to one side stays on the path and arrives', () => {
+  for (const side of ['left', 'right']) for (let seed = 1; seed <= 10; seed++) {
+    const r = follow(road, fakeWalk(beside[side], { noise: 1, seed: seed * 53 }));
+    expect(r.some((x) => x.lost), `${side} ${seed}`).toBe(false);
+    expect(r.at(-1).arrived, `${side} ${seed}`).toBe(true);
+    expect(r.findIndex((x) => x.arrived), `${side} ${seed}`).toBeGreaterThan(r.length * 0.8);   // not early
+  }
+});

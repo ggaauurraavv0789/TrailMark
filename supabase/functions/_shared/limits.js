@@ -17,15 +17,15 @@ export const LIMITS = {
   turnEdge: 6,           // m: no turns this close to the start or end
 
   // Following (Guide)
-  offPathMin: 14,        // m: off-path limit with good GPS
-  offPathMax: 25,        // m: off-path limit with weak GPS
+  offPathMin: 20,        // m: off-path limit with good GPS (campus walk 18 Dec: 90% within 11 m, plus road width)
+  offPathMax: 30,        // m: off-path limit with weak GPS
   offPathAccScale: 1.5,  // off-path limit = accuracy x this, kept between the two above
   lostCount: 3,          // readings in a row off the path before "You have left the path"
   searchBack: 15,        // m: look this far behind the last place on the path
   searchAhead: 45,       // m: and this far ahead
   arriveLeft: 12,        // m: path left before arriving
-  arriveMin: 12,         // m: distance to the tower point that counts as arrived, good GPS
-  arriveMax: 20,         // m: same, weak GPS
+  arriveMin: 20,         // m: distance to the tower point that counts as arrived, good GPS
+  arriveMax: 25,         // m: same, weak GPS
 
   // GPS test (spread)
   spreadGood: 8,         // m: 90% of points within this = good
