@@ -33,8 +33,8 @@ export default function Menu({ onClose, onSample }) {
         {about && <div className="menu-about">
           <p>{T('TRAILMARK guides riders from the society gate to the right tower, along a path someone has walked.')}</p>
           <p>{T('This is a student prototype. Follow signs and the guard over the app.')}</p>
-          <p>{T('When you leave the path with internet on, your position is sent to a free walking-route service (FOSSGIS) to find the way back.')}</p>
-          <p className="muted small">{T('Street map')}: <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>, <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>. {T('Walking routes')}: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">FOSSGIS</a>.</p>
+          <p>{T('When you ride to the gate, or leave the path with internet on, your position is sent to a free route service (FOSSGIS) to find the way.')}</p>
+          <p className="muted small">{T('Street map')}: <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>, <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>. {T('Walking and road routes')}: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">FOSSGIS</a>.</p>
           <p className="muted small">Team Cyprus · iQOO Builders Cup 2026</p>
         </div>}
       </nav>

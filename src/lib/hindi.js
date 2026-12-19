@@ -100,8 +100,6 @@ export const HI = {
   'No recorded path avoids this. Ask the guard, or call the customer.': 'इससे बचने वाला कोई रिकॉर्ड किया रास्ता नहीं है। गार्ड से पूछें या ग्राहक को फ़ोन करें।',
   'Use the other trail from {gate}': '{gate} वाला दूसरा रास्ता लें',
   'Detour on recorded paths: {m}': 'रिकॉर्ड किए रास्तों से दूसरा रास्ता: {m}',
-  'When you leave the path with internet on, your position is sent to a free walking-route service (FOSSGIS) to find the way back.': 'इंटरनेट चालू होने पर जब आप रास्ते से हटते हैं, तो वापस आने का रास्ता ढूँढने के लिए आपकी जगह एक मुफ़्त पैदल-रास्ता सेवा (FOSSGIS) को भेजी जाती है।',
-  'Walking routes': 'पैदल रास्ते',
   'Ride to the gate': 'गाड़ी से गेट तक चलें',
   'Open in Google Maps': 'Google Maps में खोलें',
   'No street map right now': 'अभी सड़क का नक्शा नहीं मिला',
