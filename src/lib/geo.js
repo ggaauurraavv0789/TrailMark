@@ -64,7 +64,7 @@ export class Line {
 export class Guide {
   constructor(pts) { this.line = new Line(pts); this.turns = this.line.turns(); this.at = 0; this.max = 0; this.bad = 0; this.skip = 0; this.away = 0; this.off = 0; this.lost = this.joined = this.done = false; this.top = null; this.low = 0; this.prog = 0; this.against = 0; this.wrong = 0; this.count = 0; this.missed = this.misses = this.past = 0; this.seen = []; }
   update(p) {
-    const line = this.line, c = this.corner(p), lim = Math.max(L.offPathMin, Math.min(L.offPathMax, (p.acc || 5) * L.offPathAccScale));
+    const line = this.line, c = this.corner(p), lim = Math.max(L.offPathMin, Math.min(L.offPathMax, (p.acc || 5) * L.offPathAccScale)) + (c?.room ?? 0);
     let n = line.near(p, this.at - L.searchBack, this.at + L.searchAhead), jumped = false;
     const any = line.near(p), ahead = line.nearAhead(p, this.max);
     // Near another part of the path: believe it after a few readings, or at once when already lost. Ahead comes first.
@@ -73,7 +73,7 @@ export class Guide {
     const still = p.sure === false || p.moving === false;
     this.seen.push({ p, off: any.off }); if (this.seen.length > 60) this.seen.shift();
     if (n.off > lim) {
-      if (still) { this.off = n.off; return this.result(p, line, ahead); }      // not walking away: no warning starts here
+      if (still || this.alongside(p, n, lim)) { this.off = n.off; return this.result(p, line, ahead); }      // not walking away: no warning starts here
       this.bad++; this.away = p.moving && n.off > this.off ? this.away + 1 : 0;
       if (this.bad >= L.lostCount || this.away >= L.awayCount) { this.lost = true; this.top = null; this.wrong = this.against = 0; }
     } else {
@@ -91,6 +91,13 @@ export class Guide {
     const left = line.len - this.at, on = this.joined && !this.lost, here = line.at(this.at), turn = this.turns.find((t) => t.at > this.at + 2);
     return { at: this.at, off: this.off, lost: this.lost && !this.done, joined: this.joined, wrong: this.done ? 0 : this.wrong, missed: this.done || this.lost ? 0 : this.missed, left, shown: on && !this.missed ? here : { lat: p.lat, lng: p.lng }, turn: turn && { side: turn.side, in: turn.at - this.at }, arrived: this.done, back: on ? here : line.at(ahead.at) };
   }
+  /** Weak GPS: a little further out than the limit, but walking along the path and not getting further away. */
+  alongside(p, n, lim) {
+    if (this.lost || !((p.acc || 0) >= L.sideAcc) || n.off > lim + L.sideRoom) return false;
+    const deg = this.angleOff(p), before = this.seen.filter((s) => p.t - s.p.t >= (L.sideSecs - 1) * 1000 && p.t - s.p.t <= (L.sideSecs + 1) * 1000);
+    if (deg == null || deg > L.sideAngle || !before.length) return false;
+    return n.off - before.reduce((a, s) => a + s.off, 0) / before.length < L.sideGrow;
+  }
   /**
    * The turn close by, seen from this person: past = metres straight on past it, own = how much later than the path's their own
    * corner comes, because they keep to the outside of the road. Null when no turn is near.
@@ -100,8 +107,10 @@ export class Guide {
     const line = this.line, prev = this.turns[this.turns.indexOf(t) - 1]?.at ?? 0, c = line.at(t.at), dir = bearing(line.at(Math.max(prev, t.at - L.turnStretch)), c);
     const f = toXY(c), ux = Math.sin(dir * rad), uy = Math.cos(dir * rad), rel = (q) => { const v = f(q); return { past: v.x * ux + v.y * uy, side: v.x * uy - v.y * ux }; };   // side: metres to the right
     const run = this.seen.map((s) => rel(s.p)).filter((r) => r.past < -6 && r.past > -35 && Math.abs(r.side) < 30), side = run.length ? run.reduce((m, r) => m + r.side, 0) / run.length : 0;
-    const outside = (m) => Math.max(0, -m * Math.sign(t.angle)), out = outside(side), half = Math.min(90, Math.abs(t.angle)) / 2 * rad;      // metres to the outside
-    return { past: rel(p).past, dir, angle: Math.abs(t.angle), own: out * Math.tan(half) };
+    const outside = (m) => Math.max(0, -m * Math.sign(t.angle)), out = outside(side), mid = run.length >> 1, avg = (a) => a.reduce((m, r) => m + outside(r.side), 0) / a.length, half = Math.min(90, Math.abs(t.angle)) / 2 * rad;      // metres to the outside
+    // Room only for someone who kept their distance, not for someone already drifting away.
+    const steady = run.length >= 6 && avg(run.slice(mid)) - avg(run.slice(0, mid)) < L.cornerGrow ? out : 0;
+    return { past: rel(p).past, dir, angle: Math.abs(t.angle), own: out * Math.tan(half), room: Math.min(L.cornerRoom, steady * (1 / Math.cos(half) - 1)) };
   }
   /** Walking straight on past a turn, still in the old direction. */
   turnMissed(p, off, c) {

@@ -34,6 +34,13 @@ export const LIMITS = {
   missedRough: 12,       // m: the same distance, when the phone gives no direction of its own
   missedWithin: 35,      // degrees: how close to the old direction counts as still going straight on
   missedOff: 8,          // m: and at least this far from every part of the path
+  cornerRoom: 8,         // m: most extra room at a corner, for someone keeping to the outside of it
+  cornerGrow: 3,         // m: but not for someone who got this much further out just before it
+  sideRoom: 12,          // m: extra off-path room in weak GPS for someone walking along the path, not away from it
+  sideAcc: 8,            // m: accuracy from which GPS counts as weak for this
+  sideAngle: 25,         // degrees: closer to the path's direction than this is walking along it
+  sideGrow: 6,           // m: getting this much further away in sideSecs is leaving the path
+  sideSecs: 8,           // s
   arriveLeft: 12,        // m: path left before arriving
   arriveMin: 22,         // m: distance to the tower point that counts as arrived, good GPS
   arriveMax: 30,         // m: same, weak GPS

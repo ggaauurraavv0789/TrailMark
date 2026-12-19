@@ -72,6 +72,12 @@ test('good walks, also 8 m to the side, are never told they missed a turn', () =
   for (const d of [0, 8, -8]) for (let s = 1; s <= 25; s++) expect(go(fakeWalk([M(d, 0), M(d, 80 - d), M(80 + d, 80 - d), M(80 + d, 200)], { seed: s * 11 })).some((x) => x.missed), `${d} m, seed ${s}`).toBe(false);
 });
 
+test('weak GPS 15 m beside the path: rarely "left the path"; really leaving is still noticed', () => {
+  const long = [M(0, 0), M(0, 260)], weak = (pts, seed) => go(fakeWalk(pts, { noise: 6, seed }), undefined, long); let wrongly = 0; const late = [];
+  for (let s = 1; s <= 60; s++) { wrongly += weak([M(15, 0), M(15, 260)], s * 19).some((x) => x.lost); const r = weak([M(0, 0), M(0, 120), M(150, 120)], s * 19).find((x) => x.lost); expect(r).toBeTruthy(); late.push(r.i * 1.3 - 120); }
+  expect(wrongly).toBeLessThanOrEqual(6); expect(late.reduce((a, b) => a + b, 0) / late.length).toBeLessThan(40);
+});
+
 test('wrong way is said within 30 m of turning back, typically under 20 m', () => {
   const late = [];
   for (let s = 1; s <= 40; s++) { const r = go(fakeWalk([M(0, 0), M(0, 80), M(60, 80), M(0, 80), M(0, 0)], { seed: s * 13 })).find((x) => x.wrong); late.push(r.i * 1.3 - 140); }
