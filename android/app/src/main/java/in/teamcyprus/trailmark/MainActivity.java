@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(SignReaderPlugin.class);
         registerPlugin(WalkPlugin.class);
+        registerPlugin(SafetyPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // The page starts empty: show the splash colour of the current theme, not white.
