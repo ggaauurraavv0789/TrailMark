@@ -10,7 +10,7 @@ Built by Team Cyprus for the iQOO Builders Cup, India Edition 2026 (Productivity
 
 **[Download trailmark.apk](https://github.com/ggaauurraavv0789/TrailMark/releases/download/prototype/trailmark.apk)** on an Android phone (Android 8 or newer) and open it. Android asks you to allow installing from your browser.
 
-That file is for phones from about the last eight years (64-bit). If Android says the app is not compatible, use [trailmark-32bit.apk](https://github.com/ggaauurraavv0789/TrailMark/releases/download/prototype/trailmark-32bit.apk). [trailmark-universal.apk](https://github.com/ggaauurraavv0789/TrailMark/releases/download/prototype/trailmark-universal.apk) works on both but is bigger.
+That file is for 64-bit phones, which is most phones today. If Android says the app is not compatible, use [trailmark-32bit.apk](https://github.com/ggaauurraavv0789/TrailMark/releases/download/prototype/trailmark-32bit.apk). [trailmark-universal.apk](https://github.com/ggaauurraavv0789/TrailMark/releases/download/prototype/trailmark-universal.apk) works on both but is bigger.
 
 **No society nearby?** Open the side menu and tap **Try a sample walk (simulated)**, then **Follow this trail** and **Ride to the gate**. It needs no internet, no sign-in and no permission, and takes about a minute and a half. The route is made up and the GPS is simulated.
 
