@@ -58,7 +58,7 @@ export default function Follow({ id, back, arrived, other }) {
   const live = useLive(source, (f) => {
     raw.current.push(f);
     if (raw.current.length === 1) wifiGate.current = scanWifi(source); // routers near the start, as a supporting signal
-    const n = track.current.add(f), m = mover.current.update(f, n); if (!n || !guide.current) return;
+    const n = track.current.add(f), m = mover.current.update(f, n, live.recentSteps()); if (!n || !guide.current) return;
     setMe(n); setMotion(m); setG(guide.current.update({ ...n, ...m }));
   });
   useEffect(() => { if (live.perm === 'on' && source === 'demo') live.go(); }, [live.perm, source]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { startWalk, locationState } from './walk.js';
 import { accState } from './gpstest.js';
+import { StepLog } from './motion.js';
 
 /**
  * Live GPS for a screen: permission, latest reading, steps and heading.
@@ -12,16 +13,17 @@ export function useLive(source, onFix) {
   const [heading, setHeading] = useState(null);
   const [info, setInfo] = useState(null);
   const [now, setNow] = useState(Date.now());
-  const stopRef = useRef(null), steps = useRef(null), cb = useRef(onFix); cb.current = onFix;
+  const stopRef = useRef(null), steps = useRef(null), log = useRef(new StepLog()), cb = useRef(onFix); cb.current = onFix;
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
   async function listen() {
-    stopRef.current?.(); stopRef.current = null; setPerm('starting'); steps.current = null;
+    stopRef.current?.(); stopRef.current = null; setPerm('starting'); steps.current = null; log.current = new StepLog();
     try {
       stopRef.current = await startWalk(source, {
         fix: (f) => { setFix({ ...f, seen: Date.now() }); cb.current?.(f); },
-        steps: (n) => { steps.current = n; },
+        steps: (n) => { steps.current = n; log.current.count(n); },
+        step: () => log.current.step(),
         heading: setHeading,
         info: setInfo,
         error: (e) => { stopRef.current?.(); stopRef.current = null; setPerm(e.code || 'failed'); },
@@ -39,6 +41,8 @@ export function useLive(source, onFix) {
 
   const age = fix ? Math.round((now - fix.seen) / 1000) : null, fresh = !!fix && age <= 5;
   return { perm, fix, fresh, age, state: fresh ? accState(fix.acc) : 'none', heading, info, steps, listen,
+    /** Steps in the last few seconds, or null when this phone counts none. */
+    recentSteps: () => log.current.recent(),
     /** Demo only: start moving along the demo route. */
     go: () => stopRef.current?.go?.() };
 }

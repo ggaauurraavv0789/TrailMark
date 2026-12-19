@@ -13,7 +13,7 @@ const fail = (code, message) => Object.assign(new Error(message), { code });
 
 /**
  * Starts listening. Returns a function that stops everything.
- * on: { fix({lat,lng,acc,speed,course,t,mock}), steps(count), heading(deg), error(err) }
+ * on: { fix({lat,lng,acc,speed,course,t,mock}), steps(count so far), step() for each single step, heading(deg), error(err) }
  */
 export async function startWalk(source, on) {
   if (source === 'phone') return startPhone(on);
@@ -25,6 +25,7 @@ async function startPhone(on) {
   const hs = await Promise.all([
     Walk.addListener('fix', (f) => on.fix?.(f)),
     Walk.addListener('steps', (s) => on.steps?.(s.count)),
+    Walk.addListener('step', () => on.step?.()),
     Walk.addListener('heading', (h) => on.heading?.(h.deg)),
   ]);
   const off = () => hs.forEach((h) => h.remove());

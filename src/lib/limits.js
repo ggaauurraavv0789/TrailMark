@@ -36,6 +36,12 @@ export const LIMITS = {
   // Walking direction (Motion)
   moveSpeed: 0.8,        // m/s: faster than this is walking, so the walking direction is used
   stillSpeed: 0.5,       // m/s: slower than this is standing, so the compass is used
+  stepSecs: 8,           // s: fewer steps than stepsWalking in this time is standing still, whatever GPS says
+  stepsWalking: 4,       // a walker takes about 14 in 8 seconds; one shuffled foot is not walking
+  rideSpeed: 2.2,        // m/s: faster than this is riding, which takes no steps
+  realMove: 10,          // m: without a step sensor, warnings need a real move of at least this
+  realSecs: 12,          // s: measured over this time
+  stopSecs: 6,           // s: after standing this long, a new real move is needed
   courseStep: 5,         // m: when GPS gives no direction, work it out over at least this distance
   courseMix: 0.5,        // share of each new direction, to smooth it
 

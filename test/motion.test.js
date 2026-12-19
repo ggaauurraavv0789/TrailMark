@@ -1,14 +1,14 @@
 // Walking direction, wrong way, rejoining ahead, and the polite walking route back to the path.
 import { beforeEach, expect, test } from 'vitest';
 import { Guide, Line, Track, bearing, metres, turnAngle } from '../src/lib/geo.js';
-import { Motion, facingOf } from '../src/lib/motion.js';
+import { Motion, StepLog, facingOf } from '../src/lib/motion.js';
 import { FootRoute, SERVER, resetAsk } from '../src/lib/footroute.js';
-import { fakeWalk } from '../src/lib/sim.js';
+import { fakeWalk, rng } from '../src/lib/sim.js';
 
 const M = (x, y) => ({ lat: 23.03 + y / 111195, lng: 72.52 + x / (111195 * Math.cos(23.03 * Math.PI / 180)) });
 const road = [M(0, 0), M(0, 80), M(80, 80), M(80, 200)];
-/** Walks like the app does. heading: what the compass says at each reading. */
-const go = (raw, compass = () => 0, trail = road) => { const g = new Guide(trail), t = new Track(), m = new Motion(); return raw.map((f, i) => { const n = t.add(f), mo = m.update(f, n); return n && { ...g.update({ ...n, ...mo }), ...mo, i, max: g.max, face: facingOf(mo, compass(i)) }; }).filter(Boolean); };
+/** Walks like the app does. compass: what it says at each reading. steps: how many in the last 8 seconds at each reading, null when not counted. */
+const go = (raw, compass = () => 0, trail = road, steps = () => null) => { const g = new Guide(trail), t = new Track(), m = new Motion(); return raw.map((f, i) => { const n = t.add(f), mo = m.update(f, n, steps(i)); return n && { ...g.update({ ...n, ...mo }), ...mo, i, max: g.max, face: facingOf(mo, compass(i)) }; }).filter(Boolean); };
 // Drifting GPS around one place: a noisy walk with the walking taken out.
 const still = (p, secs, seed) => fakeWalk([p, { ...p, lat: p.lat + secs * 1.3 / 111195 }], { noise: 6, seed }).slice(0, secs).map((f, i) => ({ ...f, lat: f.lat - i * 1.3 / 111195, speed: 0 }));
 const spinning = (i) => (i * 97) % 360;
@@ -32,6 +32,29 @@ test('phones that give no speed still know walking from standing', () => {
   const none = (w) => w.map(({ speed, ...f }) => f); // eslint-disable-line no-unused-vars
   expect(go(none(fakeWalk([M(0, 0), M(0, 80)], { seed: 3 }))).at(-1).moving).toBe(true);
   expect(go(none(still(M(0, 0), 60, 4))).at(-1).moving).toBe(false);
+});
+
+test('steps decide: none in 8 seconds is standing still, whatever speed the GPS gives', () => {
+  const r = rng(7); let warned = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const walk = fakeWalk([M(0, 0), M(0, 80)], { noise: 6, seed }), n = walk.length;
+    // Weak GPS for 5 minutes, with a made-up speed up to 1.6 m/s in any direction.
+    const stop = still(M(0, 80), 300, seed * 3).map((f, i) => ({ ...f, t: walk.at(-1).t + (i + 1) * 1000, speed: r() * 1.6, course: r() * 360 }));
+    warned += go([...walk, ...stop], spinning, road, (i) => (i < n ? 14 : i < n + 8 ? 2 * (n + 8 - i) - 2 : 0)).filter((x) => x.i > n + 8).some((x) => x.wrong || x.lost);
+  }
+  expect(warned).toBe(0);
+});
+
+test('no steps but fast is a scooter: still moving. One shuffled foot is not walking', () => {
+  const ride = fakeWalk([M(0, 0), M(0, 200)], { seed: 4, speed: 4 }).map((f) => ({ ...f, speed: 4 }));
+  expect(go(ride, undefined, [M(0, 0), M(0, 200)], () => 0).at(-1)).toMatchObject({ moving: true, sure: true });
+  expect(go(fakeWalk([M(0, 0), M(0, 80)], { seed: 4 }), undefined, road, () => 2).at(-1).moving).toBe(false);
+});
+
+test('the step log: unknown until a real step, then steps of the last 8 seconds, from the counter or the step detector', () => {
+  const a = new StepLog(); expect(a.recent(0)).toBe(null); a.count(0, 0); expect(a.recent(1000)).toBe(null);
+  a.count(6, 2000); expect(a.recent(3000)).toBe(6); a.count(6, 5000); expect(a.recent(9000)).toBe(6); expect(a.recent(10000)).toBe(0);
+  const b = new StepLog(); for (let i = 0; i < 5; i++) b.step(i * 500); b.count(0, 0); b.count(3, 2000); expect(b.recent(2500)).toBe(5); expect(b.recent(60000)).toBe(0);
 });
 
 test('wrong way is said within 30 m of turning back, typically under 20 m', () => {

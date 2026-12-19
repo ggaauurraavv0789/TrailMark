@@ -162,6 +162,9 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
         if (Build.VERSION.SDK_INT < 29 || has(Manifest.permission.ACTIVITY_RECOGNITION)) {
             Sensor counter = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
             if (counter != null) steps = sensors.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL);
+            // The counter may report up to 10 seconds late. The detector tells of each step within about 2 seconds.
+            Sensor detector = sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);
+            if (detector != null) sensors.registerListener(this, detector, SensorManager.SENSOR_DELAY_NORMAL);
         }
         Sensor rotation = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         boolean compass = rotation != null && sensors.registerListener(this, rotation, SensorManager.SENSOR_DELAY_UI);
@@ -195,6 +198,8 @@ public class WalkPlugin extends Plugin implements SensorEventListener {
             JSObject s = new JSObject();
             s.put("count", Math.round(e.values[0] - firstSteps));
             notifyListeners("steps", s);
+        } else if (e.sensor.getType() == Sensor.TYPE_STEP_DETECTOR) {
+            notifyListeners("step", new JSObject());
         } else if (e.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR) {
             long now = System.currentTimeMillis();
             if (now - lastHeading < 100) return; // at most 10 a second
