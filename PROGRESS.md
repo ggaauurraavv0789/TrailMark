@@ -9,7 +9,7 @@ A part reaches 100% only after it works on a real Android phone. Passing tests o
 | 1 | Location maths | 70% | 8 tests pass with pretend GPS. On the campus walk of 18 Dec, 90% of points were within 11 m of the path |
 | 2 | Sign reading | 60% | Used for the tower sign check. Answers "Not sure" honestly on an unclear picture. ML Kit not tried on a phone |
 | 3 | APK build | 100% | GitHub Actions builds trailmark.apk on every push. It installs and opens on Kunal's phone (model not recorded yet) |
-| 4 | GPS test screen | 60% | Screen built: permission help, live accuracy, 5 walks with redo, saved on the phone, drawing, result, Copy result. 169 tests pass in the whole project. Copy result names the location provider. Back during a walk asks first. Clicked through in a browser with demo GPS. Used on the campus on 18 Dec: 90% of points within 11 m |
+| 4 | GPS test screen | 60% | Screen built: permission help, live accuracy, 5 walks with redo, saved on the phone, drawing, result, Copy result. 172 tests pass in the whole project. Copy result names the location provider. Back during a walk asks first. Clicked through in a browser with demo GPS. Used on the campus on 18 Dec: 90% of points within 11 m |
 | 5 | Live GPS, steps, compass | 40% | Android plugin builds in GitHub Actions. Asks for high-accuracy GPS on Android 12+. GPS and the pointer worked on a real phone on 18 Dec; step counting was not checked separately. The follow screen now uses steps to tell walking from standing, so this needs a real check |
 | 6 | Record a trail | 55% | Screen built: names with a privacy check, wait for ±12 m, walk, stop photos, arrive, review, save. Tried in a browser with pretend GPS and a fake camera. Demo GPS is no longer offered here, only in the GPS test. Not yet on a phone |
 | 7 | Map and follow | 75% | On a real phone (18 Dec, real GPS): the pointer, voice and arrival worked. It wrongly said "You have left the path" 17 m away on the same road, so the limits are wider now and the pointer snaps to the path. New since that walk and tried only in a browser with pretend walks: full-screen street map that turns with the walking direction, quicker wrong-way warning, a way back that rejoins ahead, stop photos that open by themselves, a new offline map, a missed-turn warning, and no warnings while standing still |
@@ -45,6 +45,7 @@ Prototype round ends 20 December 2026.
 - The Hindi text: it still needs to be read through by a Hindi speaker
 - Ride mode on a real road: GPS at road speed, whether voice is early enough and loud enough, whether the free route server knows the roads near Indian societies and answers when many ask, and the street nearest the gate
 - The time left in Ride mode comes from the route server and knows nothing about traffic
+- The moving person on the map on a real phone: smoothness, battery, and whether running shows at the right time
 - The "Count your steps?" box and Android's own question after it
 - The step counter while following: how fast steps arrive on a real phone, and with the phone in a pocket or a holder
 - The missed-turn warning on a real walk
@@ -78,3 +79,4 @@ Prototype round ends 20 December 2026.
 | 19 Dec | full branch: arrow follows the walking direction, quicker wrong-way warning, rejoin ahead with a walking route, full-screen follow map with automatic stop photos. Then dark theme, dark street map, new offline map, side menu (theme, language, sample walk, About) and Hindi for the whole app. Pretend walks and browser only |
 | 19 Dec | full branch: steps tell walking from standing, missed-turn warning, fewer false off-path warnings in weak GPS, start screen in the theme's colour, demo GPS removed from Record, About says when the position is sent out. Pretend walks and browser only |
 | 20 Dec | full branch: Ride mode to the gate with turn-by-turn road directions, switching to the trail at the gate. Step counting is asked for, with a reason, when walking starts. Pretend rides and browser only |
+| 20 Dec | full branch: the map shows a scooter rider, or a person who stands, walks or runs, in a round marker with a direction beam. Pretend walks and browser only |

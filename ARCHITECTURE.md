@@ -78,6 +78,7 @@ The interface is React inside Capacitor, so one codebase gives an Android app an
 | 19 Dec | `sideRoom` 12 m, `sideAcc` 8 m, `sideAngle` 25 degrees, `sideGrow` 6 m in `sideSecs` 8 s, `cornerRoom` 8 m, `cornerGrow` 3 m | In weak GPS someone walking along the path and not getting further away gets more room. Hostel trail, 15 m to the side: false "left the path" 14 and 15 of 300 (95 and 106 before). Really leaving is noticed as before: 33 m at 90 degrees, 43 m at 45, 53 m at 30 (52 before) |
 | 20 Dec | Ride mode: `rideOffer` 150 m, `rideOff` 40 m with `rideOffCount` 3, `rideSoon` 200 m, `rideNow` 40 m, `rideArrive` 30 m with `rideArriveCount` 2, `rideBack` 60 m, `rideAhead` 200 m | Starting guesses. Turns are spoken earlier than on the trail because a rider covers 40 m in about 5 seconds. In 100 pretend rides for each case (4, 8 and 14 m/s, GPS noise 3 and 6 m) every one reached the gate and switched 10 to 20 m before it |
 | 20 Dec | `gateAway` 8 m | After a ride the walk starts up to 30 m before the gate, and rolling in could look like walking the wrong way (87 of 100 slow pretend rides). Now no direction warning comes until they walk on from the gate: 0 of 100 |
+| 20 Dec | `runSpeed` 2.5 m/s, `walkAgain` 2 m/s, `gaitSecs` 6 s, `gaitHold` 3 s, `gaitStep` 1 s | The person on the map. Two limits, the middle speed of 6 seconds and a short wait keep it from flickering. The waits are starting guesses |
 
 Still weak: on a made-up trail with six turns, a walk 15 m to the side in weak GPS still gets a false "left the path" in about 1 of 5 walks. Phones that give no walking direction notice a missed turn after about 23 m in weak GPS. A phone with neither speed nor steps still gave a false wrong-way warning in up to 4 of 300 stands.
 
@@ -145,6 +146,8 @@ The plugin asks for location, then for physical activity (steps, Android 10+; th
 `Motion` (`motion.js`) decides whether the person is walking, from steps when the phone counts them (`StepLog`) and otherwise from a real move of 10 m. `Guide` starts no warning while they stand.
 
 Before the page loads, Android shows a plain screen in the splash colour (`res/values/colors.xml`, `res/values-night/colors.xml`; keep them the same as `--splash` in `styles.css`). `nightMode` in the plugin tells Android 12 and newer which theme was chosen in the menu.
+
+**You on the map.** `Rider.jsx` is a round marker that stays upright: a scooter in Ride mode, otherwise a person who stands, walks or runs (`Gait` in `motion.js`, from the same rule that decides standing still). The drawings are in `src/brand/Icons.jsx`, the movement is CSS only (`styles.css`), and React draws it again only when the state changes. A separate beam on the ground shows the direction. Off the path both turn amber. The offline map shows the same marker. With reduced motion the drawings stay still.
 
 ## Ride mode (`ride.js`)
 
