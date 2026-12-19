@@ -6,7 +6,7 @@ import { LIMITS } from '../lib/limits.js';
 import { findRoute } from '../lib/route.js';
 import { serverReady, submitCheck, reportsOnline, sendReport, sendAnswer, pullReports } from '../lib/server.js';
 import { secondPersonCheck, addCheck } from '../lib/checks.js';
-import { defaultSource, openMaps, scanWifi, stepsState, askSteps } from '../lib/walk.js';
+import { defaultSource, openMaps, scanWifi } from '../lib/walk.js';
 import { scramble } from '../lib/wifi.js';
 import { get, set } from '../lib/db.js';
 import { speak, buzz, speechMs } from '../lib/device.js';
@@ -18,6 +18,8 @@ import { turnTo, sideWords, wayWord } from '../lib/radar.js';
 import { Motion, Gait, facingOf } from '../lib/motion.js';
 import { FootRoute } from '../lib/footroute.js';
 import { Ride, Speed } from '../lib/ride.js';
+import { sampleRide } from '../lib/sampleRide.js';
+import { Sheet, useStepsAsk } from '../Sheet.jsx';
 import Permission from '../Permission.jsx';
 import FollowMap from '../FollowMap.jsx';
 import { RuleChips, NightCard, DayNight, TimeBadge, useNight } from '../Rules.jsx';
@@ -50,13 +52,13 @@ export default function Follow({ id, back, arrived, other }) {
   const [online, setOnline] = useState(false);     // signed in and the trail is on the server: reports go there
   const [detour, setDetour] = useState(null);     // null, a route from findRoute(), or 'none'
   const [ride, setRide] = useState(null);         // riding to the gate: the latest Ride result
-  const [explain, setExplain] = useState(false);  // "Count your steps?"
-  const riding = useRef(null), gait = useRef(new Gait()), pace = useRef(null), steps0 = useRef(0), asked = useRef(false);   // the Ride; steps before the trail started
+  const riding = useRef(null), gait = useRef(new Gait()), pace = useRef(null), steps0 = useRef(0);   // the Ride; steps before the trail started
   const [brief, setBrief] = useState('wait');     // the Gate Brief: wait, due, on (being spoken) or done
   const timer = useRef({ from: null, to: null });  // gate to tower: starts with the Gate Brief, never during the ride
   const crash = useRef(null), alarm = useRef(false);   // Impact check-in: gets the ride's GPS; while its countdown or help card is up, nothing else speaks
   const talk = useRef({ n: 0, busy: false }), moving = useRef(false);
   const { night, setNight } = useNight(trail);
+  const sample = source === 'demo', roadsOnline = () => !sample && navigator.onLine !== false;   // the sample never asks a route server
   const [others, setOthers] = useState([]);       // other trails to the same tower, for when the path is closed
   useEffect(() => { myId().then(setWho); }, []);
   useEffect(() => { if (trail) listTrails().then((all) => setOthers(all.filter((x) => x.id !== trail.id && x.tower === trail.tower && x.place === trail.place))); }, [trail?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -76,7 +78,7 @@ export default function Follow({ id, back, arrived, other }) {
       const paced = pace.current.add(f); crash.current?.fix(paced);
       const n = track.current.add(paced), m = mover.current.update(f, n); if (!n) return;
       setMe(n); setMotion(m);
-      const r = riding.current.update({ ...n, ...m }, navigator.onLine !== false);
+      const r = riding.current.update({ ...n, ...m }, roadsOnline());
       if (!r.arrived) { setRide(r); return; }
       walkNow(true);
     } else crash.current?.fix(f);
@@ -84,18 +86,16 @@ export default function Follow({ id, back, arrived, other }) {
     if (raw.current.length === 1) wifiGate.current = scanWifi(source); // routers near the start, as a supporting signal
     const n = track.current.add(f), m = mover.current.update(f, n, live.recentSteps()); if (!n || !guide.current) return;
     setMe(n); setMotion(m); setPose(gait.current.update(m, n.t)); setG(guide.current.update({ ...n, ...m }));
-  }, { askSteps: false });
-  // The sample walker listens to the Gate Brief at the gate, like a rider would, and then walks.
-  const hold = !moving.current && brief !== 'done' && lang !== 'off' && !!gateBrief(trail?.rules, lang, night);
-  useEffect(() => { if (live.perm === 'on' && source === 'demo' && !hold && !moving.current) { moving.current = true; live.go(); } }, [live.perm, source, hold]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, { ride: true });
   const trailLine = useMemo(() => guide.current?.line, [trail, detour]); // eslint-disable-line react-hooks/exhaustive-deps
   const gateOnly = useMemo(() => trail && new Line([trail.line[0], trail.line[0]]), [trail]);      // no road route: just the gate's pin
   const isRide = !!ride, onRoad = ride?.state === 'route', line = isRide ? (onRoad && riding.current?.route?.line) || gateOnly : trailLine;
 
   function startRide() {
-    riding.current = new Ride(trail.line[0], { onRoute: () => { if (riding.current && here.current) setRide(riding.current.result(here.current, metres(here.current, trail.line[0]), navigator.onLine !== false)); } });
+    riding.current = new Ride(trail.line[0], { route: sample ? sampleRide() : null, onRoute: () => { if (riding.current && here.current) setRide(riding.current.result(here.current, metres(here.current, trail.line[0]), roadsOnline())); } });
     pace.current = new Speed(); said.current = new Map(); timer.current = { from: null, to: null }; setBrief('wait'); setPopup(null); setG(null);
-    setRide(riding.current.update({ ...me, ...motion }, navigator.onLine !== false));
+    setRide(riding.current.update({ ...me, ...motion }, roadsOnline()));
+    if (sample) live.go('ride');
   }
   /** From riding to walking: the trail starts fresh here, so nothing from the ride is in the walk. */
   function walkNow(reached) {
@@ -143,18 +143,19 @@ export default function Follow({ id, back, arrived, other }) {
     if (/^ride:(new|behind)/.test(c.key)) buzz('wrong');
   }, [ride]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const farOff = !!me && !!trail && !g?.joined && !detour?.points && source !== 'demo' && metres(me, trail.line[0]) > LIMITS.rideOffer;
+  const farOff = !!me && !!trail && !g?.joined && !detour?.points && metres(me, trail.line[0]) > LIMITS.rideOffer;
+  // The sample walker rides when asked, listens to the Gate Brief at the gate, like a rider would, and then walks.
+  const hold = brief !== 'done' && lang !== 'off' && !!gateBrief(trail?.rules, lang, night);
+  useEffect(() => {
+    if (live.perm !== 'on' || !sample || !me || isRide || farOff || hold || moving.current) return;
+    moving.current = true; live.go(); if (night) flash(T('Sample: the walk goes on, so you can see the path.'));
+  }, [live.perm, sample, !me, isRide, farOff, hold]); // eslint-disable-line react-hooks/exhaustive-deps
   // Following started at the gate, without a ride.
   useEffect(() => { if (g && !isRide && !farOff && !timer.current.from) trailStarts(); }, [g, isRide, farOff]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (g?.arrived) stopTimer(true).catch((e) => console.warn('time not saved', e)); }, [g?.arrived]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Trail mode starts: ask once for the step counter, and say why first. Riding does not need it.
-  useEffect(() => {
-    if (!g || isRide || farOff || asked.current) return;
-    asked.current = true;
-    (async () => { if (!(await get('stepsAsked', false)) && (await stepsState(source)) === 'prompt') setExplain(true); })().catch(() => {});
-  }, [g, isRide, farOff]); // eslint-disable-line react-hooks/exhaustive-deps
-  async function stepsAnswer(yes) { setExplain(false); await set('stepsAsked', true); if (yes) await askSteps(); }
+  const stepsAsk = useStepsAsk(source, !!g && !isRide && !farOff);
 
   // Speak each new instruction once, and buzz when leaving the path or arriving.
   useEffect(() => {
@@ -194,7 +195,7 @@ export default function Follow({ id, back, arrived, other }) {
     const r = findRoute(await listTrails(), { from: me, place: trail.place, tower: trail.tower, pretendMode: source === 'demo' });
     if (!r) { setDetour('none'); return; }
     guide.current = new Guide(r.points); said.current = new Map(); setG(guide.current.update(me)); setDetour(r);
-    if (Math.abs(turnTo(me, guide.current.line.at(10), heading ?? 0)) > 120) { said.current.set('start', Date.now()); if (lang !== 'off') speakNow(lang === 'hi' ? 'पीछे मुड़ें। दूसरे रास्ते से चलें।' : 'Turn back. Take the other recorded path.'); }
+    if (Math.abs(turnTo(me, guide.current.line.at(10), heading ?? 0)) > 120) { said.current.set('start', Date.now()); if (lang !== 'off') speakNow(lang === 'hi' ? 'वापस मुड़ें। दूसरे रास्ते से चलें।' : 'Turn back. Take the other recorded path.'); }
   }
   async function saveReports(reports, msg) {
     const next = { ...trail, reports }; await saveTrail(next); setTrail(next); flash(msg);
@@ -234,7 +235,7 @@ export default function Follow({ id, back, arrived, other }) {
     return undefined;
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useBack(() => { if (alarm.current) return; if (explain) stepsAnswer(false); else if (reporting) setReporting(false); else if (popup) setPopup(null); else if (live.perm !== 'on') back(); else setAsking((x) => !x); });
+  useBack(() => { if (alarm.current) return; if (stepsAsk.open) stepsAsk.answer(false); else if (reporting) setReporting(false); else if (popup) setPopup(null); else if (live.perm !== 'on') back(); else setAsking((x) => !x); });
 
   if (trail === undefined) return <main className="screen"><p className="muted">{T('Loading…')}</p></main>;
   if (!trail) return <main className="screen"><button className="link" onClick={back}>← {T('Back')}</button><p>{T('This trail is no longer on the phone.')}</p></main>;
@@ -274,19 +275,19 @@ export default function Follow({ id, back, arrived, other }) {
           <GpsChip live={live} />
           {timer.current.from && <TimeBadge secs={Math.max(0, Math.round(((timer.current.to || Date.now()) - timer.current.from) / 1000))} />}
           {source === 'demo' && <span className="badge">{T('SIMULATED')}</span>}
-          {setNight && <DayNight night={night} setNight={setNight} />}
-          {(isRide || farOff) && <button className="nav-pill nav-small" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>{T('Open in Google Maps')}</button>}
-          {isRide && ride.gateFar <= LIMITS.rideOffer && <button className="nav-pill nav-small" onClick={() => walkNow(false)}>{T('Walk from here')}</button>}
+          {setNight && !isRide && !farOff && <DayNight night={night} setNight={setNight} />}
+          {!sample && (isRide || farOff) && <button className="nav-pill nav-small" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>{T('Open in Google Maps')}</button>}
+          {!sample && isRide && ride.gateFar <= LIMITS.rideOffer && <button className="nav-pill nav-small" onClick={() => walkNow(false)}>{T('Walk from here')}</button>}
         </div>
         <RuleChips rules={trail.rules} night={night} />
-        {night && <NightCard rules={trail.rules} />}
+        {night && !(sample && (isRide || farOff)) && <NightCard rules={trail.rules} />}
       </div>
 
       <div className="nav-bottom">
         <div className="nav-buttons">
           <button className={`fab ${free ? 'fab-on' : ''}`} onClick={() => recentre.current?.()} aria-label={T('Recentre')}><IconTarget /></button>
           {!g?.arrived && me && !isRide && !farOff && <button className="fab" onClick={() => setReporting(true)} aria-label={T('Report a problem')}><IconWarn /></button>}
-          <RideGuard ref={crash} active={isRide} trail={trail} steps={live.recentSteps} onAlarm={(on) => { alarm.current = on; }} onNote={flash} />
+          <RideGuard ref={crash} active={isRide && !sample} trail={trail} steps={live.recentSteps} onAlarm={(on) => { alarm.current = on; }} onNote={flash} />
           <button className="fab fab-voice" onClick={nextVoice} aria-label={T('Voice: {v}', { v: VOICE[lang] })}>{lang === 'off' ? <IconMute /> : <IconVoice />}<small>{lang === 'off' ? T('Off') : lang === 'hi' ? 'हिंदी' : 'English'}</small></button>
         </div>
         {note && <p className="nav-note" role="status">{note}</p>}
@@ -294,7 +295,7 @@ export default function Follow({ id, back, arrived, other }) {
           <section className="nav-photo" aria-label={T('Photo of this stop')}>
             {typeof popup.media === 'string' ? <img src={popup.media} alt={T('Stop photo at {m}', { m: metresText(popup.stop.at) })} /> : <ClipPlayer blob={popup.media} label={T('Clip of this stop')} />}
             <button className="photo-close" onClick={() => setPopup(null)} aria-label={T('Close photo')}><IconClose /></button>
-            <p><b>{popup.stop.note || popup.stop.sign || T('Look for this')}</b>{popup.stop.note && popup.stop.sign ? <span className="muted"> · {popup.stop.sign}</span> : null}</p>
+            <p><b>{(sample ? Tmade(popup.stop.note) : popup.stop.note) || popup.stop.sign || T('Look for this')}</b>{popup.stop.note && popup.stop.sign ? <span className="muted"> · {popup.stop.sign}</span> : null}</p>
           </section>
         ) : askAbout ? (
           <section className="warn-box" aria-live="polite">
@@ -313,7 +314,7 @@ export default function Follow({ id, back, arrived, other }) {
           <section className="nav-note" role="status"><b>{T('Detour on recorded paths: {m}', { m: metresText(detour.length) })}</b></section>
         ) : null}
         {farOff && !isRide && g && <button className="big gold" onClick={startRide}>{T('Ride to the gate')}</button>}
-        {!isRide && !farOff && notStarted && toGate > 40 && <button className="big" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>{T('Ride to the gate with Google Maps')}</button>}
+        {!sample && !isRide && !farOff && notStarted && toGate > 40 && <button className="big" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>{T('Ride to the gate with Google Maps')}</button>}
         {g?.arrived && <button className="big go" onClick={finish}>{T("I'm at the entrance")}</button>}
         {(way?.streets || onRoad) && <p className="nav-credit">{onRoad ? T('Road route') : T('Walking route')}: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">FOSSGIS</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">{T('Fix the map')}</a></p>}
       </div>
@@ -327,23 +328,11 @@ export default function Follow({ id, back, arrived, other }) {
         ))}
         <button className="big" onClick={() => setReporting(false)}>{T('Cancel')}</button>
       </Sheet>}
-      {explain && <Sheet title={T('Count your steps?')} onClose={() => stepsAnswer(false)}>
-        <p>{T('Steps tell the app whether you are walking or standing still, so it gives fewer false warnings. Android calls this "physical activity". The app also works without it.')}</p>
-        <button className="big go" onClick={() => stepsAnswer(true)}>{T('Allow step counting')}</button><button className="big" onClick={() => stepsAnswer(false)}>{T('Not now')}</button>
-      </Sheet>}
+      {stepsAsk.sheet}
       {asking && <Sheet title={isRide ? T('Stop the ride?') : T('Stop following?')} onClose={() => setAsking(false)}>
         <div className="row"><button className="big" onClick={() => setAsking(false)}>{T('Keep going')}</button><button className="big stop" onClick={() => leave(back)}>{T('Stop')}</button></div>
       </Sheet>}
     </main>
-  );
-}
-
-/** A small box over the map, with the rest dimmed. Tapping outside closes it. */
-function Sheet({ title, onClose, children }) {
-  return (
-    <div className="sheet-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <section className="sheet" role="dialog" aria-modal="true" aria-label={title}><h2>{title}</h2>{children}</section>
-    </div>
   );
 }
 

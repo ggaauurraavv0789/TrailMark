@@ -64,7 +64,7 @@ export default function TrailDetails({ id, go, back }) {
   const fb = summary(t), mine = who && who === t.createdBy && !t.demo, hasClip = (t.inside || []).some((x) => x.kind === 'clip');
   return (
     <main className="screen">
-      <header className="bar"><button className="link" onClick={back}>← {T('Back')}</button><h1>{t.place}</h1>{t.demo && <span className="badge">{T('DEMO')}</span>}</header>
+      <header className="bar"><button className="link" onClick={back}>← {T('Back')}</button><h1>{t.demo ? Tmade(t.place) : t.place}</h1>{t.demo && <span className="badge">{T('DEMO')}</span>}</header>
       {photo && <img className="hero" src={photo} alt={T('First stop on the way to {tower}', { tower: t.tower })} />}
       <dl className="facts">
         <dt>{T('From')}</dt><dd>{t.gate}</dd>

@@ -39,8 +39,8 @@ export function NightCard({ rules }) {
   );
 }
 
-// The sample walk has its own time of day, so the night rule can be shown at any hour. It is day again when the app is opened again.
-let sampleNight = false;
+// The sample walk has its own time of day, so the night rule can be shown at any hour. It starts at night, so the rule is seen.
+let sampleNight = true;
 /** Is the night rule on for this trail? { night, setNight }: setNight exists only for the sample walk. */
 export function useNight(trail) {
   const [, redraw] = useState(0);

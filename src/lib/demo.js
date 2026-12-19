@@ -2,7 +2,7 @@
 import { demoLine } from './sim.js';
 import { saveTrail, saveMedia, getTrail } from './trails.js';
 
-export const DEMO_ID = 'demo-trail';
+export const DEMO_ID = 'demo-trail', PLACE = 'Sample route, campus prototype';
 
 // Simple drawn pictures, clearly marked as demo, instead of real photos.
 const picture = (title, line) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
@@ -12,13 +12,13 @@ const picture = (title, line) => 'data:image/svg+xml;utf8,' + encodeURIComponent
   `<text x="320" y="270" font-family="sans-serif" font-size="28" fill="#CFE2D7" text-anchor="middle">${line}</text>` +
   `<text x="320" y="400" font-family="sans-serif" font-size="30" font-weight="700" fill="#F5B800" text-anchor="middle">DEMO PHOTO</text></svg>`);
 
-/** The made-up society's rules, so the chips, the Gate Brief and the night rule can be seen without a notice board. */
+/** The sample's made-up rules, so the chips, the Gate Brief and the night rule can be seen without a notice board. */
 export const DEMO_RULES = { bikeGate: 'Gate 2 (Service)', liftRule: 'Service Lift Only', curfewHour: 22, entryCheck: null, rawNote: null };
 
-/** Adds the demo trail if it is missing, and returns its id. One saved by an older version gets the rules. */
+/** Adds the demo trail if it is missing, and returns its id. One saved by an older version gets the new name and the rules. */
 export async function ensureDemoTrail() {
   const old = await getTrail(DEMO_ID);
-  if (old) { if (!old.rules) await saveTrail({ ...old, rules: DEMO_RULES }); return DEMO_ID; }
+  if (old) { if (!old.rules || old.place !== PLACE) await saveTrail({ ...old, place: PLACE, rules: DEMO_RULES }); return DEMO_ID; }
   const stops = [
     { at: 0, title: 'Gate 2', line: 'Enter by the small gate' },
     { at: 55, title: 'Turn right', line: 'At the club house' },
@@ -28,7 +28,7 @@ export async function ensureDemoTrail() {
   const saved = [];
   for (const s of stops) saved.push({ id: `demo-stop-${s.at}`, at: s.at, sign: '', note: s.line, photo: await saveMedia(picture(s.title, s.line)) });
   await saveTrail({
-    id: DEMO_ID, demo: true, place: 'Demo Society (made up)', gate: 'Demo Gate 2', tower: 'Demo Tower A',
+    id: DEMO_ID, demo: true, place: PLACE, gate: 'Demo Gate 2', tower: 'Demo Tower A',
     line: demoLine, stops: saved, rules: DEMO_RULES, createdBy: 'demo',
     inside: [{ id: 'demo-lift', kind: 'photo', note: 'Lift lobby: lifts on the left of the entrance', media: await saveMedia(picture('Lift lobby', 'Lifts on the left of the entrance')) }], createdAt: Date.now(), checks: [],
   });

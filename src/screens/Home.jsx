@@ -41,7 +41,7 @@ export default function Home({ go }) {
         {trails?.length === 0 && <div className="empty"><IconPin /><p>{T('No trails yet. Record one from a society gate to a tower.')}</p></div>}
         {trails?.map((t) => (
           <button key={t.id} className="trail-card" onClick={() => go('trail', t.id)}>
-            <span className="tc-top"><b>{t.place}</b>{t.demo ? <span className="badge">{T('DEMO')}</span> : <span className={`tag ${isChecked(t) ? 'tag-ok' : ''}`}>{isChecked(t) ? T('Checked') : T('New')}</span>}</span>
+            <span className="tc-top"><b>{t.demo ? Tmade(t.place) : t.place}</b>{t.demo ? <span className="badge">{T('DEMO')}</span> : <span className={`tag ${isChecked(t) ? 'tag-ok' : ''}`}>{isChecked(t) ? T('Checked') : T('New')}</span>}</span>
             <span className="tc-route"><span>{t.gate}</span><i aria-hidden="true" /><span>{t.tower}</span></span>
             <span className="muted small">{metresText(trailLength(t))} · {Tn((t.stops || []).length, '{n} photo', '{n} photos')}</span>
           </button>
