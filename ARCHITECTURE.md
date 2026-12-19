@@ -30,6 +30,7 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | App language | `src/lib/i18n.js`, `src/lib/hindi.js` | Built |
 | Side menu | `src/Menu.jsx` | Built |
 | Second-person check | `src/lib/checks.js` | Built |
+| Society rules: reading a notice, chips, night rule | `src/lib/rules.js`, `src/Rules.jsx` | Built, not yet tried on a real notice board |
 | Sharing a trail as a file | `src/lib/share.js` | Built |
 | Closed path and hazard reports | `src/lib/reports.js` | Built |
 | Voice, vibration, file sharing | `src/lib/device.js` | Built |
@@ -116,6 +117,18 @@ One full-screen map, no scrolling. The instruction card sits at the top, below t
 **Off the path.** The way back goes to the nearest point ahead, never to a part already walked and never to the start. With internet, `footroute.js` asks the FOSSGIS walking router (`routing.openstreetmap.de`) for the way there: at most one request every 20 seconds, only while off the path, never for a simulated walk. The request holds the rider's position and the point to reach, so that server sees both; nothing else is sent. A route that is far too long is ignored. Offline or on failure the dashed line is straight. Its credit and "Fix the map" link are required and shown with the route.
 
 After arriving, the app stays arrived until the rider is back at the gate.
+
+## Society rules (`rules.js`, `Rules.jsx`)
+
+`parseNoticeText(text)` turns the camera's text into `{ bikeGate, liftRule, curfewHour, entryCheck, rawNote }`, with null for anything the notice does not say. It is plain rules for English and Hinglish, with the usual camera mistakes put right first (0 and O, 1 and l, broken lines). `rawNote` keeps only the lines a rule came from, without names or phone numbers. The photo is not kept. The rider confirms the rules before they are saved as `trail.rules`, and `cleanRules()` drops unknown values from files and the server.
+
+**Gate Brief.** It is due when walking starts: at the switch from Ride to Trail, or when following starts within 150 m of the gate. `briefFits()` waits for a quiet moment: nothing being said, no warning, and no turn due before the brief would end. A turn that comes up anyway cuts it short. The sample walker stands at the gate until the brief is over.
+
+**Night rule.** On from `curfewHour` until 5 am, by the phone's clock. The sample walk uses its Day/Night switch instead.
+
+**Timer.** Starts with the Gate Brief, stops on arrival or Exit. `lastDurationSec` and `lastDurationDone` (false after Exit) stay on this phone and are left out of shared files.
+
+Rules travel in a shared file, and to the server in the `rules` column of `trails`. If the server does not have that column, the trail is uploaded without them and the app says so.
 
 ## Follow map (`FollowMap.jsx`)
 
