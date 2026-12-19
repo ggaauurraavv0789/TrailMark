@@ -3,6 +3,7 @@ import { expect, test, vi, beforeAll } from 'vitest';
 
 const calls = [];
 let onServer = null; // what the fake server holds for a trail id
+let noRulesColumn = false; // a server from before the rules were added
 let refuse = null;   // a server function that answers with an error
 const reportRows = [{ id: 'report-c1', kind: 'closed', what: 'blocked', at_m: 30, pos: { lat: 1, lng: 2 }, by: 'u1', created_at: '2026-12-19T10:00:00Z', report_answers: [{ by: 'u2', yes: true, at: '2026-12-19T10:05:00Z' }, { by: 'u3', yes: false, at: '2026-12-19T10:06:00Z' }] }];
 const result = (data) => ({ data, error: null });
@@ -11,7 +12,7 @@ const chain = (table) => {
   const api = {
     select: () => api, eq: (k, v) => { q.filters.push([k, v]); return api; },
     maybeSingle: async () => result(table === 'trails' ? onServer : { id: 'me' }), single: async () => result({ released: 15, locked: 10 }),
-    insert: (row) => { calls.push(['insert', table, row]); return { select: () => ({ single: async () => result(row) }), then: (f) => f(result(null)) }; },
+    insert: (row) => { calls.push(['insert', table, row]); if (noRulesColumn && 'rules' in row) return { then: (f) => f({ data: null, error: { code: 'PGRST204', message: "Could not find the 'rules' column of 'trails' in the schema cache" } }) }; return { select: () => ({ single: async () => result(row) }), then: (f) => f(result(null)) }; },
     update: (row) => { calls.push(['update', table, row]); return api; },
     then: (f) => f(result(table === 'reports' ? reportRows : [{ id: 'a1', state: 'open', trail: { id: 't1' } }])),
   };
@@ -47,6 +48,17 @@ test('upload sends the trail without the raw GPS, uploads each photo, checks the
   expect(calls.find((c) => c[0] === 'upload')[1]).toBe(`trail-c001/${photo}`);
   expect(calls.filter((c) => c[0] === 'invoke').map((c) => c[1])).toEqual(['gate-verify', 'assign-checker']);
   expect(calls.find((c) => c[0] === 'createClient').slice(1)).toEqual(['https://fake-project.supabase.co', 'fake-anon-key-for-tests']);
+});
+
+test('society rules are uploaded, and a server that cannot hold them still gets the trail', async () => {
+  const rules = { bikeGate: 'Main Gate', liftRule: null, curfewHour: 22, entryCheck: null, rawNote: null }, t = { id: 'trail-c009', place: 'Green Park', gate: 'Gate 2', tower: 'Tower B', line: [{ lat: 1, lng: 2 }, { lat: 1, lng: 3 }] };
+  const last = () => calls.filter((c) => c[0] === 'insert' && c[1] === 'trails').at(-1)[2];
+  expect(await server.uploadTrail({ ...t, rules: { ...rules, extra: 'x' } })).toEqual({ assigned: true }); expect(last().rules).toEqual(rules);
+  noRulesColumn = true;
+  expect(await server.uploadTrail({ ...t, rules })).toEqual({ assigned: true, rulesLeft: true }); expect(last()).not.toHaveProperty('rules');
+  expect(await server.uploadTrail(t)).toEqual({ assigned: true });
+  noRulesColumn = false;
+  expect((await server.downloadTrail({ ...t, stops: [], inside: [], owner: 'u2', created_at: '2026-12-20T10:00:00Z', rules: { curfewHour: 23, liftRule: 'Fly' } })).rules).toMatchObject({ curfewHour: 23, liftRule: null });
 });
 
 test('a check walk goes to the server, which decides', async () => {

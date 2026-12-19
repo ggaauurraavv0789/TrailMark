@@ -118,3 +118,12 @@ test('the owner can replace files only while the trail is new', async () => {
   expect((await as('maker', "delete from storage.objects where name = 'trail-0001/photo-1' returning id")).length).toBe(0);
   expect((await as('maker', "delete from storage.objects where name = 'trail-0030/photo-1' returning id")).length).toBe(1);
 });
+
+test('rules travel with a trail, and only its maker can change them', async () => {
+  await as('maker', "insert into trails (id, place, gate, tower, line, rules) values ('trail-rules', 'Rule Park', 'Gate 2', 'Tower B', $1, $2)", [line, JSON.stringify({ liftRule: 'Stairs Only', curfewHour: 22 })]);
+  expect((await as('rider2', "select rules from trails where id = 'trail-rules'"))[0].rules).toEqual({ liftRule: 'Stairs Only', curfewHour: 22 });
+  expect((await as('rider2', "update trails set rules = '{}' where id = 'trail-rules' returning id")).length).toBe(0);
+  expect((await as('maker', "update trails set rules = '{\"curfewHour\": 23}' where id = 'trail-rules' returning id")).length).toBe(1);
+  await expect(as('maker', "update trails set rules = '[1]' where id = 'trail-rules'")).rejects.toThrow(/check constraint/);
+  await expect(as('maker', "update trails set rules = $1 where id = 'trail-rules'", [JSON.stringify({ rawNote: 'x'.repeat(3000) })])).rejects.toThrow(/check constraint/);
+});

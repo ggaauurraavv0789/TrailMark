@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { getMedia, putMedia, saveTrail, me } from './trails.js';
 import { mergeReports } from './reports.js';
 import { LIMITS } from './limits.js';
+import { cleanRules } from './rules.js';
 
 const URL_ = import.meta.env?.VITE_SUPABASE_URL, KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY;
 export const serverReady = Boolean(URL_ && KEY);
@@ -87,19 +88,23 @@ const toBlob = async (v) => (typeof v === 'string' ? (await fetch(v)).blob() : v
 /** Uploads a trail you made, its photos and clip, then asks the server to check the gate code and pick a checker. */
 export async function uploadTrail(t) {
   const c = await sb(), u = await user(); if (!u) throw new Error('Sign in first');
-  const row = { id: t.id, place: t.place, gate: t.gate, tower: t.tower, line: t.line, stops: t.stops || [], inside: t.inside || [],
+  const row = { id: t.id, place: t.place, gate: t.gate, tower: t.tower, line: t.line, stops: t.stops || [], inside: t.inside || [], rules: cleanRules(t.rules),
     proof: t.proof ? { gate: t.proof.gate ?? null, startedAt: t.proof.startedAt, endedAt: t.proof.endedAt, steps: t.proof.steps, secs: t.proof.secs, checks: t.proof.checks, wifi: t.wifi ?? null } : null };
   const existing = must(await c.from('trails').select('id, owner, status').eq('id', t.id).maybeSingle());
   if (existing && existing.owner !== u.id) throw new Error('Someone else already shared this trail');
   if (existing && existing.status !== 'new') throw new Error('This trail is being checked or is checked, so it cannot be changed. To change it, share a new trail.');
-  if (existing) must(await c.from('trails').update({ place: row.place, gate: row.gate, tower: row.tower, stops: row.stops, inside: row.inside }).eq('id', t.id));
-  else must(await c.from('trails').insert(row));
+  const send = (r) => (existing ? c.from('trails').update({ place: r.place, gate: r.gate, tower: r.tower, stops: r.stops, inside: r.inside, ...('rules' in r && { rules: r.rules }) }).eq('id', t.id) : c.from('trails').insert(r));
+  // A server without the rules column (PGRST204) still takes the trail, and the rider is told the rules stayed here.
+  let sent = await send(row); const noRules = sent.error?.code === 'PGRST204' && /rules/.test(sent.error.message);
+  if (noRules) { const { rules: _, ...rest } = row; sent = await send(rest); }
+  must(sent);
   for (const id of [...row.stops.map((s) => s.photo), ...row.inside.map((x) => x.media)].filter(Boolean)) {
     const data = await getMedia(id); if (!data) continue;
     must(await c.storage.from('trail-media').upload(`${t.id}/${id}`, await toBlob(data), { upsert: true }));
   }
   if (t.proof?.gate?.code) await c.functions.invoke('gate-verify', { body: { trail_id: t.id } }).catch(() => {});
-  return must(await c.functions.invoke('assign-checker', { body: { trail_id: t.id } }));
+  const r = must(await c.functions.invoke('assign-checker', { body: { trail_id: t.id } }));
+  return noRules && row.rules ? { ...r, rulesLeft: true } : r;
 }
 
 /** Checks the server gave you: open assignments with their trails. */
@@ -113,7 +118,7 @@ export async function downloadTrail(row, assignmentId = null) {
   const c = await sb(), u = await user();
   for (const s of row.stops || []) if (s.photo) await getOrFetch(c, row.id, s.photo, false);
   for (const x of row.inside || []) if (x.media) await getOrFetch(c, row.id, x.media, x.kind === 'clip');
-  const t = { id: row.id, place: row.place, gate: row.gate, tower: row.tower, line: row.line, stops: row.stops, inside: row.inside,
+  const t = { id: row.id, place: row.place, gate: row.gate, tower: row.tower, line: row.line, stops: row.stops, inside: row.inside, rules: cleanRules(row.rules),
     createdBy: row.owner === u?.id ? await me() : row.owner, createdAt: Date.parse(row.created_at) || Date.now(), checks: [], wifi: row.proof?.wifi ?? null, fromServer: true, checkAssignment: assignmentId };
   return saveTrail(t);
 }
