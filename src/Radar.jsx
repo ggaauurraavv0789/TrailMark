@@ -3,13 +3,14 @@ import { project } from './lib/radar.js';
 import { DRAW, useTheme } from './lib/theme.js';
 import { T } from './lib/i18n.js';
 
-const SPAN = 62;   // metres from the rider to the nearest side of the screen, on a phone
+const SPAN = 62, RIDE_SPAN = 180;   // metres from the rider to the nearest side of the screen, on a phone
 
 /**
  * The map without internet: our own recorded path drawn in the street map's style. Turns with the rider.
  * line: Line of the trail; at: metres along it; me: {lat,lng}; heading: degrees; stops: [{at}]; way: points of the dashed line back to the path.
+ * riding: shows a wider area.
  */
-export default function Radar({ line, at, me, heading, stops = [], lost, way }) {
+export default function Radar({ line, at, me, heading, stops = [], lost, way, riding }) {
   const ref = useRef(null), theme = useTheme();
   useEffect(() => {
     const c = ref.current; if (!c) return undefined;
@@ -18,14 +19,14 @@ export default function Radar({ line, at, me, heading, stops = [], lost, way }) 
       c.width = w * dpr; c.height = h * dpr;
       const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = K.ground; g.fillRect(0, 0, w, h);
       if (!me) return;
-      const cx = w / 2, cy = h * 0.63, k = Math.min(w, 560) / 2 / SPAN, hd = heading ?? 0;
+      const cx = w / 2, cy = h * 0.63, k = Math.min(w, 560) / 2 / (riding ? RIDE_SPAN : SPAN), cell = riding ? 60 : 20, hd = heading ?? 0;
       const P = (p) => ({ X: cx + p.x * k, Y: cy - p.y * k });
       const stroke = (pts, colour, width, dash = []) => { if (pts.length < 2) return; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.X, p.Y) : g.moveTo(p.X, p.Y))); g.strokeStyle = colour; g.lineWidth = width; g.setLineDash(dash); g.lineCap = dash.length ? 'butt' : 'round'; g.lineJoin = 'round'; g.stroke(); g.setLineDash([]); };
-      // A quiet grid, 20 m apart and fixed to the ground, so movement and distance can be seen.
+      // A quiet grid, 20 m apart (60 m when riding) and fixed to the ground, so movement and distance can be seen.
       const o = line.at(0), north = (n, e) => ({ lat: o.lat + n / 111195, lng: o.lng + e / (111195 * Math.cos(o.lat * Math.PI / 180)) });
-      const mn = Math.round((me.lat - o.lat) * 111195 / 20) * 20, me_ = Math.round((me.lng - o.lng) * 111195 * Math.cos(o.lat * Math.PI / 180) / 20) * 20, far = Math.ceil(h / k / 20) * 20;
-      for (let d = -far; d <= far; d += 20) for (const ends of [[north(mn + d, me_ - far), north(mn + d, me_ + far)], [north(mn - far, me_ + d), north(mn + far, me_ + d)]]) stroke(project(ends, me, hd).map(P), K.grid, 1);
-      const part = (a, b) => { const out = []; for (let m = a; m < b; m += 2) out.push(line.at(m)); out.push(line.at(b)); return project(out, me, hd).map(P); };
+      const mn = Math.round((me.lat - o.lat) * 111195 / cell) * cell, me_ = Math.round((me.lng - o.lng) * 111195 * Math.cos(o.lat * Math.PI / 180) / cell) * cell, far = Math.ceil(h / k / cell) * cell;
+      for (let d = -far; d <= far; d += cell) for (const ends of [[north(mn + d, me_ - far), north(mn + d, me_ + far)], [north(mn - far, me_ + d), north(mn + far, me_ + d)]]) stroke(project(ends, me, hd).map(P), K.grid, 1);
+      const part = (a, b) => { const out = [line.at(a), ...line.pts.filter((_, i) => line.s[i] > a && line.s[i] < b), line.at(b)]; return project(out, me, hd).map(P); };
       stroke(part(0, at), K.walked, 10);
       const todo = part(at, line.len); stroke(todo, K.edge, 16); stroke(todo, K.route, 11);
       if (lost && way) stroke(project(way, me, hd).map(P), K.back, 5, [9, 7]);

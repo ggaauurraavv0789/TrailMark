@@ -6,7 +6,8 @@ import { T } from './lib/i18n.js';
 import { useTheme } from './lib/theme.js';
 import { startMap, MAP_RETRY } from './lib/mapwatch.js';
 
-const ZOOM = 18, PITCH = 50;
+const ZOOM = 18, RIDE_ZOOM = 16.5, PITCH = 50;
+const zoomOf = (p) => (p.riding ? RIDE_ZOOM : ZOOM);
 const ARROW = '<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M24 4 L41 42 L24 33 L7 42 Z" fill="#14432E" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/></svg>';
 const PIN = '<svg viewBox="0 0 40 52" width="40" height="52" aria-hidden="true"><path d="M20 50 C20 50 37 31 37 19 A17 17 0 0 0 3 19 C3 31 20 50 20 50 Z" fill="#F5B800" stroke="#8A6200" stroke-width="2.5"/><path d="M13 27 V13 H27 V27 Z M17 17 V19 M23 17 V19 M17 22 V24 M23 22 V24" fill="#14432E" stroke="#F5B800" stroke-width="2"/></svg>';
 const marker = (html, name) => { const d = document.createElement('div'); d.className = name; d.innerHTML = html; return d; };
@@ -14,10 +15,11 @@ const marker = (html, name) => { const d = document.createElement('div'); d.clas
 /**
  * Full-screen street map that turns with the rider, like a navigation app. Same props as Radar, which is shown
  * until the map is ready and whenever it cannot load, so following never depends on the internet.
+ * riding: zooms out, for road speed.
  * onFree(true) when the rider drags the map; recentreRef.current() brings it back.
  */
 export default function FollowMap(props) {
-  const { line, at, me, heading, stops, lost, way, recentreRef, onFree } = props;
+  const { line, at, me, heading, stops, lost, way, riding, recentreRef, onFree } = props;
   const box = useRef(null), map = useRef(null), arrow = useRef(null), pin = useRef(null), seen = useRef(null), frame = useRef(0), held = useRef(false), following = useRef(true), latest = useRef(props);
   latest.current = props;
   const [mode, setMode] = useState('waiting');   // waiting, map or canvas
@@ -32,7 +34,7 @@ export default function FollowMap(props) {
     const again = () => setAttempt((n) => n + 1);
     const stop = startMap(async () => {
       const { Map, Marker, AttributionControl } = await import('./lib/maplib.js');
-      const p = latest.current, m = new Map({ container: box.current, style: mapStyle(theme), center: [p.me.lng, p.me.lat], zoom: ZOOM, pitch: PITCH, bearing: facing(p), maxPitch: 60, attributionControl: false, fadeDuration: 100 });
+      const p = latest.current, m = new Map({ container: box.current, style: mapStyle(theme), center: [p.me.lng, p.me.lat], zoom: zoomOf(p), pitch: PITCH, bearing: facing(p), maxPitch: 60, attributionControl: false, fadeDuration: 100 });
       m.setPadding(padding(box.current));
       m.on('resize', () => m.setPadding(padding(box.current)));
       m.addControl(new AttributionControl({ compact: false }), 'bottom-left');
@@ -68,6 +70,9 @@ export default function FollowMap(props) {
   }, [mode, line, at, stops, lost, way]);
   useEffect(() => { arrow.current?.getElement().classList.toggle('is-lost', !!lost); }, [mode, lost]);
 
+  // Riding sees further ahead; walking sees the path close up.
+  useEffect(() => { if (mode === 'map' && following.current) map.current?.setZoom(zoomOf(latest.current)); }, [mode, riding]);
+
   // Glides the arrow and camera to the newest position and direction, then rests.
   function glide() {
     if (frame.current || !map.current) return;
@@ -90,7 +95,7 @@ export default function FollowMap(props) {
   function recentre() {
     const m = map.current, s = seen.current; setFree(false); if (!m || !s) return;
     m.once('moveend', () => { following.current = true; glide(); });
-    m.easeTo({ center: [s.lng, s.lat], bearing: s.hd, zoom: ZOOM, pitch: PITCH, duration: 500 });
+    m.easeTo({ center: [s.lng, s.lat], bearing: s.hd, zoom: zoomOf(latest.current), pitch: PITCH, duration: 500 });
   }
 
   if (recentreRef) recentreRef.current = recentre;
@@ -100,7 +105,7 @@ export default function FollowMap(props) {
       {/* MapLibre adds its own class names to the inner box, so React must not change that one. */}
       <div className={mode === 'map' ? 'map-frame' : 'map-frame map-hidden'}><div ref={box} className="map-box" role="region" aria-label={T('Map of the path ahead')} /></div>
       {mode !== 'map' && <Radar {...props} />}
-      {mode === 'canvas' && <p className="map-note">{T('No street map: showing the saved path')}</p>}
+      {mode === 'canvas' && <p className="map-note">{riding ? T('No street map right now') : T('No street map: showing the saved path')}</p>}
     </div>
   );
 }
