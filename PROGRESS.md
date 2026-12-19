@@ -1,6 +1,6 @@
 # Progress
 
-**Overall: about 55%.** Last updated 20 December 2026. These numbers describe the `full` branch (app "TRAILMARK full", `trailmark-full.apk`). `main` holds only the GPS test (tag `gps-test`); `next` holds parts 1 to 11 without the server. This is a simple average of the parts below, so update both together.
+**Overall: about 54%.** Last updated 20 December 2026. These numbers describe the `full` branch (app "TRAILMARK full", `trailmark-full.apk`). `main` holds only the GPS test (tag `gps-test`); `next` holds parts 1 to 11 without the server. This is a simple average of the parts below, so update both together.
 
 A part reaches 100% only after it works on a real Android phone. Passing tests on a computer counts for at most 70%.
 
@@ -9,7 +9,7 @@ A part reaches 100% only after it works on a real Android phone. Passing tests o
 | 1 | Location maths | 70% | 8 tests pass with pretend GPS. On the campus walk of 18 Dec, 90% of points were within 11 m of the path |
 | 2 | Sign reading | 60% | Used for the tower sign check. Answers "Not sure" honestly on an unclear picture. ML Kit not tried on a phone |
 | 3 | APK build | 100% | GitHub Actions builds trailmark.apk on every push. It installs and opens on Kunal's phone (model not recorded yet) |
-| 4 | GPS test screen | 60% | Screen built: permission help, live accuracy, 5 walks with redo, saved on the phone, drawing, result, Copy result. 191 tests pass in the whole project. Copy result names the location provider. Back during a walk asks first. Clicked through in a browser with demo GPS. Used on the campus on 18 Dec: 90% of points within 11 m |
+| 4 | GPS test screen | 60% | Screen built: permission help, live accuracy, 5 walks with redo, saved on the phone, drawing, result, Copy result. 229 tests pass in the whole project. Copy result names the location provider. Back during a walk asks first. Clicked through in a browser with demo GPS. Used on the campus on 18 Dec: 90% of points within 11 m |
 | 5 | Live GPS, steps, compass | 40% | Android plugin builds in GitHub Actions. Asks for high-accuracy GPS on Android 12+. GPS and the pointer worked on a real phone on 18 Dec; step counting was not checked separately. The follow screen now uses steps to tell walking from standing, so this needs a real check |
 | 6 | Record a trail | 55% | Screen built: names with a privacy check, wait for ±12 m, walk, stop photos, arrive, review, save. Tried in a browser with pretend GPS and a fake camera. Demo GPS is no longer offered here, only in the GPS test. Not yet on a phone |
 | 7 | Map and follow | 75% | On a real phone (18 Dec, real GPS): the pointer, voice and arrival worked. It wrongly said "You have left the path" 17 m away on the same road, so the limits are wider now and the pointer snaps to the path. New since that walk and tried only in a browser with pretend walks: full-screen street map that turns with the walking direction, quicker wrong-way warning, a way back that rejoins ahead, stop photos that open by themselves, a new offline map, a missed-turn warning, and no warnings while standing still |
@@ -25,6 +25,7 @@ A part reaches 100% only after it works on a real Android phone. Passing tests o
 | 17 | Nearby Wi-Fi | 30% | Router ids scanned at the gate and tower, stored only as scrambled values per trail. Can support a check, never fails one. Android scan builds but was never run on a phone |
 | 18 | 3D view | 55% | Tilted view of the society's recorded paths with plain tower blocks, offline, drag to turn. Tower size and height are not measured. Browser only |
 | 19 | Society rules: notice scan, Gate Brief, night rule, gate-to-tower time | 45% | A photo of a notice board is read on the phone and its rules are shown as chips to keep or remove. Rules are spoken once at the gate in English or Hindi, after the gate message and never over a turn. From the curfew hour until 5 am an amber card says to drop at the gate. Walking time from gate to tower is shown and kept on the phone. The sample walk has rules and a Day/Night switch. Tested with typed notices, one drawn notice read by the browser's reader, and pretend walks and rides. No real notice board, no phone. Rules travel in a shared file and with an uploaded trail; on the live server this passed 7 checks with 2 temporary users, then deleted |
+| 20 | Impact check-in (prototype) | 40% | Helps riders, does not replace 112. Off by default. In Ride mode it notices a hard knock with a tilt, waits 10 seconds to see if the ride goes on, then counts down 20 seconds. Without an answer it sends an SMS to the family and the store, calls the family (the store if that fails) and shows a help card with a 112 button. Tried with 5,600 pretend rides, a fake phone side and a browser. No real SMS, call or bike ride yet |
 
 Website: built separately by Gaurav.
 
@@ -39,6 +40,12 @@ Prototype round ends 20 December 2026.
 
 ## Not tested yet
 
+- Impact check-in on a real phone: sending an SMS, placing a call, two SIM cards, the permission questions, the loud voice and the vibration
+- Impact check-in on a real bike. The sizes of bumps and falls in the pretend rides are guesses, not measurements, and some phones cannot measure a knock above 2 to 4 g
+- Known limit: the impact check-in works only while TRAILMARK is on the screen in Ride mode, not while Google Maps is open
+- Known limit: it misses soft falls (about 6 of 100 pretend falls), and a phone that falls off its holder starts the countdown in about half of the pretend rides
+- Known limit: the app cannot tell whether a call was answered
+- Google Play allows automatic SMS and calls only for a few kinds of app, so a Play Store release needs its own check
 - The street map on a real phone: speed, battery, data use, and switching to the offline map when the signal drops
 - The new off-path limits and the wrong-way warning on a real walk
 - The walking direction from a real phone's GPS, and the route back to the path
@@ -85,3 +92,4 @@ Prototype round ends 20 December 2026.
 | 20 Dec | full branch: Ride mode to the gate with turn-by-turn road directions, switching to the trail at the gate. Step counting is asked for, with a reason, when walking starts. Pretend rides and browser only |
 | 20 Dec | full branch: the map shows a scooter rider, or a person who stands, walks or runs, in a round marker with a direction beam. Pretend walks and browser only |
 | 20 Dec | full branch: rules from a notice board as chips, Gate Brief by voice at the gate, night rule card, gate-to-tower timer, rules and a Day/Night switch on the sample walk. Drawn notice, pretend walks and browser only |
+| 20 Dec | full branch: impact check-in (prototype) for Ride mode: crash logic, 20 second countdown, SMS and call to family and store, help card, setup and two tests in the menu. Pretend rides, a fake phone side and browser only |

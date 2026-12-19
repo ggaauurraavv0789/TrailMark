@@ -31,6 +31,10 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | Side menu | `src/Menu.jsx` | Built |
 | Second-person check | `src/lib/checks.js` | Built |
 | Society rules: reading a notice, chips, night rule | `src/lib/rules.js`, `src/Rules.jsx` | Built, not yet tried on a real notice board |
+| Impact check-in: crash logic and message text | `src/lib/crashGuard.js` | Built, tried only with pretend rides |
+| Pretend rides, bumps and falls for it | `src/lib/crashSim.js` | Built |
+| Impact check-in: who is told, history | `src/lib/safety.js`, `SafetyPlugin.java` | Built, not yet tried on a phone |
+| Impact check-in: shield, countdown, help card, setup, tests | `src/CrashGuard.jsx`, `src/screens/Safety.jsx`, `src/screens/SafetyTest.jsx` | Built, not yet tried on a phone |
 | Sharing a trail as a file | `src/lib/share.js` | Built |
 | Closed path and hazard reports | `src/lib/reports.js` | Built |
 | Voice, vibration, file sharing | `src/lib/device.js` | Built |
@@ -169,6 +173,23 @@ Before the page loads, Android shows a plain screen in the splash colour (`res/v
 Steps are not used while riding: `Motion` gets no step count, so GPS speed and movement decide. `Speed` works out a speed for phones that give none. Within 30 m of the gate `walkNow()` throws away everything from the ride and starts the trail from zero (GPS readings, steps, Wi-Fi), so only the walked trail can count for a check or points.
 
 The follow screen starts GPS with `askSteps: false`. When walking starts it explains once why steps help, then calls `askSteps()`. If refused, the 10 m rule is used. The GPS test and Record still ask right after location.
+
+## Impact check-in (`crashGuard.js`, prototype)
+
+Helps riders, does not replace 112. Off by default. When it is off, no sensor is read and nothing is sent.
+
+Steps: idle, armed, verifying, countdown, escalated.
+
+1. **Armed** only in Ride mode with the shield on. It reads the phone's motion sensor, joined into 20 readings a second that keep the hardest knock.
+2. **Verifying** starts when the speed was 3.3 m/s or more in the last 5 seconds, there was a knock of 3.2 g or more, and the phone turned 60 degrees or more within 3 seconds. It lasts 10 seconds. Riding on, walking or picking the phone up cancels it.
+3. **Countdown** of 20 seconds, full screen, with voice and vibration. "I'm safe" goes back to armed, with 2 minutes of rest. "Need help now" skips the wait.
+4. **Escalated** once per incident: SMS to the family and the store, a call to the family, or to the store if that call cannot be placed, then the help card.
+
+Two checks were added after the pretend rides. A knock does not count if GPS already showed the bike stopped for two readings before it (a phone tossed on a seat). A spin of 120 degrees or more also counts as the turn (a phone thrown away). Its limits are in `crashGuard.js`, not in `limits.js`.
+
+`SafetyPlugin.java` sends the SMS from the default SIM, tries once more after 30 seconds if it failed, and places the call. It never calls 112, 100, 101, 102 or 108 by itself; those only open in the dialer. Without permission or SIM, or in airplane mode, the help card offers the SMS app and the dialer instead.
+
+Names, numbers and the history stay on this phone. The numbers are used only for the SMS and the call, and nothing goes to the server. Tests in the menu send nothing unless "Live test" is switched on.
 
 ## GPS test
 
