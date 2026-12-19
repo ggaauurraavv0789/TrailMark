@@ -40,8 +40,8 @@ test('texts kept in lists, and messages from shared code and the server, have Hi
   const lib = files('src/lib').filter((f) => !/hindi|i18n/.test(f)).flatMap((f) => [...read(f).matchAll(/(?:new Error\(|error: )'([^']+)'/g)].map((m) => m[1]));
   const all = [...list, ...instr, ...strings(inside), ...strings(gps), ...server, ...lib];
   setLang('hi');
-  // The last three are only for developers and never reach a screen.
-  expect([...new Set(all.filter((s) => /[A-Za-z]/.test(s) && Tmade(s) === s))].filter((s) => !/^(assignment_id|trail_id) missing$|^Bad report id$|^no route$/.test(s))).toEqual([]);
+  // The last five are only for developers and never reach a screen.
+  expect([...new Set(all.filter((s) => /[A-Za-z]/.test(s) && Tmade(s) === s))].filter((s) => !/^(assignment_id|trail_id) missing$|^Bad report id$|^(no route|bad answer|stopped)$/.test(s))).toEqual([]);
   expect(all.length).toBeGreaterThan(60);
 });
 

@@ -102,11 +102,12 @@ export function cue(g, ctx, said, lang = 'en') {
 export function rideCue(r, ctx, said, lang = 'en') {
   if (!r || r.arrived || lang === 'off') return null;
   const P = PHRASES[lang] || PHRASES.en, now = ctx.now ?? Date.now();
+  const own = (s) => (ctx.place ? s.replace(/gate/g, 'place').replace(/गेट/g, 'जगह') : s);   // riding to a place from the search, not to a gate
   const once = (key, text) => (said.has(key) ? null : { key, text });
   if (r.state === 'asking') return r.off ? once(`ride:new:${r.trip}`, P.rideNew()) : null;
   if (r.state !== 'route') {
     const end = r.state === 'end', key = end ? 'ride:end' : 'ride:arrow', text = end ? P.rideEnd : P.rideArrow;
-    return now - (said.get(key) ?? -Infinity) < 60000 ? null : { key, text: text(ctx.way || 'ahead', r.gateFar), repeat: true };
+    return now - (said.get(key) ?? -Infinity) < 60000 ? null : { key, text: own(text(ctx.way || 'ahead', r.gateFar)), repeat: true };
   }
   if (r.behind) return once(`ride:behind:${r.trip}`, P.rideBehind());
   if (r.turn && r.turn.in <= L.rideSoon) {
@@ -114,7 +115,7 @@ export function rideCue(r, ctx, said, lang = 'en') {
     if (r.turn.in <= L.rideNow) return once('ride:now:' + id, P.rideNow(r.turn));
     return once('ride:soon:' + id, P.rideSoon(r.turn));
   }
-  return once('ride:start', P.rideStart());
+  return once('ride:start', own(P.rideStart()));
 }
 
 /** The Gate Brief: the society's rules in a few short sentences, or null when there are none. night: is the night rule on now? */
