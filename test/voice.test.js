@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { cue, PHRASES } from '../src/lib/voice.js';
+import { cue, gateBrief, briefFits, PHRASES } from '../src/lib/voice.js';
 
 const say = (g, ctx = {}, said = new Map(), lang = 'en') => { const c = cue(g, { tower: 'Tower B', now: 0, ...ctx }, said, lang); if (c) said.set(c.key, ctx.now ?? 0); return c?.text ?? null; };
 
@@ -53,4 +53,27 @@ test('Hindi and off', () => {
 
 test('every phrase exists in both languages', () => {
   expect(Object.keys(PHRASES.hi).sort()).toEqual(Object.keys(PHRASES.en).sort());
+});
+
+const RULES = { bikeGate: 'Gate 2 (Service)', liftRule: 'Service Lift Only', curfewHour: 22, entryCheck: 'MyGate', rawNote: null };
+test('the Gate Brief says each rule once, in English and Hindi, and the night rule first when it is on', () => {
+  expect(gateBrief(RULES, 'en', false)).toBe('Rules here. Bikes use gate 2, the service gate. Service lift only. Entry is through My Gate. No entry after 10 PM.');
+  const night = gateBrief(RULES, 'en', true);
+  expect(night).toMatch(/^Rules here\. Night rule is on\. No tower entry after 10 PM\. Drop at the gate security desk\. Bikes/); expect(night.match(/10 PM/g)).toHaveLength(1);
+  for (const n of [true, false]) { const hi = gateBrief(RULES, 'hi', n); expect(hi).toMatch(/रात 10 बजे/); expect(hi).not.toMatch(/[A-Za-z]|undefined/); }
+  for (const lang of ['en', 'hi']) for (const r of [{ bikeGate: 'Main Gate' }, { bikeGate: 'Park Outside' }, { bikeGate: 'Basement B1' }, { bikeGate: 'Basement' }, { bikeGate: 'Gate 1' }, { liftRule: 'Stairs Only' }, { liftRule: 'Any Lift' }, { entryCheck: 'Register' }, { curfewHour: 0 }]) expect(gateBrief(r, lang, false), JSON.stringify(r)).not.toMatch(/undefined|null/);
+  expect(gateBrief({ curfewHour: 0 }, 'en', false)).toContain('12 AM');
+  for (const none of [null, {}, { rawNote: 'x' }]) expect(gateBrief(none, 'en', false)).toBe(null);
+  expect(gateBrief(RULES, 'off', true)).toBe(null);
+});
+
+test('the Gate Brief waits for a quiet moment, so it is never over a turn or a warning', () => {
+  const turn = (m) => ({ at: 0, turn: { side: 'left', in: m } }), walking = { moving: true, secs: 10 }, still = { moving: false, secs: 10 };
+  expect(briefFits(turn(60), walking, new Map())).toBe(true);
+  expect(briefFits(turn(40), walking, new Map())).toBe(false);   // "In 30 metres, turn left" comes in 4 seconds
+  expect(briefFits(turn(40), still, new Map())).toBe(true);
+  expect(briefFits(turn(30), walking, new Map([['soon:left@30', 0]]))).toBe(true);
+  expect(briefFits(turn(15), walking, new Map([['soon:left@15', 0]]))).toBe(false);
+  expect(briefFits({ at: 100 }, walking, new Map())).toBe(true);
+  for (const g of [null, { lost: true }, { arrived: true }, { wrong: 1 }, { missed: 2 }]) expect(briefFits(g, still, new Map())).toBe(false);
 });

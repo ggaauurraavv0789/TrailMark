@@ -1,5 +1,7 @@
 // What to say while following or riding, in English or Hindi, and when. Each cue is spoken once.
 import { LIMITS as L } from './limits.js';
+import { speak } from './device.js';
+import { hasRules, nightRule } from './rules.js';
 
 const SIDE = { en: { left: 'left', right: 'right', back: 'back' }, hi: { left: 'बाएँ', right: 'दाएँ', back: 'पीछे' } };
 const EXIT_HI = ['', 'पहला', 'दूसरा', 'तीसरा', 'चौथा', 'पाँचवाँ', 'छठा'];
@@ -7,6 +9,14 @@ const round = (m) => (m < 20 ? Math.round(m / 5) * 5 : Math.round(m / 10) * 10);
 const RIDE_EN = { left: 'turn left', right: 'turn right', keepLeft: 'keep left', keepRight: 'keep right', back: 'make a U-turn' };
 const RIDE_HI = { left: 'बाएँ मुड़ें', right: 'दाएँ मुड़ें', keepLeft: 'बाएँ रहें', keepRight: 'दाएँ रहें', back: 'यू-टर्न लें' };
 const far = (m, lang) => (m < 1000 ? `${round(m)} ${lang === 'hi' ? 'मीटर दूर' : 'metres away'}` : `${(m / 1000).toFixed(1)} ${lang === 'hi' ? 'किलोमीटर दूर' : 'kilometres away'}`);
+
+/** 22 is "10 PM" or "रात 10 बजे". */
+export const hourText = (h, lang) => (lang === 'hi' ? `रात ${h % 12 || 12} बजे` : `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`);
+/** 'Gate 2 (Service)' in parts: { kind: 'service', n: 2 }. */
+export function gateParts(v = '') {
+  const n = Number(v?.match(/\d+/)?.[0]) || null;
+  return { kind: /^Main/.test(v) ? 'main' : /^Park/.test(v) ? 'outside' : /^Base/.test(v) ? 'basement' : /Service/.test(v) ? 'service' : 'gate', n };
+}
 
 export const PHRASES = {
   en: {
@@ -26,6 +36,12 @@ export const PHRASES = {
     rideArrow: (way, m) => `There is no route right now. ${{ around: 'The gate is behind you', ahead: 'The gate is straight ahead', left: 'The gate is on your left', right: 'The gate is on your right' }[way]}, ${far(m, 'en')}.`,
     rideEnd: (way, m) => `The road ends here. ${{ around: 'The gate is behind you', ahead: 'The gate is straight ahead', left: 'The gate is on your left', right: 'The gate is on your right' }[way]}, ${far(m, 'en')}.`,
     rideDone: () => "You've reached the gate. Now walking to the tower.",
+    brief: () => 'Rules here.',
+    briefNight: (h) => `Night rule is on. No tower entry after ${hourText(h, 'en')}. Drop at the gate security desk.`,
+    briefCurfew: (h) => `No entry after ${hourText(h, 'en')}.`,
+    briefGate: (kind, n) => ({ main: 'Bikes use the main gate.', outside: 'Park your bike outside.', basement: `Park in the basement${n ? `, level B ${n}` : ''}.`, service: `Bikes use gate ${n}, the service gate.`, gate: `Bikes use gate ${n}.` }[kind]),
+    briefLift: (rule) => ({ 'Service Lift Only': 'Service lift only.', 'Stairs Only': 'Use the stairs, not the lift.', 'Any Lift': 'You can use any lift.' }[rule]),
+    briefEntry: (how) => (how === 'MyGate' ? 'Entry is through My Gate.' : 'Sign the register with the guard.'),
   },
   hi: {
     soon: (side, m) => (side === 'back' ? `${round(m)} मीटर बाद पीछे मुड़ें` : `${round(m)} मीटर बाद ${SIDE.hi[side]} मुड़ें`),
@@ -44,6 +60,12 @@ export const PHRASES = {
     rideArrow: (way, m) => `अभी कोई रास्ता नहीं मिला। ${{ around: 'गेट आपके पीछे है', ahead: 'गेट सामने है', left: 'गेट आपके बाएँ है', right: 'गेट आपके दाएँ है' }[way]}, ${far(m, 'hi')}।`,
     rideEnd: (way, m) => `सड़क यहाँ ख़त्म होती है। ${{ around: 'गेट आपके पीछे है', ahead: 'गेट सामने है', left: 'गेट आपके बाएँ है', right: 'गेट आपके दाएँ है' }[way]}, ${far(m, 'hi')}।`,
     rideDone: () => 'आप गेट पर पहुँच गए हैं। अब टावर तक पैदल चलें।',
+    brief: () => 'यहाँ के नियम।',
+    briefNight: (h) => `रात का नियम चालू है। ${hourText(h, 'hi')} के बाद टावर में जाना मना है। सामान गेट की सिक्योरिटी डेस्क पर दें।`,
+    briefCurfew: (h) => `${hourText(h, 'hi')} के बाद अंदर जाना मना है।`,
+    briefGate: (kind, n) => ({ main: 'बाइक मेन गेट से ले जाएँ।', outside: 'बाइक बाहर खड़ी करें।', basement: `बाइक बेसमेंट${n ? ` बी ${n}` : ''} में खड़ी करें।`, service: `बाइक गेट ${n}, सर्विस गेट से ले जाएँ।`, gate: `बाइक गेट ${n} से ले जाएँ।` }[kind]),
+    briefLift: (rule) => ({ 'Service Lift Only': 'सिर्फ़ सर्विस लिफ़्ट लें।', 'Stairs Only': 'लिफ़्ट नहीं, सीढ़ियाँ लें।', 'Any Lift': 'कोई भी लिफ़्ट ले सकते हैं।' }[rule]),
+    briefEntry: (how) => (how === 'MyGate' ? 'एंट्री माय गेट से होगी।' : 'गार्ड के रजिस्टर में एंट्री करें।'),
   },
 };
 
@@ -93,4 +115,31 @@ export function rideCue(r, ctx, said, lang = 'en') {
     return once('ride:soon:' + id, P.rideSoon(r.turn));
   }
   return once('ride:start', P.rideStart());
+}
+
+/** The Gate Brief: the society's rules in a few short sentences, or null when there are none. night: is the night rule on now? */
+export function gateBrief(rules, lang = 'en', night = nightRule(rules)) {
+  if (!hasRules(rules) || lang === 'off') return null;
+  const P = PHRASES[lang] || PHRASES.en, out = [];
+  if (night) out.push(P.briefNight(rules.curfewHour));   // first, because it changes the whole delivery
+  if (rules.bikeGate) { const { kind, n } = gateParts(rules.bikeGate); out.push(P.briefGate(kind, n)); }
+  if (rules.liftRule) out.push(P.briefLift(rules.liftRule));
+  if (rules.entryCheck) out.push(P.briefEntry(rules.entryCheck));
+  if (!night && rules.curfewHour != null) out.push(P.briefCurfew(rules.curfewHour));
+  return [P.brief(), ...out].join(' ');
+}
+/** Speaks the Gate Brief. Returns a promise that ends with the speech, or null when there is nothing to say. */
+export function speakGateBrief(rules, lang, night) { const text = gateBrief(rules, lang, night); return text && speak(text, lang); }
+
+/**
+ * Is this a quiet moment for the Gate Brief? Not when a warning is on, and not when the next turn would be spoken before
+ * the brief ends. A rider who stands still has time. If they start walking, the turn is spoken and cuts the brief short.
+ * ctx: { moving, secs: how long the brief takes }
+ */
+export function briefFits(g, ctx, said) {
+  if (!g || g.arrived || g.lost || g.wrong && !said.has(`wrong:${g.wrong}`) || g.missed && !said.has(`missed:${g.missed}`)) return false;
+  if (!g.turn || !ctx.moving) return true;
+  const id = `${g.turn.side}@${Math.round(g.at + g.turn.in)}`;
+  const next = said.has('now:' + id) ? Infinity : g.turn.in - (said.has('soon:' + id) ? 8 : 35);
+  return next >= ctx.secs * 1.4;   // walking speed
 }

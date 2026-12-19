@@ -8,11 +8,15 @@ const native = Capacitor.isNativePlatform();
 export async function deviceInfo() {
   try { const i = await Device.getInfo(); const s = `${i.manufacturer || ''} ${i.name || ''} ${i.model || ''}`; const os = i.osVersion ? `${i.operatingSystem === 'android' ? 'Android' : i.operatingSystem} ${i.osVersion}` : ''; return { label: s.trim(), brand: /iqoo/i.test(s) ? 'iQOO' : i.manufacturer || '', os }; } catch { return { label: '', brand: '', os: '' }; }
 }
+/** About how long a text takes to say. */
+export const speechMs = (text) => 1000 + text.length * 80;
+/** Stops what is being said and says this. Ends when the speech ends. Some phones and browsers never report the end, so it never waits much longer than the text needs. */
 export async function speak(text, lang) {
   const l = lang === 'hi' ? 'hi-IN' : 'en-IN';
+  const limit = new Promise((ok) => { setTimeout(ok, speechMs(text) * 1.5); });
   try {
-    if (native) { await TextToSpeech.stop().catch(() => {}); await TextToSpeech.speak({ text, lang: l, rate: 0.95 }); }
-    else if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = l; speechSynthesis.speak(u); }
+    if (native) { await TextToSpeech.stop().catch(() => {}); await Promise.race([TextToSpeech.speak({ text, lang: l, rate: 0.95 }), limit]); }
+    else if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = l; const end = new Promise((ok) => { u.onend = u.onerror = ok; }); speechSynthesis.speak(u); await Promise.race([end, limit]); }
   } catch (e) { console.warn('voice', e); }
 }
 export const buzz = (kind) => (kind === 'wrong' ? Haptics.notification({ type: NotificationType.Error }) : kind === 'right' ? Haptics.notification({ type: NotificationType.Success }) : Haptics.impact({ style: ImpactStyle.Light })).catch(() => {});
