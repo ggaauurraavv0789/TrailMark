@@ -223,6 +223,13 @@ input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
 @keyframes tm-door { from { opacity:.35; } to { opacity:1; } }
 @keyframes tm-up { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
 @keyframes tm-join { from { opacity:0; transform:translateY(16px) scale(.6); } to { opacity:1; transform:none; } }
+/* Later launches: the finished picture, then the name, in 1.5 seconds */
+.splash.short .splash-mark * { animation:none; }
+.splash.short .splash-mark { animation:tm-fade .3s both; }
+.splash.short .m-knock path { opacity:0; }
+.splash.short .wm-word > * { animation-duration:.35s; animation-delay:.2s; }
+.splash.short .wm-arrow { animation-duration:.35s; animation-delay:.4s; }
+.splash.short .wm-tag { animation-duration:.3s; animation-delay:.5s; }
 .splash.calm *, .splash.calm { animation:none !important; }
 @media (prefers-reduced-motion:reduce) { .big, .trail-card { transition:none; } }
 

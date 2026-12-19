@@ -110,7 +110,7 @@ block  { id, place, pos, reason, by, at, confirmedBy: [], clearedAt }
 
 ## Screens
 
-On every start `Splash.jsx` plays a short logo animation (about 4 seconds, 0.9 seconds with reduced motion, tap to skip) over the app. `App.jsx` holds one screen at a time: Home (a card with Record, the trail list, then tools: GPS test, Open a shared trail, Guard screen, Account; the side menu holds theme, language, a sample walk and About), GPS test, Record, Trail details, Follow (map), At the tower (`Inside.jsx`), 3D view, Guard (gate code) and Account (sign-in, points, checks for you). On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
+On every start `Splash.jsx` plays the logo animation (4.3 seconds on the first launch, 1.5 seconds after that, 0.9 seconds with reduced motion, tap to skip) over the app. `App.jsx` holds one screen at a time: Home (a card with Record, the trail list, then tools: GPS test, Open a shared trail, Guard screen, Account; the side menu holds theme, language, a sample walk and About), GPS test, Record, Trail details, Follow (map), At the tower (`Inside.jsx`), 3D view, Guard (gate code) and Account (sign-in, points, checks for you). On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
 
 `useLive(source, onFix)` starts GPS for a screen, handles permission (`Permission.jsx`) and stops when the screen closes.
 
