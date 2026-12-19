@@ -6,7 +6,7 @@ Update this file whenever a part is added, removed or works differently. "Planne
 
 1. **Share the address.** The rider sends a drop location to TRAILMARK.
 2. **Ride to the gate.** We open Google Maps in two-wheeler mode to the correct gate.
-3. **Follow the map.** Inside the society, a live pointer moves along the saved path on a street map, or on the radar when there is no internet.
+3. **Follow the map.** Inside the society, a live pointer moves along the saved path on a street map, or on a plain drawing of the path when there is no internet.
 4. **Reach the tower.** GPS is weak inside, so the map stops and a 5-second clip and photos show the entrance and lift.
 5. **Give feedback.** One tap: Easy, Wrong gate or Path closed.
 
@@ -23,7 +23,12 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | Phone storage (IndexedDB) | `src/lib/db.js` | Built |
 | Saved trails, photos, clips, this phone's id | `src/lib/trails.js` | Built |
 | Demo trail (labelled DEMO) | `src/lib/demo.js` | Built |
-| Radar maths, voice cues (English, Hindi) | `src/lib/radar.js`, `src/lib/voice.js` | Built |
+| Direction maths, voice cues (English, Hindi), the instruction card | `src/lib/radar.js`, `src/lib/voice.js`, `src/lib/instruction.js` | Built |
+| Walking direction or compass | `src/lib/motion.js` | Built, not yet tried on a phone |
+| Walking route back to the path | `src/lib/footroute.js` | Built, not yet tried on a phone |
+| Light and dark theme, colours of drawings | `src/lib/theme.js`, top of `src/styles.css` | Built |
+| App language | `src/lib/i18n.js`, `src/lib/hindi.js` | Built |
+| Side menu | `src/Menu.jsx` | Built |
 | Second-person check | `src/lib/checks.js` | Built |
 | Sharing a trail as a file | `src/lib/share.js` | Built |
 | Closed path and hazard reports | `src/lib/reports.js` | Built |
@@ -34,7 +39,7 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | GPS test screen | `src/screens/GpsTest.jsx` | Built, tried in a browser with demo GPS |
 | Screens | `src/screens/` | Built |
 | Street map on the follow screen | `src/FollowMap.jsx`, `src/lib/mapstyle.js`, `src/lib/mapwatch.js`, `src/lib/maplib.js` | Built, not yet tried on a phone |
-| Radar, the offline fallback | `src/Radar.jsx` | Built, worked on a real phone |
+| Offline map, the fallback without internet | `src/Radar.jsx` | Built. The older green version worked on a real phone; this look has not been tried on one |
 | Arrival feedback (Easy, Wrong gate, Path closed) | `src/lib/feedback.js`, `src/screens/Inside.jsx` | Built |
 | Rerouting over saved paths | `src/lib/route.js` | Built |
 | Gate code (changes every 30 seconds) | `src/lib/gatecode.js`, `src/screens/Guard.jsx` | Built |
@@ -64,6 +69,11 @@ The interface is React inside Capacitor, so one codebase gives an Android app an
 | 19 Dec | `offPathMin` 14 to 22 m, `offPathMax` 25 to 30 m, `arriveMin` 12 to 22 m, `arriveMax` 20 to 30 m, `lostCount` 3 to 5 readings | On the campus walk of 18 Dec 90% of GPS points were within 11 m of the path, and the road has its own width. The app said "You have left the path" 17 m away, on the same road |
 | 19 Dec | `confirmTol` 15 to 20 m | Someone walking 15 m to the side arrived but failed the second-person check. In pretend walks on a made-up trail they now pass 78 of 80 (3 of 80 before). Skipping a 60 m deep loop still fails 40 of 40. The cost: cutting diagonally across two 60 m corners now passes 40 of 40 (1 of 40 before), because it stays within about 24 m of the path. The turn rule below deals with this |
 | 19 Dec | New turn rule: `turnStretch` 15 m, `turnWithin` 30 degrees, `turnNear` 40 m, `turnLeg` 20 m | Near each turn the second person must walk 15 m in the path's direction before it, then 15 m in its direction after it. Passing within 20 m of the turn was tried first and dropped: a fair walk 15 m to the side passes 21 m from an inside corner and the short cut 24 m, too close for GPS to tell apart. Parts shorter than 20 m are skipped, and a trail with no turns is not affected |
+| 19 Dec | Wrong way: `wrongWay` 15 m, or `wrongMin` 5 m with `wrongCount` 3 readings against the path (`wrongAngle` 120 degrees), ends after `wrongWayClear` 5 m. `awayCount` 3 | Warnings came too late. Hostel trail, 100 pretend walks each, GPS noise 3 m and 6 m: turning back is now noticed after typically 14 and 16 m (19 and 23 before), at worst 18 and 24 m. Standing still for 5 minutes gives 0 false warnings (6 and 80 before) |
+| 19 Dec | `moveSpeed` 0.8 m/s, `stillSpeed` 0.5 m/s, `courseStep` 5 m, `courseMix` 0.5 | Above 0.8 m/s the arrow uses the walking direction, below 0.5 m/s the compass. In pretend walks the arrow is typically 6 to 7 degrees off |
+| 19 Dec | `routeEvery` 20 s, `routeWait` 6 s, `stopPopup` 20 m, `stopGone` 40 m | One route request in 20 seconds at most. A stop photo opens within 20 m and closes by itself after 40 m |
+
+Still weak: a missed turn is noticed only after about 35 m (worst 47 m), because the first 22 m look like GPS error. In weak GPS (6 m noise) a walk 15 m to the side still gets a false "left the path" in about 3 of 10 walks.
 
 Turn rule results, out of 100 pretend walks each: on the path 100, 15 m to the left 97 and right 99, demo trail 100, no turns 100 (all the same as before the rule). Short cuts across two 60 m corners: cutting 40 m off each passes 0, 30 m passes 3, 20 m passes 73. When the trail itself is recorded with GPS noise, 7 and 26 of the two larger cuts still pass, so the rule stops most big short cuts, not all.
 
@@ -86,9 +96,19 @@ block  { id, place, pos, reason, by, at, confirmedBy: [], clearedAt }
 
 ## Screens
 
-On every start `Splash.jsx` plays a short logo animation (about 4 seconds, 0.9 seconds with reduced motion, tap to skip) over the app. `App.jsx` holds one screen at a time: Home (a card with Record and Try the demo trail, the trail list, then tools: GPS test, Open a shared trail, Guard screen, Account), GPS test, Record, Trail details, Follow (map), At the tower (`Inside.jsx`), 3D view, Guard (gate code) and Account (sign-in, points, checks for you). On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
+On every start `Splash.jsx` plays a short logo animation (about 4 seconds, 0.9 seconds with reduced motion, tap to skip) over the app. `App.jsx` holds one screen at a time: Home (a card with Record, the trail list, then tools: GPS test, Open a shared trail, Guard screen, Account; the side menu holds theme, language, a sample walk and About), GPS test, Record, Trail details, Follow (map), At the tower (`Inside.jsx`), 3D view, Guard (gate code) and Account (sign-in, points, checks for you). On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
 
 `useLive(source, onFix)` starts GPS for a screen, handles permission (`Permission.jsx`) and stops when the screen closes.
+
+## Follow screen (`Follow.jsx`)
+
+One full-screen map, no scrolling. The instruction card sits at the top, below the phone's status bar, and turns amber for warnings. Over the map: Exit trail (asks first), a GPS accuracy chip, Recentre, Report a problem and Voice (English, Hindi, off). Within 20 m of a stop its photo opens once by itself; closed, it stays closed.
+
+**Direction.** While walking, the arrow and the map follow the GPS course. If the phone gives no course it is worked out from the last positions. Standing still, they follow the compass.
+
+**Off the path.** The way back goes to the nearest point ahead, never to a part already walked and never to the start. With internet, `footroute.js` asks the FOSSGIS walking router (`routing.openstreetmap.de`) for the way there: at most one request every 20 seconds, only while off the path, never for a simulated walk. The request holds the rider's position and the point to reach, so that server sees both; nothing else is sent. A route that is far too long is ignored. Offline or on failure the dashed line is straight. Its credit and "Fix the map" link are required and shown with the route.
+
+After arriving, the app stays arrived until the rider is back at the gate.
 
 ## Follow map (`FollowMap.jsx`)
 
@@ -96,9 +116,9 @@ MapLibre GL JS, bundled in the app and loaded only when a trail is followed. The
 
 Streets come from OpenFreeMap (OpenStreetMap data): no key, no cost, commercial use allowed, no uptime promise ([terms](https://openfreemap.org/tos/), read 19 December 2026). The credit line on the map is required and must stay visible. The terms ask that whoever adds the service to an app is at least 18. Loading tiles tells OpenFreeMap roughly which area is being viewed; the trail itself is never sent. Tiles are not downloaded in bulk.
 
-`startMap()` shows the map only after streets have loaded. The radar is shown before that, and again when the phone goes offline, the tile list or 3 tiles in a row fail, loading takes over 12 seconds, or the phone cannot draw the map. It tries the map again after 30 seconds or when the internet returns.
+`startMap()` shows the map only after streets have loaded. The offline map is shown before that, and again when the phone goes offline, the tile list or 3 tiles in a row fail, loading takes over 12 seconds, or the phone cannot draw the map. It tries the map again after 30 seconds or when the internet returns.
 
-`Guide` snaps the pointer to the path while the rider is within the off-path limit. "You have left the path" needs 5 readings in a row away from every part of it. Someone who has not reached the path yet is sent to the gate instead. Walking back 10 m or more along the path gives one wrong-way warning, which ends after 5 m in the right direction.
+`Guide` snaps the pointer to the path while the rider is within the off-path limit. "You have left the path" needs 5 readings in a row away from every part of it. Someone who has not reached the path yet is sent to the gate instead. Walking back 15 m, or 3 readings in a row against the path's direction, gives one wrong-way warning, which ends after 5 m in the right direction.
 
 ## Second-person check and sharing
 
@@ -173,11 +193,15 @@ Known limits: the server trusts the phone's raw GPS, so a determined cheat with 
 - A person cannot check their own trail. With the server on, only server functions pick checkers and release points.
 - Trails end at the tower. Never store customer names, phone numbers or flat numbers.
 - Riders flag hazards on a path, never a home or a person.
-- Following must work without internet once a trail is on the phone. The street map is an extra; the radar draws our own recorded path and needs no map tiles.
+- Following must work without internet once a trail is on the phone. The street map is an extra; the offline map draws our own recorded path and needs no map tiles.
 - When the app is not certain, it says "Not sure".
 - AI gives advice about a clip. It never decides a location or releases points alone.
 - No API key in the app or in this repository. Secret keys stay on the server.
 
 ## Look
 
-Light theme in forest green and road gold, defined at the top of `src/styles.css`. The street map is light, in the same colours. Our own drawings (radar, walks, 3D view) stay on a dark green background; the path still to walk is gold. Logo (house, road and rider) and wordmark in `src/brand/Logo.jsx`, line icons in `src/brand/Icons.jsx`; the same logo is the app icon. Fonts: Montserrat for headings, Schibsted Grotesk for text. Large buttons (at least 52 px), readable in sunlight, usable with one hand.
+Two themes in forest green and road gold, defined at the top of `src/styles.css`. The app follows the phone until someone picks one in the side menu; the choice is kept on the phone. `mapStyle('light' | 'dark')` colours the street map and `DRAW` in `theme.js` our own drawings (offline map, walks, 3D view). The path still to walk is gold in both. Text has a contrast of at least 4.5 to 1, large text and icons 3 to 1, measured on every screen in both themes. Logo (house, road and rider) and wordmark in `src/brand/Logo.jsx`, line icons in `src/brand/Icons.jsx`; the same logo is the app icon. Fonts: Montserrat for headings, Schibsted Grotesk for text. Large buttons (at least 52 px), readable in sunlight, usable with one hand.
+
+## Language
+
+Screens use `T('English text {x}', { x })`. The English text is the key and `hindi.js` holds the Hindi. `Tn` picks one or many. `Tmade` translates messages that arrive already filled in, from shared code or the server. A test fails when a screen text has no Hindi. Changing the language in the side menu also changes the voice, unless the voice is off; the Voice button on the follow screen changes only the voice. Names typed by people, the shared GPS test text and the map's own labels are not translated.

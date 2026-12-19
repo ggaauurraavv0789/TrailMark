@@ -9,10 +9,10 @@ A part reaches 100% only after it works on a real Android phone. Passing tests o
 | 1 | Location maths | 70% | 8 tests pass with pretend GPS. On the campus walk of 18 Dec, 90% of points were within 11 m of the path |
 | 2 | Sign reading | 60% | Used for the tower sign check. Answers "Not sure" honestly on an unclear picture. ML Kit not tried on a phone |
 | 3 | APK build | 100% | GitHub Actions builds trailmark.apk on every push. It installs and opens on Kunal's phone (model not recorded yet) |
-| 4 | GPS test screen | 60% | Screen built: permission help, live accuracy, 5 walks with redo, saved on the phone, drawing, result, Copy result. 131 tests pass in the whole project. Copy result names the location provider. Back during a walk asks first. Clicked through in a browser with demo GPS. Used on the campus on 18 Dec: 90% of points within 11 m |
+| 4 | GPS test screen | 60% | Screen built: permission help, live accuracy, 5 walks with redo, saved on the phone, drawing, result, Copy result. 150 tests pass in the whole project. Copy result names the location provider. Back during a walk asks first. Clicked through in a browser with demo GPS. Used on the campus on 18 Dec: 90% of points within 11 m |
 | 5 | Live GPS, steps, compass | 40% | Android plugin builds in GitHub Actions. Asks for high-accuracy GPS on Android 12+. GPS and the pointer worked on a real phone on 18 Dec; step counting was not checked separately |
 | 6 | Record a trail | 55% | Screen built: names with a privacy check, wait for ±12 m, walk, stop photos, arrive, review, save. Tried in a browser with demo GPS and a fake camera. Not yet on a phone |
-| 7 | Map and follow | 75% | On a real phone (18 Dec, real GPS): the pointer, voice and arrival worked. It wrongly said "You have left the path" 17 m away on the same road, so the limits are wider now and the pointer snaps to the path. New since that walk and tried only in a browser: street map that turns with the rider, Recentre, wrong-way warning in English and Hindi, and the old radar as the offline fallback |
+| 7 | Map and follow | 75% | On a real phone (18 Dec, real GPS): the pointer, voice and arrival worked. It wrongly said "You have left the path" 17 m away on the same road, so the limits are wider now and the pointer snaps to the path. New since that walk and tried only in a browser with pretend walks: full-screen street map that turns with the walking direction, quicker wrong-way warning, a way back that rejoins ahead, stop photos that open by themselves, and a new offline map |
 | 8 | Google Maps handoff | 30% | Buttons on the trail page and when far from the gate. Not tried on a phone |
 | 9 | Inside the tower: clip and photos | 50% | 5-second clip with no sound, lift photo, sign check. Clip recorded and played in a browser. Not tried on a phone |
 | 10 | Second-person check | 85% | Passed on real phones with real GPS: one person recorded, another followed, and the trail became Checked (18 Dec, one trail). Own trail, demo trail and demo GPS never count. The path limit is now 20 m instead of 15 m, and the walker must make each turn; both tried only with pretend walks. Not yet tried on other trails or through the server |
@@ -38,9 +38,13 @@ Prototype round ends 20 December 2026.
 
 ## Not tested yet
 
-- The street map on a real phone: speed, battery, data use, and switching to the radar when the signal drops
+- The street map on a real phone: speed, battery, data use, and switching to the offline map when the signal drops
 - The new off-path limits and the wrong-way warning on a real walk
-- Known problem, not fixed: standing still in weak GPS can wrongly say "You're going the wrong way" (pretend GPS: 10 of 200 after 1 minute, 53 of 200 after 2 minutes)
+- The walking direction from a real phone's GPS, and the route back to the path
+- Dark theme in sunlight and at night, and the status bar icons on a phone. The very first Android start screen is still white in dark theme
+- The Hindi text: it still needs to be read through by a Hindi speaker
+- Known problem: in weak GPS, walking 15 m to the side still gives a false "left the path" in about 3 of 10 pretend walks, and a missed turn is noticed only after about 35 m
+- Known problem: a phone that reports no speed can still give a false wrong-way warning when standing in weak GPS (pretend GPS: 4 of 100 after 1 minute, 21 of 100 after 5 minutes)
 - Permission prompts when refused, and the step counter
 - Google sign-in from the app, and uploads, checks and reports sent from a phone (the live server itself passed with temporary users and pretend walks)
 - AI clip check with a real tower clip
@@ -64,3 +68,4 @@ Prototype round ends 20 December 2026.
 | 18 Dec | full branch fixes: trails and files locked once a check starts, stricter gate code, no points for copied paths or re-uploads, reports through the server with a nearby check, settable Gemini address. Tested with a local database and fake keys only |
 | 18 Dec | full branch: light redesign (theme, logo, splash animation, home screen, app icon). Browser only |
 | 19 Dec | full branch, after the campus walk: wider off-path and arrival limits, pointer snaps to the path, wrong-way warning, street map (MapLibre, OpenFreeMap) with the radar as offline fallback. Second-person path limit 15 to 20 m, and each turn must be made. Clip check goes through OpenRouter, with a 20 second limit. Tables and functions loaded into the real Supabase project and tested there with temporary users |
+| 19 Dec | full branch: arrow follows the walking direction, quicker wrong-way warning, rejoin ahead with a walking route, full-screen follow map with automatic stop photos. Then dark theme, dark street map, new offline map, side menu (theme, language, sample walk, About) and Hindi for the whole app. Pretend walks and browser only |

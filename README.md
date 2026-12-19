@@ -29,4 +29,4 @@ cd android && ./gradlew assembleDebug
 
 ## Licence
 
-MIT. Uses React, Vite, Capacitor, MapLibre GL JS, OpenFreeMap tiles (© OpenMapTiles, data from OpenStreetMap), Google ML Kit, Tesseract.js and the Schibsted Grotesk font, each under its own licence or terms.
+MIT. Uses React, Vite, Capacitor, MapLibre GL JS, OpenFreeMap tiles (© OpenMapTiles, data from OpenStreetMap), FOSSGIS walking routes (routing.openstreetmap.de), Google ML Kit, Tesseract.js and the Schibsted Grotesk font, each under its own licence or terms.
