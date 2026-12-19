@@ -16,6 +16,7 @@ That file is for 64-bit phones, which is most phones today. If Android says the 
 
 ## What it does
 
+- **Search:** type a place or a saved trail on the home screen. Saved trails are found without internet. If a trail ends at the place you pick, the app rides you to its gate and then walks you in. If not, it rides you there and you can record the first one.
 - **Ride to the gate:** road directions with voice, then it changes to walking by itself at the gate. Google Maps can be used instead.
 - **Follow a trail:** a map that turns with you, spoken turns, photos of the places to look for, and a warning if you leave the path, miss a turn or walk the wrong way. Without internet it draws the saved path.
 - **Society rules:** photograph the notice board and keep the rules it finds. They are spoken once at the gate. At night a card says where to drop the parcel.
@@ -35,7 +36,7 @@ This is a prototype. The map, voice, arrival and second-person check worked on o
 
 - Trails end at the tower. Never put a customer's name, phone number or flat number in one.
 - Your walks stay on your phone. A trail leaves it only when you share or upload it.
-- When you ride to the gate, or leave the path with internet on, your position is sent to a free route service (FOSSGIS) to find the way. The street map loads from OpenFreeMap, which sees roughly which area you are viewing.
+- When you ride to the gate, or leave the path with internet on, your position is sent to a free route service (FOSSGIS) to find the way. What you type in the search goes to Photon, a free OpenStreetMap search service, with your area rounded to about 1 km. The street map loads from OpenFreeMap, which sees roughly which area you are viewing.
 - The app asks for location, step counting, camera, SMS and calls only when you first use a feature that needs them.
 
 ## Run it

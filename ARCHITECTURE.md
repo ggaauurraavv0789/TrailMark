@@ -47,6 +47,10 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | Screens | `src/screens/` | Built |
 | Street map on the follow screen | `src/FollowMap.jsx`, `src/lib/mapstyle.js`, `src/lib/mapwatch.js`, `src/lib/maplib.js` | Built, not yet tried on a phone |
 | Riding to the gate: road route, turns, new routes | `src/lib/ride.js` | Built, tried with pretend rides, not on a road |
+| Search: saved trails, places, recent picks | `src/lib/search.js`, `src/screens/Search.jsx` | Built, tried in a browser |
+| A ride to a place without a trail | `src/screens/RideTo.jsx` | Built, tried with pretend rides |
+| Map credits, GPS badge | `src/Credits.jsx`, `src/GpsChip.jsx` | Built |
+| Quick tour | `src/components/QuickTour.jsx` | Built |
 | Offline map, the fallback without internet | `src/Radar.jsx` | Built. The older green version worked on a real phone; this look has not been tried on one |
 | Arrival feedback (Easy, Wrong gate, Path closed) | `src/lib/feedback.js`, `src/screens/Inside.jsx` | Built |
 | Rerouting over saved paths | `src/lib/route.js` | Built |
@@ -183,11 +187,17 @@ Nothing is asked at first launch. Each one is asked when its feature is first us
 | Camera | The first photo, clip or sign check (`CameraReason` in `Camera.jsx`) | Trails can be recorded and followed without photos |
 | SMS and calls | Only by a button in the impact check-in setup | The SMS app and the dialer open filled in |
 
+## Search (`search.js`)
+
+Saved trails are matched on the phone by society, gate, tower and stop notes. Places come from `photon.komoot.io`: 300 ms after the last letter, from 3 letters, the older request is stopped, answers are kept while the page is open, and it gives up after 6 seconds. Only the typed words and a position rounded to 2 decimals (about 1 km) are sent. A saved trail is offered for a place when it ends within 150 m of it, checked trails first. These numbers are starting guesses and live in `SEARCH`. GPS runs only until the first position. The last 8 picks stay on the phone.
+
 ## Ride mode (`ride.js`)
 
 `Follow.jsx` offers "Ride to the gate" when the rider is more than 150 m from the trail's start. `Ride` asks `routing.openstreetmap.de` (FOSSGIS, car profile) for a route with steps, follows it, and asks again when the rider is more than 40 m off it for 3 readings while moving. One request in 20 seconds at most, counted together with the walking route (`slot` in `footroute.js`), given up after 6 seconds. Without a route there is an arrow to the gate, the distance and a hint about Google Maps. Where the road ends before the gate, the arrow shows the rest.
 
 Steps are not used while riding: `Motion` gets no step count, so GPS speed and movement decide. `Speed` works out a speed for phones that give none. Within 30 m of the gate `walkNow()` throws away everything from the ride and starts the trail from zero (GPS readings, steps, Wi-Fi), so only the walked trail can count for a check or points.
+
+**Any place.** `RideTo.jsx` uses the same `Ride` for a place from the search. Only the words differ (`place: true` in `rideInstruction` and `rideCue`). From the search, Follow can open with the ride already started (`rideFirst`).
 
 **Sample walk.** The demo trail uses the same screen. Its ride (`sampleRide.js`) is a real road route kept in the app, plus a made-up last 50 m, so no server is asked and it works offline. It starts at night so that the night rule is seen; a switch changes it to day. The impact check-in never runs in the sample.
 
