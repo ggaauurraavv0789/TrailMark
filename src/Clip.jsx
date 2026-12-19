@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { T } from './lib/i18n.js';
-import { useCamera } from './Camera.jsx';
+import { useCamera, CameraReason, CameraError } from './Camera.jsx';
 
 export const CLIP_SECONDS = 5;
 const TYPES = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
 
 /** Records a 5-second clip from the live back camera, with no sound. */
-export function ClipRecorder({ title, onClip, onCancel }) {
-  const { ref, err, ready } = useCamera();
+export const ClipRecorder = (p) => <CameraReason title={p.title} onCancel={p.onCancel}><ClipView {...p} /></CameraReason>;
+function ClipView({ title, onClip, onCancel }) {
+  const { ref, err, refused, ready } = useCamera();
   const [left, setLeft] = useState(null), rec = useRef(null);
   const supported = typeof MediaRecorder !== 'undefined';
   useEffect(() => () => { try { rec.current?.stop(); } catch { /* already stopped */ } }, []);
@@ -23,7 +24,7 @@ export function ClipRecorder({ title, onClip, onCancel }) {
   }
   return (
     <div className="cam"><video ref={ref} playsInline muted />
-      {(err || !supported) && <p className="camerr">{err || T('This phone cannot record clips here. Take a photo instead.')}</p>}
+      {(err || !supported) && <CameraError err={err || T('This phone cannot record clips here. Take a photo instead.')} refused={refused} />}
       <div className="camtop"><button className="ghost" onClick={onCancel}>{T('Close')}</button><b>{title}</b></div>
       <div className="cambot">{left == null
         ? <button className="shutter rec-dot" aria-label={T('Record a 5-second clip')} disabled={!ready || !supported} onClick={start} />
