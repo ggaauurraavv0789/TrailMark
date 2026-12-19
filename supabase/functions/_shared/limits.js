@@ -24,11 +24,27 @@ export const LIMITS = {
   rejoinCount: 3,        // readings in a row near another part of the path before moving there
   searchBack: 15,        // m: look this far behind the last place on the path
   searchAhead: 45,       // m: and this far ahead
-  wrongWay: 10,          // m: moving back along the path this far is the wrong way
+  awayCount: 3,          // readings in a row off the path and still moving away: lost sooner than lostCount
+  wrongWay: 15,          // m: this far back along the path is the wrong way
+  wrongCount: 3,         // or this many readings in a row walking against the path...
+  wrongMin: 5,           // m: ...once at least this far back, so GPS jitter does not count
+  wrongAngle: 120,       // degrees: walking this far from the path's direction is against it
   wrongWayClear: 5,      // m: forward again this far ends the warning
   arriveLeft: 12,        // m: path left before arriving
   arriveMin: 22,         // m: distance to the tower point that counts as arrived, good GPS
   arriveMax: 30,         // m: same, weak GPS
+
+  // Walking direction (Motion)
+  moveSpeed: 0.8,        // m/s: faster than this is walking, so the walking direction is used
+  stillSpeed: 0.5,       // m/s: slower than this is standing, so the compass is used
+  courseStep: 5,         // m: when GPS gives no direction, work it out over at least this distance
+  courseMix: 0.5,        // share of each new direction, to smooth it
+
+  // Walking route back to the path (FootRoute)
+  routeEvery: 20,        // s: at most one request this often, for the whole app
+  routeWait: 6,          // s: give up on an answer after this
+  routeStray: 25,        // m: this far from the drawn route, a new one is needed
+  routeMax: 3,           // a route longer than this many times the straight line (+150 m) is not used
 
   // GPS test (spread)
   spreadGood: 8,         // m: 90% of points within this = good

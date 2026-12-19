@@ -109,7 +109,7 @@ test('guide: walking backwards warns once per stretch, and turning round clears 
     expect(new Set(r.map((x) => x.wrong)), `seed ${seed}`).toEqual(new Set([0, 1]));
     expect(r.at(-1)).toMatchObject({ wrong: 0, arrived: true });
     const top = Math.max(...r.slice(0, r.findIndex((x) => x.wrong)).map((x) => x.at)), first = r.find((x) => x.wrong);
-    expect(top - first.at).toBeGreaterThanOrEqual(10); expect(top - first.at).toBeLessThan(22);
+    expect(top - first.at).toBeGreaterThanOrEqual(15); expect(top - first.at).toBeLessThan(25);   // no direction known: distance alone
   }
 });
 test('guide: walking the right way never says wrong way, also to one side or with poorer GPS', () => {
