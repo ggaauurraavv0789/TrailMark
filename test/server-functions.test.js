@@ -5,6 +5,7 @@ import { startDb, U } from './helpers/pg.js';
 import { SHARED } from '../scripts/sync-server.mjs';
 import { serve } from '../supabase/functions/_shared/http.js';
 import { handler as assign } from '../supabase/functions/assign-checker/handler.js';
+import { handler as verify } from '../supabase/functions/verify-walk/handler.js';
 import { handler as submit } from '../supabase/functions/submit-check/handler.js';
 import { handler as registerGate } from '../supabase/functions/gate-register/handler.js';
 import { handler as verifyGate } from '../supabase/functions/gate-verify/handler.js';
@@ -14,7 +15,7 @@ import { Line } from '../src/lib/geo.js';
 import { codeAt } from '../src/lib/gatecode.js';
 import { fakeWalk, demoLine } from '../src/lib/sim.js';
 
-let as;
+let as, db;
 const store = () => ({
   trail: async (id) => (await as('server', 'select * from trails where id = $1', [id]))[0] ?? null,
   assignment: async (id) => (await as('server', 'select * from check_assignments where id = $1', [id]))[0] ?? null,
@@ -24,6 +25,8 @@ const store = () => ({
     ...(await as('server', 'select trail_id, line from checked_paths where start_lat between $1 and $2 and start_lng between $3 and $4', [t.start_lat - box, t.start_lat + box, t.start_lng - box, t.start_lng + box])),
   ],
   recordCheck: async (id, ok, result) => (await as('server', 'select record_check($1, $2, $3) as r', [id, ok, JSON.stringify(result)]))[0].r,
+  verifyState: async (id, u, phone) => (await as('server', 'select verify_state($1, $2, $3) as s', [id, u, phone]))[0].s,
+  recordVerification: async (id, u, phone, pay, result) => (await as('server', 'select record_verification($1, $2, $3, $4, $5) as s', [id, u, phone, pay, JSON.stringify(result)]))[0].s,
   expireChecks: async () => (await as('server', 'select expire_checks() as n'))[0].n,
   gatesFor: (place, gate) => as('server', 'select id, owner, place, gate, secret from gates where place ilike $1 and gate ilike $2', [place, gate]),
   insertGate: async (g) => (await as('server', 'insert into gates (owner, place, gate, secret) values ($1, $2, $3, $4) returning id', [g.owner, g.place, g.gate, g.secret]))[0],
@@ -40,7 +43,7 @@ const shareTrail = (id, extra = {}) => as('maker', 'insert into trails (id, plac
 const openAssignment = async (trail) => (await as('server', "select * from check_assignments where trail_id = $1 and state = 'open'", [trail]))[0];
 const walk = (seed) => { const w = fakeWalk(demoLine, { seed }); return { raw: w, steps: Math.round(w.length * 1.8) }; };
 
-beforeAll(async () => { ({ as } = await startDb()); await as('server', 'update profiles set can_check = (id <> $1)', [U.rider3]); }, 60000);
+beforeAll(async () => { ({ as, db } = await startDb()); await as('server', 'update profiles set can_check = (id <> $1)', [U.rider3]); }, 60000);
 
 test('the server copies of shared code match the app', () => {
   for (const f of SHARED) {
@@ -218,4 +221,58 @@ test('assign-checker: a check that ran out of time does not keep the trail waiti
   await as('server', "update check_assignments set expires_at = now() - interval '1 minute' where trail_id = 'trail-late'");
   const r = await assign({ trail_id: 'trail-late' }, deps('maker')), next = await openAssignment('trail-late');
   expect(r.body.reason ?? '').not.toMatch(/already waiting/); expect(next?.checker ?? 'nobody free').not.toBe(first);
+});
+
+// --- A walker verifies a trail without being picked. Each test has its own trail shape elsewhere, so points are not held back as a copy.
+const PHONE = 'a'.repeat(16), OTHER = 'b'.repeat(16); let place = 0;
+const newTrail = async (id, { phone = PHONE, owner = 'maker' } = {}) => { const path = moved(0.05 * ++place); await as(owner, 'insert into trails (id, place, gate, tower, line, maker_phone, source_tag) values ($1, $2, $3, $4, $5, $6, $7)', [id, 'Walk Park', 'Gate 1', 'Tower A', JSON.stringify(path), phone, 'rider']); return path; };
+const onPath = (path, seed = 5) => { const raw = fakeWalk(path, { seed, t0: Date.now() - 300e3 }); return { raw, steps: Math.round(raw.length * 1.8), phone: OTHER }; };
+const pointsOf = async (who, trail) => (await as('server', 'select coalesce(sum(amount), 0)::int as n from points_ledger where user_id = $1 and trail_id = $2 and state = $3', [U[who], trail, 'released']))[0].n;
+const ageAll = async () => { await db.exec("update verifications set at = at - interval '8 days'; update check_assignments set done_at = done_at - interval '8 days' where done_at is not null"); };
+
+test('verify-walk: a second person who walks it marks the trail checked, 10 points for the maker and 5 for the walker', async () => {
+  await ageAll(); const path = await newTrail('walk-0001'), r = await verify({ trail_id: 'walk-0001', ...onPath(path) }, deps('rider2'));
+  expect(r.body).toMatchObject({ ok: true, points: true }); expect((await store().trail('walk-0001')).status).toBe('checked');
+  expect([await pointsOf('maker', 'walk-0001'), await pointsOf('rider2', 'walk-0001')]).toEqual([10, 5]);
+  expect((await verify({ trail_id: 'walk-0001', ...onPath(path) }, deps('rider3'))).body.reason).toBe('checked');
+});
+
+test('verify-walk: fake GPS, no steps, too few steps, a cut corner, a gap and riding all fail, and nothing is written', async () => {
+  await ageAll(); const path = await newTrail('walk-0002'), w = onPath(path), cut = onPath([path[0], path.at(-1)]), bad = {
+    mock: { ...w, raw: w.raw.map((f, i) => (i === 9 ? { ...f, mock: true } : f)) }, steps: { ...w, steps: null }, few: { ...w, steps: 5 }, corner: cut,
+    gap: { ...w, raw: w.raw.map((f, i) => (i > 60 ? { ...f, t: f.t + 120e3 } : f)) }, riding: { ...w, raw: w.raw.map((f, i) => ({ ...f, t: w.raw[0].t + i * 250 })) } };
+  for (const [name, x] of Object.entries(bad)) expect((await verify({ trail_id: 'walk-0002', ...x }, deps('rider2'))).body.ok, name).toBe(false);
+  expect((await verify({ trail_id: 'walk-0002', ...w, raw: w.raw.map((f) => ({ ...f, t: f.t - 8 * 864e5 })) }, deps('rider2'))).body.reason).toBe('old');
+  expect((await store().trail('walk-0002')).status).toBe('new'); expect(await pointsOf('maker', 'walk-0002')).toBe(0);
+});
+
+test("verify-walk: never the maker's account or phone, and an old upload without a phone mark must be asked again", async () => {
+  await ageAll(); const path = await newTrail('walk-0003'), w = onPath(path), why = async (who, x = {}) => (await verify({ trail_id: 'walk-0003', ...w, ...x }, deps(who))).body.reason;
+  expect(await why('maker')).toBe('own'); expect(await why('rider2', { phone: PHONE })).toBe('same_phone'); expect(await why('rider2', { phone: undefined })).toBe('no_phone'); expect(await why('rider2', { trail_id: 'nope-nope' })).toBe('missing');
+  await newTrail('walk-0004', { phone: null }); expect(await why('rider2', { trail_id: 'walk-0004' })).toBe('no_phone');
+});
+
+test('verify-walk: the same two people once in 7 days in either direction, and 3 trails a day, also after a trail is deleted', async () => {
+  await ageAll(); const go = async (id, who, owner = 'maker') => { const p = await newTrail(id, { owner }); const r = await verify({ trail_id: id, ...onPath(p) }, deps(who)); return r.body.reason ?? r.body.ok; };
+  expect(await go('walk-0005', 'rider2')).toBe(true); expect(await go('walk-0006', 'rider2')).toBe('pair_limit'); expect(await go('walk-0007', 'maker', 'rider2')).toBe('pair_limit');
+  await as('maker', "delete from trails where id = 'walk-0005'"); expect(await go('walk-0008', 'rider2')).toBe('pair_limit');
+  await ageAll(); expect(await go('walk-0009', 'rider2')).toBe(true); expect(await go('walk-0010', 'rider2', 'rider3')).toBe(true);
+  await db.exec(`insert into verifications (trail_id, maker, checker) values ('x', '${U.rider2}', '${U.rider2}')`);
+  await db.exec(`update verifications set at = now() - interval '2 hours' where at > now() - interval '1 day'; delete from check_assignments where state = 'passed'; update verifications set maker = checker where checker = '${U.rider2}'`);
+  expect(await go('walk-0011', 'rider2')).toBe('day_limit');
+});
+
+test('verify-walk: a trail the server gave to someone is left to them; the app can ask only for itself', async () => {
+  await ageAll(); const p = await newTrail('walk-0012'); await as('server', 'update profiles set can_check = (id = $1)', [U.rider3]); await db.exec("update check_assignments set state = 'expired' where state = 'open'");
+  expect((await assign({ trail_id: 'walk-0012' }, deps('maker'))).body.assigned).toBe(true);
+  const can = async (who) => (await as(who, 'select can_verify($1, $2) as s', ['walk-0012', OTHER]))[0].s;
+  expect(await can('rider2')).toBe('busy'); expect(await can('maker')).toBe('own'); expect((await verify({ trail_id: 'walk-0012', ...onPath(p) }, deps('rider2'))).body.reason).toBe('busy');
+  await expect(as('rider2', "select record_verification('walk-0012', $1, $2, true, '{}')", [U.rider2, OTHER])).rejects.toThrow(/permission denied/); await expect(as('rider2', 'select * from verifications')).rejects.toThrow(/permission denied/);
+  await expect(as('anon', "select can_verify('walk-0012', 'x')")).rejects.toThrow(/permission denied/);
+});
+
+test('verify-walk: a near-copy of a path already checked is marked checked but earns nothing', async () => {
+  await ageAll(); const p = await newTrail('walk-0013'); expect((await verify({ trail_id: 'walk-0013', ...onPath(p) }, deps('rider2'))).body.points).toBe(true);
+  await ageAll(); await as('maker', 'insert into trails (id, place, gate, tower, line, maker_phone) values ($1, $2, $3, $4, $5, $6)', ['walk-0014', 'Walk Park', 'Gate 1', 'Tower A', JSON.stringify(p), PHONE]);
+  expect((await verify({ trail_id: 'walk-0014', ...onPath(p) }, deps('rider2'))).body).toMatchObject({ ok: true, points: false }); expect(await pointsOf('maker', 'walk-0014')).toBe(0);
 });

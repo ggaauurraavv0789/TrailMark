@@ -26,6 +26,12 @@ export function secondPersonCheck(trail, by, raw, steps, at = Date.now(), { pret
   return { counted: true, check: { by, ...(account && { account }), at, ok: r.ok, cover: Math.round(r.cover * 100) / 100, checks } };
 }
 
+/**
+ * May this walk verify a trail without the server picking the person? Everything must really pass: fake GPS, signal, speed, steps, cover, ends and turns.
+ * A phone without a step sensor cannot prove it. Wi-Fi only supports.
+ */
+export const provesWalk = (check) => !!check?.ok && ['mock', 'signal', 'speed', 'steps', 'cover', 'ends'].every((id) => check.checks.some((c) => c.id === id && c.state === 'pass'));
+
 /** Adds or replaces one person's check. A check by the maker is ignored. */
 export function addCheck(trail, check) {
   if (!counts(trail, check) || trail.demo) return trail;
