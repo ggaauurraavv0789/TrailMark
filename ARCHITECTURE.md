@@ -30,6 +30,7 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | App language | `src/lib/i18n.js`, `src/lib/hindi.js` | Built |
 | Side menu | `src/Menu.jsx` | Built |
 | Second-person check | `src/lib/checks.js` | Built |
+| Walks sent to the server as a check, and waiting offline | `src/lib/verify.js` | Built, not yet tried on a phone |
 | Society rules: reading a notice, chips, night rule | `src/lib/rules.js`, `src/Rules.jsx` | Built, not yet tried on a real notice board |
 | Impact check-in: crash logic and message text | `src/lib/crashGuard.js` | Built, tried only with pretend rides |
 | Pretend rides, bumps and falls for it | `src/lib/crashSim.js` | Built |
@@ -253,6 +254,7 @@ Supabase: Postgres with row-level security, Google sign-in, file storage and edg
 | `checked_paths` | Server only. Every path that passed a check, kept even after its trail is deleted |
 | storage `trail-media` | Read by whoever can read the trail. The owner adds, replaces or removes files only while the trail is new |
 | `check_assignments` | The chosen checker sees their own. Only server functions create or close them |
+| `verifications` | Nobody reads it. Who checked whose trail and when, for the weekly and daily limits |
 | `points_ledger`, view `my_points` | Each person reads their own. Only server functions write |
 | `reports`, `report_answers` | Riders read. Only server functions write them, after checking the person's GPS |
 | `gates` | The owner sees place and gate, never the secret |
@@ -264,12 +266,15 @@ SQL functions only the server may run: `pick_checker` (never the owner, prefers 
 |---|---|
 | `assign-checker` | Owner asks for a check; the server picks someone and never says who. A path that nearly matches one shared earlier, or one that ever passed a check (`samePath` in `geo.js`), is checked without points |
 | `submit-check` | Only the chosen checker; reruns the same second-person check on the server, then `record_check` |
+| `verify-walk` | Any signed-in rider who is not the maker sends a walk of a New trail. The server reruns the same check, and fake GPS, signal, speed, steps, cover and ends must all pass (`provesWalk` in `checks.js`), so a phone without a step counter cannot do it. Then `record_verification` marks the trail Checked and releases the points |
 | `gate-register`, `gate-verify` | Make a gate secret; check the code typed when recording started (not from the maker's own gate, only within the recording) |
 | `report-add` | A report with the rider's last GPS readings, which must be recent, accurate, not from a fake GPS app and within 40 m of the path. The server works out the place from the distance along the path. 20 a day |
 | `report-answer` | Someone else says still there or gone. Their last readings must be within 25 m of the place in the last 2 minutes (`nearby.js`) |
 | `clip-check` | Only for the maker and the picked checkers. Sends the tower clip to an AI model through an outside service. Which model and service, and what they may keep, is in `docs/server-setup.md`. Waits at most 20 seconds; a failed call is "not sure" and is not saved. Answers yes, no or not sure. Advice only, saved for the owner, 20 a day per person. The key is a server secret. |
 
 Shared code (`geo.js`, `limits.js`, `gatecode.js`, `privacy.js`, `checks.js`, `wifi.js`, `reportrules.js`, `nearby.js`) is copied into `supabase/functions/_shared/` by `npm run sync:server`; a test fails if the copies differ. Tests run every migration in order in PGlite (Postgres in memory) with fake users, and the functions with fake keys.
+
+**Limits on checks by any rider** (`verify_state` in the database): not the maker's account, not the phone the trail was made on (`maker_phone`, a scrambled mark that differs for every trail), the same two people once in 7 days in either direction, 3 a day for one person, and not while the server has picked a checker. Following a trail shows "This walk counts as a check" only when `can_verify` said yes and nothing in the walk so far rules it out. Without internet the walk waits on the phone (`src/lib/verify.js`) for up to 7 days. Two people with two accounts and two phones can still help each other once a week.
 
 Known limits: the server trusts the phone's raw GPS, so a determined cheat with a fake GPS app that hides itself is not stopped. The anon key is public by design; the access rules are what protect the data.
 

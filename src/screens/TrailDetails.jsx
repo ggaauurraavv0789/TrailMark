@@ -90,7 +90,7 @@ export default function TrailDetails({ id, go, back }) {
         <dt>{T('From')}</dt><dd>{t.gate}</dd>
         <dt>{T('To')}</dt><dd>{t.tower}</dd>
         <dt>{T('Path')}</dt><dd>{metresText(trailLength(t))}, {Tn((t.stops || []).length, '{n} stop photo', '{n} stop photos')}{(t.inside || []).length ? `, ${T('{n} inside', { n: t.inside.length })}` : ''}</dd>
-        <dt>{T('State')}</dt><dd>{t.demo ? T('Demo trail, made up for showing the app') : isChecked(t) ? Tn(Math.max(1, (t.checks || []).filter((c) => c.ok && counts(t, c)).length), 'Checked by a second person', 'Checked by {n} other people') : T('New: not yet checked by a second person')}</dd>
+        <dt>{T('State')}</dt><dd>{t.demo ? T('Demo trail, made up for showing the app') : isChecked(t) ? Tn(Math.max(1, (t.checks || []).filter((c) => c.ok && counts(t, c)).length), 'Checked by a second person', 'Checked by {n} other people') : T('New: not yet checked by a second person')}{t.serverCheck?.pending && <><br /><span className="muted small">{T('Checked on this phone, will confirm when online')}</span></>}</dd>
         {(fb.easy + fb['wrong-gate'] + fb.closed > 0) && <><dt>{T('Riders said')}</dt><dd>{[['easy', 'Easy'], ['wrong-gate', 'Wrong gate'], ['closed', 'Path closed']].filter(([k]) => fb[k]).map(([k, w]) => `${T(w)} (${fb[k]})`).join(', ')}</dd></>}
         {t.lastDurationSec != null && <><dt>{T('Your last walk')}</dt><dd>{t.lastDurationDone ? T('{time} from gate to tower', { time: clock(t.lastDurationSec) }) : T('{time}, stopped before the tower', { time: clock(t.lastDurationSec) })}</dd></>}
         <dt>{T('Made')}</dt><dd>{dateText(t.createdAt)}{t.makerName ? `, ${t.makerName}` : ''}</dd>

@@ -4,8 +4,9 @@ import { getTrail, getMedia, saveTrail, listTrails, me as myId, account } from '
 import { CHOICES, makeReport, answer, ahead, label, status } from '../lib/reports.js';
 import { LIMITS } from '../lib/limits.js';
 import { findRoute } from '../lib/route.js';
-import { serverReady, submitCheck, reportsOnline, sendReport, sendAnswer, pullReports } from '../lib/server.js';
-import { secondPersonCheck, addCheck } from '../lib/checks.js';
+import { serverReady, submitCheck, canVerify, reportsOnline, sendReport, sendAnswer, pullReports } from '../lib/server.js';
+import { secondPersonCheck, addCheck, provesWalk } from '../lib/checks.js';
+import { sendWalk, stillCounts } from '../lib/verify.js';
 import { defaultSource, openMaps, scanWifi } from '../lib/walk.js';
 import { scramble } from '../lib/wifi.js';
 import { get, set } from '../lib/db.js';
@@ -28,7 +29,7 @@ import { GpsChip } from '../GpsChip.jsx';
 import { ClipPlayer } from '../Clip.jsx';
 import { T, Tmade, getLang } from '../lib/i18n.js';
 import { instruction, rideInstruction } from '../lib/instruction.js';
-import { IconClose, IconTarget, IconWarn, IconVoice, IconMute, IconUp } from '../brand/Icons.jsx';
+import { IconClose, IconTarget, IconWarn, IconVoice, IconMute, IconUp, IconTick } from '../brand/Icons.jsx';
 
 /** Follow a trail on the map (or the offline one) from the gate to the tower. From further away it first guides the ride to the gate. */
 export default function Follow({ id, back, arrived, other, rideFirst }) {
@@ -46,11 +47,12 @@ export default function Follow({ id, back, arrived, other, rideFirst }) {
   const [free, setFree] = useState(false);       // the map was dragged away
   const recentre = useRef(null);
   const [reporting, setReporting] = useState(false);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(''), [ending, setEnding] = useState(false);
   const [skip, setSkip] = useState([]);           // reports this rider will not be asked about again
   const flash = (msg) => { setNote(msg); setTimeout(() => setNote(''), 5000); };
   const [who, setWho] = useState(null);
   const [online, setOnline] = useState(false);     // signed in and the trail is on the server: reports go there
+  const [mayCheck, setMayCheck] = useState(false); // the server says a good walk by this person checks this trail
   const [detour, setDetour] = useState(null);     // null, a route from findRoute(), or 'none'
   const [ride, setRide] = useState(null);         // riding to the gate: the latest Ride result
   const riding = useRef(null), gait = useRef(new Gait()), pace = useRef(null), steps0 = useRef(0);   // the Ride; steps before the trail started
@@ -73,6 +75,11 @@ export default function Follow({ id, back, arrived, other, rideFirst }) {
   useEffect(() => { getTrail(id).then((x) => { setTrail(x); if (x) { guide.current = new Guide(x.line); setSource(x.demo ? 'demo' : defaultSource); } }); }, [id]);
   // Other riders' reports from the server, when signed in. Without internet the saved ones are used.
   useEffect(() => { if (!trail?.id) return; reportsOnline(trail).then((on) => { setOnline(on); if (on) pullReports(trail).then(setTrail).catch(() => {}); }).catch(() => {}); }, [trail?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!trail?.id || trail.demo) return undefined;
+    let gone = false; const ask = () => canVerify(trail).then((y) => { if (!gone) setMayCheck(y); }).catch(() => {});
+    ask(); window.addEventListener('online', ask); return () => { gone = true; window.removeEventListener('online', ask); };
+  }, [trail?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = useLive(source, (f) => {
     if (riding.current) {
       // Riders take no steps, so steps are never used here. Nothing from the ride is kept: only the walked trail can count.
@@ -181,15 +188,22 @@ export default function Follow({ id, back, arrived, other, rideFirst }) {
 
   /** At the end: a walk by someone other than the maker is the second-person check. */
   async function finish() {
+    if (ending) return; setEnding(true);
+    try { await settle(); } catch (e) { setEnding(false); flash(Tmade(e.message)); }
+  }
+  async function settle() {
     const [g0, t0] = await Promise.all([wifiGate.current || [], scanWifi(source)]);
     const wifi = { gate: await scramble(g0, trail.id), tower: await scramble(t0, trail.id) };
-    const r = secondPersonCheck(trail, await myId(), raw.current, walked(), Date.now(), { pretend: source === 'demo', wifi, account: await account() });
+    const by = await myId(), acct = await account();
+    const r = secondPersonCheck(trail, by, raw.current, walked(), Date.now(), { pretend: source === 'demo', wifi, account: acct });
     let next = r.counted && !detour?.points ? addCheck(trail, r.check) : trail;
     // A check the server gave you: the server reruns it and settles the points.
     if (serverReady && trail.checkAssignment && source !== 'demo' && !detour?.points) {
       try { const s = await submitCheck(trail.checkAssignment, raw.current, walked(), wifi); next = { ...next, serverCheck: { ok: s.ok, cover: s.cover, at: Date.now() }, checkAssignment: null }; }
       catch (e) { next = { ...next, serverCheck: { error: e.message, at: Date.now() } }; }
     }
+    // Anyone else who is signed in can check a new trail: the server reruns the checks and its own limits.
+    else if (serverReady && acct && r.counted && !detour?.points && trail.serverStatus !== 'checked' && provesWalk(r.check)) next = await sendWalk(next, by, { raw: raw.current, steps: walked(), wifi });
     if (next !== trail) await saveTrail(next);
     arrived(trail.id, { pretend: source === 'demo', fixes: raw.current.slice(-LIMITS.nearKeep) });
   }
@@ -262,6 +276,7 @@ export default function Follow({ id, back, arrived, other, rideFirst }) {
     </main>
   );
 
+  const counting = (mayCheck || (serverReady && !!trail.checkAssignment)) && !sample && !isRide && !farOff && !detour && !!g?.joined && !lost && stillCounts(trail, raw.current, walked(), { arrived: !!g.arrived });
   const warning = soon[0], VOICE = { en: 'English', hi: 'हिंदी', off: T('Voice off') };
   const nextVoice = () => pickLang({ en: 'hi', hi: 'off', off: 'en' }[lang]);
   return (
@@ -279,6 +294,7 @@ export default function Follow({ id, back, arrived, other, rideFirst }) {
           <GpsChip live={live} />
           {timer.current.from && <TimeBadge secs={Math.max(0, Math.round(((timer.current.to || Date.now()) - timer.current.from) / 1000))} />}
           {source === 'demo' && <span className="badge">{T('SIMULATED')}</span>}
+          {counting && <span className="tag tag-ok nav-tag"><IconTick />{T('This walk counts as a check')}</span>}
           {setNight && !isRide && !farOff && <DayNight night={night} setNight={setNight} />}
           {!sample && (isRide || farOff) && <button className="nav-pill nav-small" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>{T('Open in Google Maps')}</button>}
           {!sample && isRide && ride.gateFar <= LIMITS.rideOffer && <button className="nav-pill nav-small" onClick={() => walkNow(false)}>{T('Walk from here')}</button>}
@@ -319,7 +335,7 @@ export default function Follow({ id, back, arrived, other, rideFirst }) {
         ) : null}
         {farOff && !isRide && g && <button className="big gold" onClick={startRide}>{T('Ride to the gate')}</button>}
         {!sample && !isRide && !farOff && notStarted && toGate > 40 && <button className="big" onClick={() => openMaps(trail.line[0].lat, trail.line[0].lng)}>{T('Ride to the gate with Google Maps')}</button>}
-        {g?.arrived && <button className="big go" onClick={finish}>{T("I'm at the entrance")}</button>}
+        {g?.arrived && <button className="big go" disabled={ending} onClick={finish}>{ending ? T('Checking the walk…') : T("I'm at the entrance")}</button>}
       </div>
 
       {reporting && <Sheet title={T('Report a problem here')} onClose={() => setReporting(false)}>

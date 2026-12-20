@@ -673,7 +673,7 @@ export const HI = {
   'Gate rules, spoken aloud': 'गेट के नियम, बोलकर',
   'Hear the lift and night rules before you park. Scan a notice board in one tap to add them.': 'गाड़ी खड़ी करने से पहले लिफ़्ट और रात के नियम सुनें। नियम जोड़ने के लिए एक टैप में नोटिस बोर्ड स्कैन करें।',
   'Recorded once, checked by another rider': 'एक बार रिकॉर्ड, दूसरे राइडर से जाँच',
-  'When someone else walks the same trail, it is marked Checked. If you are signed in, your points unlock when the server confirms it.': 'जब कोई और उसी रास्ते पर चलता है, तो उस पर "जाँचा हुआ" लिखा जाता है। साइन इन होने पर, सर्वर के पक्का करते ही आपके पॉइंट खुल जाते हैं।',
+  'Follow a new trail someone else made. If the whole walk passes, the server marks it Checked and the points unlock. Sign in first. Your own trails never count.': 'किसी और के बनाए नए रास्ते पर चलें। पूरी वॉक पास होने पर सर्वर उसे "जाँचा हुआ" लिखता है और पॉइंट खुल जाते हैं। पहले साइन इन करें। अपने बनाए रास्ते कभी नहीं गिने जाते।',
   'Optional ride safety': 'सफ़र की सुरक्षा, चाहें तो',
   'Turn on the impact check-in from the menu. After a hard hit it asks if you are fine, then opens a help card with big buttons. It does not replace 112.': 'मेनू से टक्कर वाली जाँच चालू करें। ज़ोर का झटका लगने पर यह पूछती है कि आप ठीक हैं या नहीं, फिर बड़े बटनों वाला मदद कार्ड खोलती है। यह 112 की जगह नहीं लेती।',
   'TEST: nothing is opened': 'टेस्ट: कुछ नहीं खुलता',
@@ -701,6 +701,19 @@ export const HI = {
   'Buttons to call family and 112': 'परिवार और 112 को कॉल के बटन',
   'Live test (the buttons work)': 'असली टेस्ट (बटन चलेंगे)',
   'After a possible crash, Impact check-in opens a help card with buttons to alert or call people. It never sends or calls by itself. It does not replace 112.': 'शायद टक्कर होने पर टक्कर जाँच मदद कार्ड खोलती है, जिसमें लोगों को बताने या कॉल करने के बटन हैं। यह ख़ुद कभी SMS या कॉल नहीं करती। यह 112 की जगह नहीं लेती।',
+  'This walk counts as a check': 'यह वॉक जाँच में गिनी जाएगी',
+  'Checking the walk…': 'वॉक जाँची जा रही है…',
+  'Checked on this phone, will confirm when online': 'इस फ़ोन पर जाँचा गया, इंटरनेट आने पर पक्का होगा',
+  'The server did not count this walk: {why}.': 'सर्वर ने यह वॉक नहीं गिनी: {why}।',
+  'The server checked your walk: passed. This path is a near-copy of another one, so it earns no points.': 'सर्वर ने आपकी वॉक जाँची: पास। यह रास्ता किसी और रास्ते जैसा ही है, इसलिए पॉइंट नहीं मिलेंगे।',
+  'This trail is not on the server': 'यह रास्ता सर्वर पर नहीं है',
+  'This trail was made on the same phone': 'यह रास्ता इसी फ़ोन पर बना था',
+  'The maker must ask for a check again in the newest app': 'बनाने वाले को नए ऐप में फिर से जाँच माँगनी होगी',
+  'This trail is already checked': 'यह रास्ता पहले ही जाँचा जा चुका है',
+  'The server already picked someone to check this trail': 'सर्वर ने इस रास्ते की जाँच के लिए किसी को पहले ही चुन लिया है',
+  'You two can check each other only once in 7 days': 'आप दोनों 7 दिन में एक ही बार एक-दूसरे की जाँच कर सकते हैं',
+  'You can check at most 3 trails a day': 'आप एक दिन में ज़्यादा से ज़्यादा 3 रास्ते जाँच सकते हैं',
+  'This walk is too old to count': 'यह वॉक गिनने के लिए बहुत पुरानी है',
 };
 
 /** Messages that arrive with the numbers already in them. Tmade() finds them by their shape. */

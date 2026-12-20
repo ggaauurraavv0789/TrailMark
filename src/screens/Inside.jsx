@@ -95,6 +95,9 @@ export default function Inside({ id, back, done, pretend = false, fixes = [] }) 
 function CheckNote({ t, who, acct }) {
   if (!who || t.demo) return null;
   if (isOwn(t, who, acct)) return <p className="sign-result"><b>{T("Your own walk, doesn't count as a check")}</b><br />{T('Share the trail with another rider, so they can check it.')}</p>;
+  if (t.serverCheck?.pending) return <p className="sign-result sign-right">{T('Checked on this phone, will confirm when online')}</p>;
+  if (t.serverCheck?.refused) return <p className="sign-result sign-unsure">{T('The server did not count this walk: {why}.', { why: Tmade(t.serverCheck.refused) })}</p>;
+  if (t.serverCheck?.ok && t.serverCheck.points === false) return <p className="sign-result sign-right">{T('The server checked your walk: passed. This path is a near-copy of another one, so it earns no points.')}</p>;
   if (t.serverCheck) return t.serverCheck.error
     ? <p className="sign-result sign-unsure">{T('Your walk could not be sent to the server: {why}. Try again with internet.', { why: Tmade(t.serverCheck.error) })}</p>
     : <p className={`sign-result ${t.serverCheck.ok ? 'sign-right' : 'sign-unsure'}`}>{t.serverCheck.ok ? T('The server checked your walk: passed. Points are released.') : T('The server checked your walk: it did not match the trail.')}</p>;
