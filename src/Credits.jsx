@@ -6,7 +6,7 @@ const A = ({ to, children }) => <a href={to} target="_blank" rel="noreferrer">{c
 export function MapCredits() {
   return <>
     {T('Street map')}: <A to="https://openfreemap.org">OpenFreeMap</A>, <A to="https://www.openmaptiles.org/">© OpenMapTiles</A>, <A to="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</A>.{' '}
-    {T('Place search')}: <A to="https://photon.komoot.io">Photon</A>. {T('Walking and road routes')}: <A to="https://routing.openstreetmap.de/about.html">FOSSGIS</A>.{' '}
+    {T('Place search')}: <A to="https://photon.komoot.io">Photon</A>, <A to="https://nominatim.org">Nominatim</A>. {T('Walking and road routes')}: <A to="https://routing.openstreetmap.de/about.html">FOSSGIS</A>.{' '}
     <A to="https://www.openstreetmap.org/fixthemap">{T('Fix the map')}</A>
   </>;
 }

@@ -196,7 +196,7 @@ Nothing is asked at first launch. Each one is asked when its feature is first us
 
 ## Search (`search.js`)
 
-Saved trails are matched on the phone by society, gate, tower and stop notes. Places come from `photon.komoot.io`: 300 ms after the last letter, from 3 letters, the older request is stopped, answers are kept while the page is open, and it gives up after 6 seconds. Only the typed words and a position rounded to 2 decimals (about 1 km) are sent. A saved trail is offered for a place when it ends within 150 m of it, checked trails first. These numbers are starting guesses and live in `SEARCH`. GPS runs only until the first position. The last 8 picks stay on the phone.
+Saved trails are matched on the phone by society, gate, tower and stop notes. Only places in India are asked for and shown, best name match first and then the nearest. Enter also asks Nominatim, at most once a second and once for the same words. Places saved under a name (`savedPlaces`) stay on the phone and are found without internet; `PickMap.jsx` picks one by hand. Places come from `photon.komoot.io`: 300 ms after the last letter, from 3 letters, the older request is stopped, answers are kept while the page is open, and it gives up after 6 seconds. Only the typed words and a position rounded to 2 decimals (about 1 km) are sent. A saved trail is offered for a place when it ends within 150 m of it, checked trails first. These numbers are starting guesses and live in `SEARCH`. GPS runs only until the first position. The last 8 picks stay on the phone.
 
 ## Ride mode (`ride.js`)
 

@@ -36,7 +36,7 @@ This is a prototype. The map, voice, arrival and second-person check worked on o
 
 - Trails end at the tower. Never put a customer's name, phone number or flat number in one.
 - Your walks stay on your phone. A trail leaves it only when you share or upload it.
-- When you ride to the gate, or leave the path with internet on, your position is sent to a free route service (FOSSGIS) to find the way. What you type in the search goes to Photon, a free OpenStreetMap search service, with your area rounded to about 1 km. The street map loads from OpenFreeMap, which sees roughly which area you are viewing.
+- When you ride to the gate, or leave the path with internet on, your position is sent to a free route service (FOSSGIS) to find the way. What you type in the search goes to Photon, a free OpenStreetMap search service, and also to Nominatim when you press Enter, with your area rounded to about 1 km. The street map loads from OpenFreeMap, which sees roughly which area you are viewing.
 - The app asks for location, step counting and camera only when you first use a feature that needs them.
 
 ## Run it

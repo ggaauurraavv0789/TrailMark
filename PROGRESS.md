@@ -105,3 +105,4 @@ Prototype round ends 20 December 2026.
 | 20 Dec | Help card first after a possible crash, with one button for each number. Nothing opens by itself |
 | 20 Dec | Any other signed-in rider can check a New trail, with limits against farming points. Live server test with 6 temporary users: 19 of 19. Walks without internet wait on the phone. Not tried on phones |
 | 20 Dec | A label for who recorded a trail (rider, store, gate guard), and "Guard-verified gate" when the server confirmed the guard's code. Browser only |
+| 20 Dec | Full splash on every start, light by default on every phone, search only in India with nearby places first, saved places and picking a place on the map. Browser only |

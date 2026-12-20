@@ -40,7 +40,7 @@ export default function Menu({ onClose, onSample, onTour, go }) {
           <p>{T('This is a student prototype. Follow signs and the guard over the app.')}</p>
           <p>{T('When you ride to the gate, or leave the path with internet on, your position is sent to a free route service (FOSSGIS) to find the way.')}</p>
           <p>{T('After a possible crash, Impact check-in opens a help card with buttons to alert or call people. It never sends or calls by itself. It does not replace 112.')}</p>
-          <p>{T('What you type in the search goes to a free OpenStreetMap search service (Photon), with your rough area so near places come first. Your trail names are only searched on this phone.')}</p>
+          <p>{T('What you type in the search goes to a free OpenStreetMap search service (Photon, and Nominatim when you press Enter), with your rough area so near places come first. Your trail names are only searched on this phone.')}</p>
           <p className="muted small"><b>{T('Map data credits')}.</b> <MapCredits /></p>
           <p className="muted small">Team Cyprus · iQOO Builders Cup 2026</p>
         </div>}
