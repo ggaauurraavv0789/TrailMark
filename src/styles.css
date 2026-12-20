@@ -149,6 +149,7 @@ pre { white-space:pre-wrap; font-size:.85rem; background:var(--card); border:1.5
 .field input, .field textarea, .field select { color:var(--ink); background:var(--card); border:1.5px solid var(--line-2); border-radius:var(--r-sm); min-height:54px; padding:10px 14px; font-weight:500; }
 input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
 .field input:focus, .field textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px var(--glow); outline:none; }
+.field select { appearance:none; padding-right:44px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23809488' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; background-size:20px; }
 .field .err { font-size:.9rem; }
 .check-row { display:flex; align-items:center; gap:12px; min-height:52px; font-weight:550; }
 .check-row input { width:24px; height:24px; accent-color:var(--brand); }
@@ -288,7 +289,7 @@ input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
 .nav-chips { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .nav-pill, .gps-chip { display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1.5px solid var(--line); background:var(--card); color:var(--ink); font-weight:650; box-shadow:var(--shadow); }
 .nav-pill { min-height:46px; padding:6px 16px 6px 12px; cursor:pointer; } .nav-pill .ico { width:19px; height:19px; }
-.nav-tag { display:inline-flex; align-items:center; gap:5px; padding:6px 12px; white-space:normal; } .nav-tag .ico { width:16px; height:16px; flex:none; }
+.nav-tag { background:linear-gradient(var(--ok-soft), var(--ok-soft)), var(--card); display:inline-flex; align-items:center; gap:5px; padding:6px 12px; white-space:normal; } .nav-tag .ico { width:16px; height:16px; flex:none; }
 .nav-small { min-height:44px; padding:5px 14px; font-size:.88rem; }
 .gps-chip { font-size:.82rem; padding:5px 11px; font-variant-numeric:tabular-nums; }
 .gps-chip i { width:9px; height:9px; border-radius:50%; background:var(--muted); } .gps-ready i { background:#1E9E5A; } .gps-wait i { background:#E39A00; } .gps-weak i { background:#D92D20; }
