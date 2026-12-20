@@ -71,11 +71,11 @@ test('Indian mobile numbers', () => {
 
 test('the SMS in English and Hindi', () => {
   const all = { lat: 28.61291, lng: 77.22951, accuracy: 8.4, gpsAgeSec: 2, trailName: 'Gate 2, Green Park (240 m)', batteryPct: 43.4, profile: { name: 'Test Rider', blood: 'B+' }, time: new Date(2026, 11, 20, 14, 5) };
-  expect(buildEmergencyPayload(all)).toEqual({ mapsUrl: 'https://maps.google.com/?q=28.61291,77.22951', text: 'Test Rider: possible crash. Please call now.\nhttps://maps.google.com/?q=28.61291,77.22951\n±8 m, time 14:05, battery 43%\nNear: Gate 2, Green Park (240 m)\nBlood group: B+\nSent automatically by the TRAILMARK app' });
+  expect(buildEmergencyPayload(all)).toEqual({ mapsUrl: 'https://maps.google.com/?q=28.61291,77.22951', text: 'Test Rider: possible crash. Please call now.\nhttps://maps.google.com/?q=28.61291,77.22951\n±8 m, time 14:05, battery 43%\nNear: Gate 2, Green Park (240 m)\nBlood group: B+\nPrepared by the TRAILMARK app' });
   const hi = buildEmergencyPayload({ ...all, lang: 'hi' }).text;
   for (const x of ['Test Rider', 'possible crash', 'https://maps.google.com/?q=28.61291,77.22951', '±8 m', '14:05', '43%', 'Gate 2, Green Park', 'B+', 'ब्लड ग्रुप']) expect(hi).toContain(x);
   expect(buildEmergencyPayload({ ...all, gpsAgeSec: 200 }).text).toContain('position 3 min old'); expect(buildEmergencyPayload({ ...all, gpsAgeSec: 40, lang: 'hi' }).text).toContain('40 सेकंड पुरानी जगह');
-  const bare = buildEmergencyPayload({ profile: { name: 'Test Rider' }, time: all.time }); expect(bare.mapsUrl).toBe(null); expect(bare.text).toBe('Test Rider: possible crash. Please call now.\nLocation not known\ntime 14:05\nSent automatically by the TRAILMARK app');
+  const bare = buildEmergencyPayload({ profile: { name: 'Test Rider' }, time: all.time }); expect(bare.mapsUrl).toBe(null); expect(bare.text).toBe('Test Rider: possible crash. Please call now.\nLocation not known\ntime 14:05\nPrepared by the TRAILMARK app');
   expect(buildEmergencyPayload({ ...all, test: true }).text).toMatch(/^TEST, not real\. /); expect(buildEmergencyPayload({ ...all, test: true, lang: 'hi' }).text).toMatch(/^टेस्ट, असली नहीं/);
   for (const t of [hi, bare.text]) expect(t).not.toMatch(/undefined|null|NaN/);
 });
