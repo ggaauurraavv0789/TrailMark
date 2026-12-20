@@ -3,7 +3,7 @@ import { Track, metres } from './geo.js';
 import { LIMITS } from './limits.js';
 
 /** The light part, saved every few seconds. Photos and clips are saved apart (see saveDraft in trails.js). */
-export const draftOf = (rec, { step, names, gateProof, steps }) => ({ id: rec.id, step, names, gateProof, steps, startedAt: rec.startedAt, lastAt: rec.lastAt, gapMs: rec.gapMs, raw: rec.raw, wifi: rec.wifi });
+export const draftOf = (rec, { step, names, sourceTag, gateProof, steps }) => ({ id: rec.id, step, names, sourceTag, gateProof, steps, startedAt: rec.startedAt, lastAt: rec.lastAt, gapMs: rec.gapMs, raw: rec.raw, wifi: rec.wifi });
 
 /** Rebuilds the recording from a draft. The path is worked out again from the raw readings, so it is the same path. */
 export function recFrom(d, now = Date.now()) {

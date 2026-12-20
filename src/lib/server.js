@@ -145,13 +145,13 @@ export async function verifyWalk(trailId, { raw, steps, wifi }, wait = 20000) {
 /** Asks the server again for a second person, when nobody was free or the last check failed or ran out of time. */
 export const askChecker = (trailId) => call('assign-checker', { trail_id: trailId });
 
-/** How the check of a trail you uploaded stands: 'new' (nobody has it), 'checking' or 'checked'. Null when it is not yours or not there. */
+/** How the check of a trail you uploaded stands: { status: 'new' (nobody has it), 'checking' or 'checked', gateOk: the guard's code was right }. Null when it is not yours or not there. */
 export async function trailStatus(trailId) {
   const c = await sb(), u = await user(); if (!u) return null;
-  const t = must(await c.from('trails').select('owner, status, check_assignments(state, expires_at)').eq('id', trailId).eq('owner', u.id).maybeSingle());
+  const t = must(await c.from('trails').select('owner, status, gate_code_ok, check_assignments(state, expires_at)').eq('id', trailId).eq('owner', u.id).maybeSingle());
   if (!t) return null;
   const late = (t.check_assignments || []).some((a) => a.state === 'open' && new Date(a.expires_at) < new Date());
-  return t.status === 'checking' && late ? 'new' : t.status;
+  return { status: t.status === 'checking' && late ? 'new' : t.status, gateOk: t.gate_code_ok === true };
 }
 
 /** Trails you uploaded, newest first, without their paths. */
@@ -179,7 +179,7 @@ export async function downloadTrail(row, assignmentId = null) {
   const c = await sb(), u = await user();
   for (const s of row.stops || []) if (s.photo) await getOrFetch(c, row.id, s.photo, false);
   for (const x of row.inside || []) if (x.media) await getOrFetch(c, row.id, x.media, x.kind === 'clip');
-  const t = { id: row.id, place: row.place, gate: row.gate, tower: row.tower, line: row.line, stops: row.stops, inside: row.inside, rules: cleanRules(row.rules),
+  const t = { id: row.id, place: row.place, gate: row.gate, tower: row.tower, line: row.line, stops: row.stops, inside: row.inside, rules: cleanRules(row.rules), sourceTag: row.source_tag ?? undefined, gateOk: row.gate_code_ok === true,
     createdBy: row.owner === u?.id ? await me() : row.owner, makerAccount: row.owner, ...(row.owner === u?.id && { onServer: true, serverStatus: row.status }), createdAt: Date.parse(row.created_at) || Date.now(), checks: [], wifi: row.proof?.wifi ?? null, fromServer: true, checkAssignment: assignmentId };
   return saveTrail(t);
 }

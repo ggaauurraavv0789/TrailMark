@@ -118,10 +118,11 @@ test('the clip check is a server call; the app never holds the AI key', async ()
 });
 
 test('how a check stands: waiting, done, or free to ask again', async () => {
-  const late = new Date(Date.now() - 1000).toISOString(), soon = new Date(Date.now() + 1e6).toISOString(), at = async (status, a = []) => { onServer = { owner: 'u1', status, check_assignments: a }; return server.trailStatus('trail-c001'); };
+  const late = new Date(Date.now() - 1000).toISOString(), soon = new Date(Date.now() + 1e6).toISOString(), at = async (status, a = []) => { onServer = { owner: 'u1', status, check_assignments: a }; return (await server.trailStatus('trail-c001')).status; };
   expect(await at('new')).toBe('new'); expect(await at('checked')).toBe('checked');
   expect(await at('checking', [{ state: 'open', expires_at: soon }])).toBe('checking');
   expect(await at('checking', [{ state: 'open', expires_at: late }])).toBe('new');      // ran out of time
+  onServer = { owner: 'u1', status: 'new', gate_code_ok: true }; expect((await server.trailStatus('trail-c001')).gateOk).toBe(true);
   onServer = null; expect(await server.trailStatus('trail-c001')).toBe(null);
   await server.askChecker('trail-c001'); expect(calls.at(-1)).toEqual(['invoke', 'assign-checker', { trail_id: 'trail-c001' }]);
 });

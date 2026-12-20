@@ -159,6 +159,8 @@ While recording, `Record.jsx` saves a draft every 10 seconds, at every stop phot
 
 Each phone has a random id (`me()`), stored on the phone. `createdBy` on a trail is the maker's id. After following, `secondPersonCheck()` runs `confirms()` on the walk from the gate onwards. It never counts for the maker, the demo trail, or demo GPS. `isOwn()` finds the maker by phone id or by signed-in account (`makerAccount` on the trail, a random server id that also travels in a shared file), so a second phone does not help. A trail is Checked when someone other than the maker passed. Without sign-in a local check can still be fooled with a second phone or by reinstalling the app. Checks by the server go by account.
 
+`sourceTag` (rider, store-seeded, guard-pinned) is chosen by the person recording and is only a label; checks and points never read it. "Guard-verified gate" comes only from the server, when the code from a gate someone else registered was right, and is never taken from a shared file.
+
 A shared file (`trailmark-trail`, version 1) holds the trail, its photos and clip as data URLs, checks and reports. The maker's raw GPS stays on the phone. Opening a file for a trail already on the phone joins checks and reports by person.
 
 ## Reports

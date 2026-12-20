@@ -3,6 +3,7 @@ import { getTrail, getMedia, saveTrail, mediaIds, putMedia, withMaker } from './
 import { mergeChecks } from './checks.js';
 import { mergeReports } from './reports.js';
 import { mergeFeedback } from './feedback.js';
+import { SOURCES } from './format.js';
 import { cleanRules } from './rules.js';
 
 export const FORMAT = 'trailmark-trail';
@@ -24,7 +25,7 @@ export async function exportTrail(id) {
   const t = await withMaker(await getTrail(id)); if (!t) throw new Error('Trail not found');
   const media = {};
   for (const m of mediaIds(t)) media[m] = await toDataUrl(await getMedia(m));
-  const { proof, lastDurationSec, lastDurationDone, ...rest } = t;   // how long this rider took is theirs
+  const { proof, lastDurationSec, lastDurationDone, gateOk, serverCheck, ...rest } = t;   // how long this rider took is theirs; only the server can say the gate was verified
   return { format: FORMAT, version: 1, trail: { ...rest, proof: proof ? { steps: proof.steps, secs: proof.secs, checks: proof.checks } : undefined }, media };
 }
 
@@ -37,7 +38,8 @@ export async function importTrail(bundle) {
     await putMedia(id, clips.has(id) ? fromDataUrl(data) : data);
   }
   const old = await getTrail(bundle.trail.id);
-  const { lastDurationSec, lastDurationDone, ...sent } = bundle.trail;
+  const { lastDurationSec, lastDurationDone, gateOk, serverCheck, ...sent } = bundle.trail;
+  if (!SOURCES.includes(sent.sourceTag)) delete sent.sourceTag;
   const t = { ...(old || {}), ...sent, rules: cleanRules(sent.rules) ?? old?.rules ?? null, proof: old?.proof || bundle.trail.proof, checks: mergeChecks(old?.checks, bundle.trail.checks), reports: mergeReports(old?.reports, bundle.trail.reports), feedback: mergeFeedback(old?.feedback, bundle.trail.feedback) };
   return saveTrail(t);
 }

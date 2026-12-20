@@ -104,3 +104,4 @@ Prototype round ends 20 December 2026.
 | 20 Dec | Play Protect blocked the install on real phones, so the SMS and call permissions are gone. After a possible crash the app now prepares the SMS and the call, and a person presses send and call. Not tried on a phone yet |
 | 20 Dec | Help card first after a possible crash, with one button for each number. Nothing opens by itself |
 | 20 Dec | Any other signed-in rider can check a New trail, with limits against farming points. Live server test with 6 temporary users: 19 of 19. Walks without internet wait on the phone. Not tried on phones |
+| 20 Dec | A label for who recorded a trail (rider, store, gate guard), and "Guard-verified gate" when the server confirmed the guard's code. Browser only |

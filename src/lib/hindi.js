@@ -140,7 +140,7 @@ export const HI = {
   'This file could not be read. Is it a TRAILMARK trail?': 'यह फ़ाइल पढ़ी नहीं जा सकी। क्या यह TRAILMARK का रास्ता है?',
 
   // The sample walk
-  'Sample route, campus prototype': 'नमूना रास्ता, कैंपस प्रोटोटाइप',
+  'Sample route (store-seeded example)': 'नमूना रास्ता (स्टोर के बनाए रास्ते का उदाहरण)',
   'Sample: the walk goes on, so you can see the path.': 'नमूना: वॉक आगे चलती है, ताकि आप रास्ता देख सकें।',
   'Enter by the small gate': 'छोटे गेट से अंदर जाएँ',
   'At the club house': 'क्लब हाउस पर',
@@ -714,6 +714,14 @@ export const HI = {
   'You two can check each other only once in 7 days': 'आप दोनों 7 दिन में एक ही बार एक-दूसरे की जाँच कर सकते हैं',
   'You can check at most 3 trails a day': 'आप एक दिन में ज़्यादा से ज़्यादा 3 रास्ते जाँच सकते हैं',
   'This walk is too old to count': 'यह वॉक गिनने के लिए बहुत पुरानी है',
+  'Recorded by a rider': 'राइडर ने रिकॉर्ड किया',
+  'Recorded by a store': 'स्टोर ने रिकॉर्ड किया',
+  'Recorded by a gate guard': 'गेट गार्ड ने रिकॉर्ड किया',
+  'Recording as': 'रिकॉर्ड करने वाला',
+  'A rider': 'राइडर',
+  'A store': 'स्टोर',
+  'A gate guard': 'गेट गार्ड',
+  'Guard-verified gate': 'गार्ड के कोड से पक्का किया गया गेट',
 };
 
 /** Messages that arrive with the numbers already in them. Tmade() finds them by their shape. */

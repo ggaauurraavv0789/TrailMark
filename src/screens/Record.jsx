@@ -24,6 +24,7 @@ import { NoticeScan, RuleEditor } from '../Rules.jsx';
 export default function Record({ back, done, draft = null }) {
   const [step, setStep] = useState(draft?.step ?? 'names');           // names, gate, walk, review
   const [names, setNames] = useState(draft?.names ?? { place: '', gate: '', tower: '' });
+  const [sourceTag, setSourceTag] = useState(draft?.sourceTag ?? 'rider');   // only a label
   const [stops, setStops] = useState(draft?.stops ?? []);              // { id, at, photo (data URL until saved), sign, note }
   const [camera, setCamera] = useState(false);       // false, 'stop', 'lift', 'clip' or 'notice'
   const [rules, setRules] = useState(draft?.rules ?? null);          // from the notice board: lib/rules.js
@@ -84,7 +85,7 @@ export default function Record({ back, done, draft = null }) {
   function arrive() { const r = rec.current; if (r) scanWifi(source).then(async (w) => { r.wifi.tower = await scramble(w, r.id); }); setStep('review'); }
 
   // The unfinished walk is kept on the phone: every few seconds, at every photo or change, and when the app goes to the back.
-  const latest = useRef(null); latest.current = { step, names, gateProof, stops, inside, rules };
+  const latest = useRef(null); latest.current = { step, names, sourceTag, gateProof, stops, inside, rules };
   const keep = (media) => { const r = rec.current, s = latest.current; if (r && (s.step === 'walk' || s.step === 'review')) saveDraft(draftOf(r, { ...s, steps: stepsNow() }), media && { stops: s.stops, inside: s.inside, rules: s.rules }).catch((e) => console.warn('draft not saved', e)); };
   const keepNow = useRef(keep); keepNow.current = keep;
   useEffect(() => { keepNow.current(true); }, [step, stops, inside, rules]);
@@ -105,7 +106,7 @@ export default function Record({ back, done, draft = null }) {
       const t = {
         id, place: names.place.trim(), gate: names.gate.trim(), tower: names.tower.trim(),
         line: simplify(r.track.points).map((p) => ({ lat: p.lat, lng: p.lng })), stops: saved, inside: indoor,
-        createdBy: by, createdAt: Date.now(), demo: false,
+        createdBy: by, createdAt: Date.now(), demo: false, sourceTag,
         proof: { gate: gateProof, startedAt: r.startedAt, endedAt: r.lastAt, steps: stepsNow(), secs: recSecs(r, r.lastAt), checks: realWalk(r.raw, stepsNow()), raw: r.raw },
         checks: [], rules,
         wifi: { gate: r.wifi.gate || [], tower: r.wifi.tower || [] },
@@ -138,6 +139,11 @@ export default function Record({ back, done, draft = null }) {
               {problems[k] && <span className="err">{Tmade(problems[k])}</span>}
             </label>
           ))}
+          <label className="field">{T('Recording as')}
+            <select value={sourceTag} onChange={(e) => setSourceTag(e.target.value)}>
+              <option value="rider">{T('A rider')}</option><option value="store-seeded">{T('A store')}</option><option value="guard-pinned">{T('A gate guard')}</option>
+            </select>
+          </label>
           <p className="muted small">{T('Never type a customer name, phone number or flat number. Trails end at the tower.')}</p>
           <button className="big go" disabled={!namesOk} onClick={() => setStep('gate')}>{T('Next: wait for GPS')}</button>
         </section>

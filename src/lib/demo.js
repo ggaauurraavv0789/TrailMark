@@ -2,7 +2,7 @@
 import { demoLine } from './sim.js';
 import { saveTrail, saveMedia, getTrail } from './trails.js';
 
-export const DEMO_ID = 'demo-trail', PLACE = 'Sample route, campus prototype';
+export const DEMO_ID = 'demo-trail', PLACE = 'Sample route (store-seeded example)';
 
 // Simple drawn pictures, clearly marked as demo, instead of real photos.
 const picture = (title, line) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
