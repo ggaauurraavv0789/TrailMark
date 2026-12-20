@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Same as the splash colour in src/styles.css -->
+    <!-- The light splash colour in src/styles.css. There is no dark version on purpose: the app opens light on every phone -->
     <color name="splash">#FFFFFF</color>
 </resources>

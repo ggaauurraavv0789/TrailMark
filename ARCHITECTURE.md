@@ -115,7 +115,7 @@ block  { id, place, pos, reason, by, at, confirmedBy: [], clearedAt }
 
 ## Screens
 
-On every start `Splash.jsx` plays the logo animation (4.3 seconds on the first launch, 1.5 seconds after that, 0.9 seconds with reduced motion, tap to skip) over the app. `App.jsx` holds one screen at a time: Home (a card with Record, the trail list, then tools: GPS test, Open a shared trail, Guard screen, Account; the side menu holds theme, language, a sample walk and About), GPS test, Record, Trail details, Follow (map), At the tower (`Inside.jsx`), 3D view, Guard (gate code) and Account (sign-in, points, checks for you). On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
+On every start `Splash.jsx` plays the logo animation (4.3 seconds, 0.9 seconds with reduced motion, tap to skip) over the app. `App.jsx` holds one screen at a time: Home (a card with Record, the trail list, then tools: GPS test, Open a shared trail, Guard screen, Account; the side menu holds theme, language, a sample walk and About), GPS test, Record, Trail details, Follow (map), At the tower (`Inside.jsx`), 3D view, Guard (gate code) and Account (sign-in, points, checks for you). On every screen except Home, the phone's Back button goes back inside the app (`useBack()`), and asks first during a walk or recording.
 
 `useLive(source, onFix)` starts GPS for a screen, handles permission (`Permission.jsx`) and stops when the screen closes.
 
@@ -175,7 +175,7 @@ The plugin asks for location when a screen that needs it is opened and the reaso
 
 `Motion` (`motion.js`) decides whether the person is walking, from steps when the phone counts them (`StepLog`) and otherwise from a real move of 10 m. `Guide` starts no warning while they stand.
 
-Before the page loads, Android shows a plain screen in the splash colour (`res/values/colors.xml`, `res/values-night/colors.xml`; keep them the same as `--splash` in `styles.css`). `nightMode` in the plugin tells Android 12 and newer which theme was chosen in the menu.
+Before the page loads, Android shows a plain light screen (`res/values/colors.xml`, the light `--splash` in `styles.css`). There is no dark version on purpose. `nightMode` in the plugin tells Android 12 and newer which theme was chosen in the menu.
 
 **You on the map.** `Rider.jsx` is a round marker that stays upright: a scooter in Ride mode, otherwise a person who stands, walks or runs (`Gait` in `motion.js`, from the same rule that decides standing still). The drawings are in `src/brand/Icons.jsx`, the movement is CSS only (`styles.css`), and React draws it again only when the state changes. A separate beam on the ground shows the direction. Off the path both turn amber. The offline map shows the same marker. With reduced motion the drawings stay still.
 
@@ -293,7 +293,7 @@ Known limits: the server trusts the phone's raw GPS, so a determined cheat with 
 
 ## Look
 
-Two themes in forest green and road gold, defined at the top of `src/styles.css`. The app follows the phone until someone picks one in the side menu; the choice is kept on the phone. `mapStyle('light' | 'dark')` colours the street map and `DRAW` in `theme.js` our own drawings (offline map, walks, 3D view). The path still to walk is gold in both. Text has a contrast of at least 4.5 to 1, large text and icons 3 to 1, measured on every screen in both themes. Logo (house, road and rider) and wordmark in `src/brand/Logo.jsx`, line icons in `src/brand/Icons.jsx`; the same logo is the app icon. Fonts: Montserrat for headings, Schibsted Grotesk for text. Large buttons (at least 52 px), readable in sunlight, usable with one hand.
+Two themes in forest green and road gold, defined at the top of `src/styles.css`. The app is light until someone turns on Dark in the side menu; the choice is kept on the phone. The phone's own dark mode is not used. `mapStyle('light' | 'dark')` colours the street map and `DRAW` in `theme.js` our own drawings (offline map, walks, 3D view). The path still to walk is gold in both. Text has a contrast of at least 4.5 to 1, large text and icons 3 to 1, measured on every screen in both themes. Logo (house, road and rider) and wordmark in `src/brand/Logo.jsx`, line icons in `src/brand/Icons.jsx`; the same logo is the app icon. Fonts: Montserrat for headings, Schibsted Grotesk for text. Large buttons (at least 52 px), readable in sunlight, usable with one hand.
 
 ## Language
 

@@ -1,24 +1,22 @@
-// Light or dark. Follows the phone until someone chooses in the side menu; the choice is remembered.
+// Light, unless someone turns on Dark in the side menu; the choice is remembered. The phone's own dark mode is not used.
 import { useEffect, useState } from 'react';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { nightMode } from './walk.js';
 
-const phone = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 const subs = new Set();
-let choice = null;                                           // 'light', 'dark', or null to follow the phone
+let choice = 'light';
 try { const s = localStorage.getItem('theme'); if (s === 'light' || s === 'dark') choice = s; } catch { /* no storage */ }
 
-export const getTheme = () => choice ?? (phone?.matches ? 'dark' : 'light');
+export const getTheme = () => choice;
 function apply() {
   const t = getTheme();
   if (typeof document !== 'undefined') { document.documentElement.dataset.theme = t; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#0B1F17' : '#F3F6F2'); }
   // The clock and icons at the top of the phone must stay readable.
   if (Capacitor.isNativePlatform()) SystemBars.setStyle({ style: t === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
-  if (choice) nightMode(t === 'dark');
+  nightMode(t === 'dark');
   subs.forEach((f) => f(t));
 }
 export function setTheme(t) { choice = t; try { localStorage.setItem('theme', t); } catch { /* not saved */ } apply(); }
-phone?.addEventListener?.('change', () => { if (!choice) apply(); });
 apply();
 
 export function useTheme() { const [t, set] = useState(getTheme); useEffect(() => { subs.add(set); set(getTheme()); return () => subs.delete(set); }, []); return t; }

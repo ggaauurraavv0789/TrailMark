@@ -50,7 +50,7 @@ Prototype round ends 20 December 2026.
 - The street map on a real phone: speed, battery, data use, and switching to the offline map when the signal drops
 - The new off-path limits and the wrong-way warning on a real walk
 - The walking direction from a real phone's GPS, and the route back to the path
-- Dark theme in sunlight and at night, and the status bar icons on a phone. The Android start screen now uses the splash colour of each theme, but nobody has seen it on a phone. On Android 12 and newer it follows the choice in the menu, on older phones the phone's own setting
+- Dark theme in sunlight and at night, and the status bar icons on a phone. The Android start screen is now light on every phone, also when the phone or the app is dark; nobody has seen it on a phone yet
 - The Hindi text: it still needs to be read through by a Hindi speaker
 - Ride mode on a real road: GPS at road speed, whether voice is early enough and loud enough, whether the free route server knows the roads near Indian societies and answers when many ask, and the street nearest the gate
 - The time left in Ride mode comes from the route server and knows nothing about traffic
