@@ -214,11 +214,11 @@ Steps: idle, armed, verifying, countdown, escalated.
 1. **Armed** only in Ride mode with the shield on. It reads the phone's motion sensor, joined into 20 readings a second that keep the hardest knock.
 2. **Verifying** starts when the speed was 3.3 m/s or more in the last 5 seconds, there was a knock of 3.2 g or more, and the phone turned 60 degrees or more within 3 seconds. It lasts 10 seconds. Riding on, walking or picking the phone up cancels it.
 3. **Countdown** of 20 seconds, full screen, with voice and vibration. "I'm safe" goes back to armed, with 2 minutes of rest. "Need help now" skips the wait.
-4. **Escalated** once per incident: the SMS app opens with the message for the family and the store. When the rider is back in the app, the dialer opens with the family number. The help card with the 112 button is under both.
+4. **Escalated** once per incident: the help card opens with the name, blood group, numbers, place and four buttons: alert family, alert store, call family, call 112. Each alert opens the SMS app for one number, so it stays a normal SMS.
 
 Two checks were added after the pretend rides. A knock does not count if GPS already showed the bike stopped for two readings before it (a phone tossed on a seat). A spin of 120 degrees or more also counts as the turn (a phone thrown away). Its limits are in `crashGuard.js`, not in `limits.js`.
 
-`SafetyPlugin.java` only opens the SMS app and the dialer, and turns up the volume for the countdown. A person must press send and call, so this does not help a rider who is alone and cannot move. `comeBack()` in `safety.js` waits until the app is on the screen again, because Android lets only the app on the screen open another one. The help card cannot know if an SMS was sent.
+`SafetyPlugin.java` only opens the SMS app and the dialer, and turns up the volume for the countdown. The app never switches to another app by itself. A person must tap, send and call, so this does not help a rider who is alone and cannot move. The card cannot know if an SMS was sent.
 
 Names, numbers and the history stay on this phone and nothing goes to the server. Tests in the menu open nothing unless "Live test" is switched on.
 

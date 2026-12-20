@@ -13,7 +13,7 @@ const steps = () => [
   [IconRoute, T('Road to tower in one app'), T('Ride to the right gate, then walk to the tower with photos on the way. The walk works offline.')],
   [IconVoice, T('Gate rules, spoken aloud'), T('Hear the lift and night rules before you park. Scan a notice board in one tap to add them.')],
   [IconTick, T('Recorded once, checked by another rider'), T('When someone else walks the same trail, it is marked Checked. If you are signed in, your points unlock when the server confirms it.')],
-  [IconShield, T('Optional ride safety'), T('Turn on the impact check-in from the menu. After a hard hit it asks if you are fine, then prepares an SMS and a call for you. It does not replace 112.')],
+  [IconShield, T('Optional ride safety'), T('Turn on the impact check-in from the menu. After a hard hit it asks if you are fine, then opens a help card with big buttons. It does not replace 112.')],
 ];
 
 /** Five short cards about the app: once after the first start, and again from the menu. */

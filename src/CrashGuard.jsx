@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { T, getLang } from './lib/i18n.js';
 import { CrashGuard, ready } from './lib/crashGuard.js';
-import { phone, getSafety, saveSafety, addLog, messageFor, alertPeople } from './lib/safety.js';
+import { phone, getSafety, saveSafety, addLog, messageFor } from './lib/safety.js';
 import { speak, shake } from './lib/device.js';
 import { IconShield, IconPhone, IconTick } from './brand/Icons.jsx';
 
@@ -52,24 +52,20 @@ export function RideGuard({ ref, active, trail, steps, onAlarm, onNote }) {
 
 /** The countdown, and after it the help card. dry: a test, nothing is opened. test: marks the message as a test. */
 export function Alarm({ stage, secs, incident, trail, profile, dry = false, test = false, onSafe, onHelp }) {
-  const [out, setOut] = useState(null), [sms, setSms] = useState(null), told = useRef(null), said = useRef(null), hi = getLang() === 'hi', lang = hi ? 'hi' : 'en';
+  const [sms, setSms] = useState(null), told = useRef(null), said = useRef(null), hi = getLang() === 'hi', lang = hi ? 'hi' : 'en';
   useEffect(() => { phone.loud(true); return () => { phone.loud(false); }; }, []);
   useEffect(() => {
     if (stage !== 'COUNTDOWN') return;
     shake();
-    const line = secs === 10 ? (hi ? '10 सेकंड में मदद का SMS तैयार होगा।' : 'A help message opens in 10 seconds.') : secs === 5 ? (hi ? 'पाँच सेकंड।' : 'Five seconds.') : said.current ? null : (hi ? 'क्या आप ठीक हैं? ठीक हैं तो हरा बटन दबाएँ।' : 'Are you OK? Press the green button if you are safe.');
+    const line = secs === 10 ? (hi ? '10 सेकंड में मदद कार्ड खुलेगा।' : 'The help card opens in 10 seconds.') : secs === 5 ? (hi ? 'पाँच सेकंड।' : 'Five seconds.') : said.current ? null : (hi ? 'क्या आप ठीक हैं? ठीक हैं तो हरा बटन दबाएँ।' : 'Are you OK? Press the green button if you are safe.');
     if (line && said.current !== line) { said.current = line; speak(line, lang); }
   }, [stage, secs]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (stage !== 'ESCALATED' || told.current === incident.id) return undefined;
-    told.current = incident.id; let stop = null, gone = false;                                  // one incident tells people once
-    speak(dry ? (hi ? 'यह टेस्ट है। कुछ नहीं खुला।' : 'This is a test. Nothing was opened.') : (hi ? 'SMS तैयार है। भेजें दबाएँ, फिर कॉल करें।' : 'The SMS is ready. Press send, then call.'), lang);
-    (async () => {
-      const message = await messageFor({ pos: incident.pos, profile, trail, lang, test }); setSms(message);
-      const r = await alertPeople({ profile, text: message.text, dry, onChange: (s) => !gone && setOut(s) });
-      if (gone) r.stop(); else stop = r.stop;
-    })().catch((e) => console.warn('safety', e));
-    return () => { gone = true; stop?.(); };
+    told.current = incident.id; let here = true;
+    speak(dry ? (hi ? 'यह टेस्ट है। बटन बंद हैं।' : 'This is a test. The buttons are off.') : (hi ? 'मदद कार्ड खुला है। मदद के लिए एक बटन दबाएँ।' : 'The help card is open. Tap a button to get help.'), lang);
+    messageFor({ pos: incident.pos, profile, trail, lang, test }).then((m) => here && setSms(m)).catch((e) => console.warn('safety', e));
+    return () => { here = false; };
   }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const note = dry ? T('TEST: nothing is opened') : test ? T('LIVE TEST: opens your SMS app and dialer') : null;
@@ -77,36 +73,36 @@ export function Alarm({ stage, secs, incident, trail, profile, dry = false, test
     <section className="alarm" role="alertdialog" aria-modal="true" aria-label={T('Are you OK?')}>
       {note && <p className="alarm-test">{note}</p>}
       <h1>{T('Possible crash. Are you OK?')}</h1>
-      <p>{T('If you do nothing, an SMS and a call are prepared for you. Someone must press send and call.')}</p>
+      <p>{T('If you do nothing, a help card opens with buttons to alert your family and store.')}</p>
       <div className="alarm-time" role="timer">{secs}</div>
       <button className="big safe" onClick={onSafe}>{T("I'm safe")}</button>
       <button className="big help" onClick={onHelp}>{T('Need help now')}</button>
       <p className="alarm-label">{label()}</p>
     </section>
   );
-  return <HelpCard {...{ out, sms, incident, profile, dry, note, onClose: onSafe }} />;
+  return <HelpCard {...{ sms, incident, profile, dry, note, onClose: onSafe }} />;
 }
 
 const local = (n = '') => n.replace(/^\+91(\d{5})(\d{5})$/, '$1 $2');
-function HelpCard({ out, sms, incident, profile, dry, note, onClose }) {
-  const pos = incident.pos, age = pos ? Math.round((incident.asked ??= Date.now()) / 1000 - pos.seen / 1000) : 0, numbers = [profile.family, profile.store].filter(Boolean);
-  const SMS = { waiting: T('Opening your SMS app…'), opened: T('SMS for family and store is ready. Press send in your SMS app.'), failed: T('The SMS app did not open. Use the buttons below.'), test: T('An SMS for family and store would be prepared') };
-  const CALL = { waiting: T('Next: the dialer with the family number'), opened: T('The dialer has the family number. Press call there.'), failed: T('The dialer did not open. Use the buttons below.'), test: T('The dialer would open with the family number') };
-  const tone = (s) => (s === 'failed' ? 'bad' : s === 'test' ? 'good' : '');
+/** Everything a rider or a bystander needs on one screen. Nothing opens by itself: each button opens one app for one number. */
+function HelpCard({ sms, incident, profile, dry, note, onClose }) {
+  const pos = incident.pos, age = pos ? Math.round((incident.asked ??= Date.now()) / 1000 - pos.seen / 1000) : 0, [msg, setMsg] = useState('');
+  const people = [['family', T('Family'), profile.family], ['store', T('Store'), profile.store]].filter((p) => p[2]);
+  const alertOne = async (n) => { const r = await phone.openSms([n], sms.text); setMsg(r.ok ? T('Press send in your SMS app, then come back here.') : T('The SMS app did not open.')); };
+  const call = async (n) => { const r = await phone.dial(n); setMsg(r.ok ? T('Press call in the dialer, then come back here.') : T('The dialer did not open.')); };
   return (
     <section className="alarm" role="alertdialog" aria-modal="true" aria-label={T('Help card')}>
       {note && <p className="alarm-test">{note}</p>}
       <h1>{T('Possible crash. This person may need help.')}</h1>
       <p className="card-who"><span>{profile.name}</span>{profile.blood && <span className="card-blood">{T('Blood {group}', { group: profile.blood })}</span>}</p>
+      <p className="card-place">{people.map(([k, name, n]) => <span key={k}>{name} <b>{local(n)}</b></span>)}</p>
       {pos ? <p className="card-place">{pos.lat.toFixed(5)}, {pos.lng.toFixed(5)} (±{Math.round(pos.acc)} m){age > 15 ? ` · ${T('{n} s old', { n: age })}` : ''}</p> : <p className="card-place">{T('Location not known')}</p>}
-      <ul className="card-did" role="status">
-        {!out && <li>{T('Getting ready…')}</li>}
-        {out && <><li className={tone(out.sms)}>{SMS[out.sms]}</li><li className={tone(out.call)}>{CALL[out.call]}</li></>}
-        {dry && sms && <li className="card-sms">{sms.text}</li>}
-      </ul>
-      <button className="big sos" disabled={dry} onClick={() => phone.dial('112')}><IconPhone />{T('Call 112')}</button>
-      <div className="row">{[['family', profile.family], ['store', profile.store]].map(([k, n]) => n && <button key={k} className="big" disabled={dry} onClick={() => phone.dial(n)}><span>{k === 'family' ? T('Call family') : T('Call store')}</span><small>{local(n)}</small></button>)}
-        {sms && <button className="big" disabled={dry} onClick={() => phone.openSms(numbers, sms.text)}><span>{T('Open SMS app')}</span><small>{T('message ready')}</small></button>}</div>
+      <div className="card-do">
+        <button className="big sos" disabled={dry} onClick={() => call('112')}><IconPhone />{T('Call 112')}</button>
+        {people.map(([k, , n]) => <button key={k} className="big" disabled={dry || !sms} onClick={() => alertOne(n)}>{k === 'family' ? T('Send alert to family') : T('Send alert to store')}</button>)}
+        <button className="big" disabled={dry} onClick={() => call(profile.family)}><IconPhone />{T('Call family')}</button>
+      </div>
+      <p className="card-sms" role="status">{msg || (dry && sms ? sms.text : T('The alert is a normal SMS with your place. You press send.'))}</p>
       <button className="big" onClick={onClose}><IconTick />{dry || note ? T('End the test') : T("I'm safe now, close")}</button>
       <p className="alarm-label">{label()}</p>
     </section>

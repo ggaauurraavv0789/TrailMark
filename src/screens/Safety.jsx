@@ -9,7 +9,7 @@ import { getLang } from '../lib/i18n.js';
 import { label } from '../CrashGuard.jsx';
 
 const PAGE = 5;
-const OUTCOME = () => ({ riding: T('Bump ignored: kept riding'), walked: T('Bump ignored: walked'), 'picked up': T('Bump ignored: phone picked up'), moving: T('Bump ignored: still moving'), safe: T('Countdown: "I\'m safe"'), sent: T('An SMS and a call were prepared') });
+const OUTCOME = () => ({ riding: T('Bump ignored: kept riding'), walked: T('Bump ignored: walked'), 'picked up': T('Bump ignored: phone picked up'), moving: T('Bump ignored: still moving'), safe: T('Countdown: "I\'m safe"'), sent: T('The help card opened') });
 
 /** Setup of the Impact check-in: details, how the SMS and call are prepared, and past incidents. Everything stays on this phone. */
 export default function Safety({ back }) {
@@ -43,7 +43,7 @@ export default function Safety({ back }) {
         <button className="big go push" disabled={bad('family') || bad('store')} onClick={() => { tap(); keep(s.on, T('Saved.')); }}>{T('Save')}</button>
       </>}
       {tab === 'sms' && <>
-        <p>{T('If you do not answer the countdown, the app prepares an SMS and a call for you. Your SMS app opens with your place, for family and store. When you come back, the dialer opens with the family number.')}</p>
+        <p>{T('If you do not answer the countdown, a help card opens. It shows your name, blood group, numbers and place, with one button each to alert family, alert the store, call family and call 112.')}</p>
         <p><b>{T('You, or someone near you, must press send and call. The app cannot do that by itself.')}</b></p>
         <label className="field">{T('Your own number, for a test')}<input type="tel" inputMode="tel" value={p.mine || ''} maxLength={16} autoComplete="off" onChange={edit('mine')} />{bad('mine') && <span className="err">{T('Type a 10-digit Indian mobile number.')}</span>}</label>
         <button className="big" onClick={testSms}>{T('Prepare a test SMS')}</button>

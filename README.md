@@ -23,7 +23,7 @@ That file is for 64-bit phones, which is most phones today. If Android says the 
 - **Record a trail:** walk it once, add photos, a 5-second clip of the entrance and a lift photo.
 - **Second-person check:** a trail counts as checked only after someone else has walked it.
 - **Reports:** closed paths and hazards. A second rider nearby must confirm, and reports expire.
-- **Impact check-in (prototype):** off by default. After a possible crash it counts down, then prepares an SMS for family and store and a call to family. Someone must press send and call; the app never does that by itself. It helps riders and does not replace 112.
+- **Impact check-in (prototype):** off by default. After a possible crash it counts down, then opens a help card with the rider's details and buttons to alert family, alert the store, call family and call 112. Someone must tap them; the app never sends or calls by itself. It helps riders and does not replace 112.
 - English and Hindi, light and dark.
 
 Trails are shared as a file. With sign-in (optional server) you can upload a trail for a check and earn points; only you and the person picked to check it can read it there.
