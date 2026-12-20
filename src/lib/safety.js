@@ -1,4 +1,4 @@
-// Impact check-in (prototype): who is told, how, and what is kept on this phone. SafetyPlugin.java sends the SMS and places the call.
+// Impact check-in (prototype): who is told, how, and what is kept on this phone. SafetyPlugin.java opens the SMS app and the dialer. The app never sends or calls by itself.
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Device } from '@capacitor/device';
 import * as db from './db.js';
@@ -6,7 +6,6 @@ import { metres } from './geo.js';
 import { listTrails } from './trails.js';
 import { cleanProfile, ready, buildEmergencyPayload } from './crashGuard.js';
 
-export const EMERGENCY = ['112', '100', '101', '102', '108'];
 const native = Capacitor.isNativePlatform(), Safety = registerPlugin('Safety');
 const open = (url) => { try { window.location.href = url; return { ok: true }; } catch { return { ok: false, reason: 'failed' }; } };
 const telUrl = (n) => `tel:${n}`, smsUrl = (numbers, text) => `sms:${numbers.join(',')}?body=${encodeURIComponent(text)}`;
@@ -16,12 +15,6 @@ export function phoneOf(plugin, onPhone = true) {
   const safe = async (fn, other) => { try { return (await fn()) ?? other; } catch (e) { console.warn('safety', e); return other; } };
   const no = { ok: false, reason: 'failed' };
   return {
-    check: () => (onPhone ? safe(() => plugin.check(), { sms: 'denied', call: 'denied', sim: false, airplane: false }) : Promise.resolve({ sms: 'none', call: 'none', sim: false, airplane: false })),
-    ask: () => (onPhone ? safe(() => plugin.ask(), { sms: 'denied', call: 'denied', sim: false, airplane: false }) : Promise.resolve({ sms: 'none', call: 'none', sim: false, airplane: false })),
-    sendSms: (numbers, text) => safe(() => plugin.sendSms({ numbers, text }), { results: [] }),
-    onSms: (fn) => { let h = null, gone = false; safe(async () => { h = await plugin.addListener('sms', fn); if (gone) h.remove(); }); return () => { gone = true; h?.remove?.(); }; },
-    /** Emergency numbers are never called by the app, only opened in the dialer. */
-    callNumber: async (number) => { if (EMERGENCY.includes(String(number).replace(/^\+?91(?=\d{3}$)|\D/g, ''))) return { ...(await (onPhone ? safe(() => plugin.dial({ number }), no) : open(telUrl(number)))), ok: false, reason: 'emergency' }; return safe(() => plugin.callNumber({ number }), no); },
     dial: async (number) => { const r = onPhone ? await safe(() => plugin.dial({ number }), no) : no; return r.ok ? r : open(telUrl(number)); },
     openSms: async (numbers, text) => { const r = onPhone ? await safe(() => plugin.openSms({ numbers, text }), no) : no; return r.ok ? r : open(smsUrl(numbers, text)); },
     loud: (on) => (onPhone ? safe(() => plugin.loud({ on }), no) : Promise.resolve(no)),
@@ -50,39 +43,27 @@ export async function messageFor({ pos, profile, trail, lang, test, now = Date.n
   return buildEmergencyPayload({ lat: pos?.lat, lng: pos?.lng, accuracy: pos?.acc, gpsAgeSec: pos ? Math.max(0, (now - pos.seen) / 1000) : null, trailName: place, batteryPct: await battery(), profile, time: new Date(now), lang, test });
 }
 
-/** Why SMS or calls cannot be made by the app right now, or null. */
-export const blocked = (s, what) => (s.airplane ? 'airplane' : s[what] !== 'granted' ? (s[what] === 'none' ? 'browser' : 'permission') : s.sim === false ? 'nosim' : null);
+/** Ends when the rider is back from the app that was just opened, or after a moment when no other app came up. */
+export const comeBack = (doc = document, wait = 3000) => new Promise((ok) => {
+  let left = doc.hidden; const end = () => { clearTimeout(timer); doc.removeEventListener('visibilitychange', look); ok(); };
+  const look = () => { if (doc.hidden) { left = true; clearTimeout(timer); } else if (left) end(); }, timer = setTimeout(() => { if (!left) end(); }, wait);
+  doc.addEventListener('visibilitychange', look);
+});
 
 /**
- * Tells family and store. onChange gets the state for the help card each time something changes:
- * { sms: [{ who, number, state }], call: [{ who, number, state }], smsBlocked, callBlocked }.
- * SMS states: sending, sent, retrying, failed, hand (the rider must use the SMS app). Call states: calling, placed, failed, hand.
- * dry: a test. Nothing is sent or called, and every state is 'test'.
+ * Prepares help: the SMS app opens with the message for family and store, and when the rider is back from it, the dialer with the family's number.
+ * The help card is under both. A person presses send and call. onChange gets { sms, call } each time something changes:
+ * 'waiting', 'opened', 'failed', or 'test' (dry: nothing is opened).
  */
-export async function alertPeople({ profile, text, via = phone, dry = false, onChange = () => {}, smsWait = 8000 }) {
-  const people = [{ who: 'family', number: profile.family }, { who: 'store', number: profile.store }].filter((p) => p.number);
-  let s = { sms: people.map((p) => ({ ...p, state: dry ? 'test' : 'sending' })), call: [], smsBlocked: null, callBlocked: null };
-  const tell = (change) => { s = { ...s, ...change }; onChange(s); }, smsState = (number, state, reason) => tell({ sms: s.sms.map((p) => (p.number === number ? { ...p, state, reason } : p)) });
-  if (dry) { tell({ call: [{ ...people[0], state: 'test' }] }); return { state: s, stop: () => {} }; }
-  tell({});
-  const now = await via.check(), smsBlocked = blocked(now, 'sms'), callBlocked = blocked(now, 'call');
-  let stop = () => {};
-  if (smsBlocked) tell({ smsBlocked, sms: s.sms.map((p) => ({ ...p, state: 'hand' })) });
-  else {
-    // The plugin tries a failed number again after 30 seconds and tells the result here.
-    stop = via.onSms((r) => smsState(r.number, r.ok ? 'sent' : 'failed', r.reason));
-    // The phone may take a while to report. The call does not wait longer than this.
-    const sending = via.sendSms(people.map((p) => p.number), text).then(({ results = [] } = {}) => {
-      for (const p of people) { const r = results.find((x) => x.number === p.number); smsState(p.number, r?.ok ? 'sent' : r ? 'retrying' : 'failed', r?.reason); }
-    });
-    await Promise.race([sending, new Promise((ok) => { setTimeout(ok, smsWait); })]);
-  }
-  if (callBlocked) tell({ callBlocked, call: [{ ...people[0], state: 'hand' }] });
-  else for (const p of people) {
-    tell({ call: [...s.call, { ...p, state: 'calling' }] });
-    const r = await via.callNumber(p.number);
-    tell({ call: s.call.map((c) => (c.number === p.number ? { ...c, state: r.ok ? 'placed' : 'failed', reason: r.reason } : c)) });
-    if (r.ok) break;
-  }
-  return { state: s, stop };
+export async function alertPeople({ profile, text, via = phone, dry = false, onChange = () => {}, back = comeBack }) {
+  let s = { sms: dry ? 'test' : 'waiting', call: dry ? 'test' : 'waiting' }, gone = false;
+  const tell = (change) => { s = { ...s, ...change }; if (!gone) onChange(s); }, stop = () => { gone = true; };
+  tell({}); if (dry) return { state: () => s, stop };
+  (async () => {
+    const sms = await via.openSms([profile.family, profile.store].filter(Boolean), text); tell({ sms: sms.ok ? 'opened' : 'failed' });
+    if (sms.ok) await back();
+    if (gone) return;                                                                  // "I'm safe" was pressed
+    const call = await via.dial(profile.family); tell({ call: call.ok ? 'opened' : 'failed' });
+  })().catch((e) => console.warn('safety', e));
+  return { state: () => s, stop };
 }

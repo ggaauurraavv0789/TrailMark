@@ -2,38 +2,36 @@ import { useEffect, useState } from 'react';
 import { tap } from '../lib/device.js';
 import { T } from '../lib/i18n.js';
 import { BLOOD, indianMobile, ready, buildEmergencyPayload } from '../lib/crashGuard.js';
-import { phone, getSafety, saveSafety, getLog, clearLog, blocked } from '../lib/safety.js';
+import { phone, getSafety, saveSafety, getLog, clearLog } from '../lib/safety.js';
 import { dateText } from '../lib/format.js';
 import { useBack } from '../lib/useBack.js';
 import { getLang } from '../lib/i18n.js';
 import { label } from '../CrashGuard.jsx';
 
 const PAGE = 5;
-const OUTCOME = () => ({ riding: T('Bump ignored: kept riding'), walked: T('Bump ignored: walked'), 'picked up': T('Bump ignored: phone picked up'), moving: T('Bump ignored: still moving'), safe: T('Countdown: "I\'m safe"'), sent: T('Help was called') });
-const TURN_OFF = () => T('Turned off in this phone\'s settings. Without it the SMS app and the dialer open instead.');
+const OUTCOME = () => ({ riding: T('Bump ignored: kept riding'), walked: T('Bump ignored: walked'), 'picked up': T('Bump ignored: phone picked up'), moving: T('Bump ignored: still moving'), safe: T('Countdown: "I\'m safe"'), sent: T('An SMS and a call were prepared') });
 
-/** Setup of the Impact check-in: details, SMS and calls, and past incidents. Everything stays on this phone. */
+/** Setup of the Impact check-in: details, how the SMS and call are prepared, and past incidents. Everything stays on this phone. */
 export default function Safety({ back }) {
   useBack(back);
-  const [s, setS] = useState(null), [p, setP] = useState(null), [tab, setTab] = useState('details'), [msg, setMsg] = useState(''), [may, setMay] = useState(null), [log, setLog] = useState([]), [page, setPage] = useState(0);
-  useEffect(() => { getSafety().then((x) => { setS(x); setP(x.profile); }); phone.check().then(setMay); getLog().then(setLog); }, []);
+  const [s, setS] = useState(null), [p, setP] = useState(null), [tab, setTab] = useState('details'), [msg, setMsg] = useState(''), [log, setLog] = useState([]), [page, setPage] = useState(0);
+  useEffect(() => { getSafety().then((x) => { setS(x); setP(x.profile); }); getLog().then(setLog); }, []);
   if (!s) return <main className="screen"><p className="muted">{T('Loading…')}</p></main>;
   const edit = (k) => (e) => { setMsg(''); setP({ ...p, [k]: e.target.value }); }, bad = (k) => !!p[k] && !indianMobile(p[k]);
   const keep = async (on, text) => { const next = await saveSafety({ on, profile: p }); setS(next); setP(next.profile); setMsg(text); };
   const toggle = () => { if (!s.on && !ready(p)) { setMsg(T('Fill in your name and both phone numbers first.')); return; } keep(!s.on, s.on ? T('Impact check-in is off.') : T('Impact check-in is on. It runs only in Ride mode, while this app is on the screen.')); };
   async function testSms() {
     const to = indianMobile(p.mine); if (!to) { setMsg(T('Type your own mobile number first.')); return; }
-    await keep(s.on, T('Sending…'));
-    const now = await phone.check(), why = blocked(now, 'sms'), { text } = buildEmergencyPayload({ profile: p, lang: getLang(), test: true }); setMay(now);
-    if (why) { await phone.openSms([to], text); setMsg(T('The app cannot send by itself now, so your SMS app was opened.')); return; }
-    const { results = [] } = await phone.sendSms([to], text); setMsg(results[0]?.ok ? T('Test SMS sent. Check that it arrived.') : T('The test SMS was not sent. The phone tries once more in 30 seconds.'));
+    await keep(s.on, '');
+    const r = await phone.openSms([to], buildEmergencyPayload({ profile: p, lang: getLang(), test: true }).text);
+    setMsg(r.ok ? T('Your SMS app has the test message. Press send there.') : T('The SMS app did not open.'));
   }
-  const state = (x) => ({ granted: T('allowed'), prompt: T('not asked yet'), denied: T('refused'), none: T('only in the Android app') }[x] || ''), shown = log.slice(page * PAGE, page * PAGE + PAGE), O = OUTCOME();
+  const shown = log.slice(page * PAGE, page * PAGE + PAGE), O = OUTCOME();
   return (
     <main className="screen fixed-screen">
       <header className="bar"><button className="link" onClick={back}>← {T('Back')}</button><h1>{T('Impact check-in')}</h1></header>
       <p className="muted small">{label()}</p>
-      <div className="tabs" role="tablist">{[['details', T('Details')], ['sms', T('SMS and calls')], ['log', T('History')]].map(([k, text]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setMsg(''); }}>{text}</button>)}</div>
+      <div className="tabs" role="tablist">{[['details', T('Details')], ['sms', T('SMS and call')], ['log', T('History')]].map(([k, text]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setMsg(''); }}>{text}</button>)}</div>
       {tab === 'details' && <>
         <button className="menu-row" role="switch" aria-checked={s.on} onClick={toggle}><span><b>{T('Check on me after a crash')}</b><small>{s.on ? T('On') : T('Off')}</small></span><i className="switch" aria-hidden="true" /></button>
         <div className="two">
@@ -45,12 +43,10 @@ export default function Safety({ back }) {
         <button className="big go push" disabled={bad('family') || bad('store')} onClick={() => { tap(); keep(s.on, T('Saved.')); }}>{T('Save')}</button>
       </>}
       {tab === 'sms' && <>
-        <p>{T('If you do not answer the countdown, the app sends your place by SMS to family and store, then calls family. Android asks you to allow both. Your SMS and call charges apply.')}</p>
-        <p className="small">{T('SMS')}: <b>{state(may?.sms)}</b> · {T('Calls')}: <b>{state(may?.call)}</b>{may?.sms === 'granted' && may.airplane ? ` · ${T('Airplane mode is on.')}` : may?.sms === 'granted' && !may.sim ? ` · ${T('No SIM card.')}` : ''}</p>
-        {may && [may.sms, may.call].includes('denied') && <p className="muted small">{TURN_OFF()}</p>}
-        {may?.sms !== 'none' && !(may?.sms === 'granted' && may?.call === 'granted') && <button className="big go" onClick={() => phone.ask().then(setMay)}>{T('Allow SMS and calls')}</button>}
+        <p>{T('If you do not answer the countdown, the app prepares an SMS and a call for you. Your SMS app opens with your place, for family and store. When you come back, the dialer opens with the family number.')}</p>
+        <p><b>{T('You, or someone near you, must press send and call. The app cannot do that by itself.')}</b></p>
         <label className="field">{T('Your own number, for a test')}<input type="tel" inputMode="tel" value={p.mine || ''} maxLength={16} autoComplete="off" onChange={edit('mine')} />{bad('mine') && <span className="err">{T('Type a 10-digit Indian mobile number.')}</span>}</label>
-        <button className="big" onClick={testSms}>{T('Send me a test SMS')}</button>
+        <button className="big" onClick={testSms}>{T('Prepare a test SMS')}</button>
         {msg && <p className="small" role="status">{msg}</p>}
       </>}
       {tab === 'log' && <>

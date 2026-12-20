@@ -23,7 +23,7 @@ That file is for 64-bit phones, which is most phones today. If Android says the 
 - **Record a trail:** walk it once, add photos, a 5-second clip of the entrance and a lift photo.
 - **Second-person check:** a trail counts as checked only after someone else has walked it.
 - **Reports:** closed paths and hazards. A second rider nearby must confirm, and reports expire.
-- **Impact check-in (prototype):** off by default. After a possible crash it counts down, then sends an SMS to family and store. It helps riders and does not replace 112.
+- **Impact check-in (prototype):** off by default. After a possible crash it counts down, then prepares an SMS for family and store and a call to family. Someone must press send and call; the app never does that by itself. It helps riders and does not replace 112.
 - English and Hindi, light and dark.
 
 Trails are shared as a file. With sign-in (optional server) you can upload a trail for a check and earn points; only you and the person picked to check it can read it there.
@@ -37,7 +37,7 @@ This is a prototype. The map, voice, arrival and second-person check worked on o
 - Trails end at the tower. Never put a customer's name, phone number or flat number in one.
 - Your walks stay on your phone. A trail leaves it only when you share or upload it.
 - When you ride to the gate, or leave the path with internet on, your position is sent to a free route service (FOSSGIS) to find the way. What you type in the search goes to Photon, a free OpenStreetMap search service, with your area rounded to about 1 km. The street map loads from OpenFreeMap, which sees roughly which area you are viewing.
-- The app asks for location, step counting, camera, SMS and calls only when you first use a feature that needs them.
+- The app asks for location, step counting and camera only when you first use a feature that needs them.
 
 ## Run it
 

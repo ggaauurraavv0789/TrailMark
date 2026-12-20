@@ -25,7 +25,7 @@ A part reaches 100% only after it works on a real Android phone. Passing tests o
 | 17 | Nearby Wi-Fi | 30% | Router ids scanned at the gate and tower, stored only as scrambled values per trail. Can support a check, never fails one. Android scan builds but was never run on a phone |
 | 18 | 3D view | 55% | Tilted view of the society's recorded paths with plain tower blocks, offline, drag to turn. Tower size and height are not measured. Browser only |
 | 19 | Society rules: notice scan, Gate Brief, night rule, gate-to-tower time | 45% | A photo of a notice board is read on the phone and its rules are shown as chips to keep or remove. Rules are spoken once at the gate in English or Hindi, after the gate message and never over a turn. From the curfew hour until 5 am an amber card says to drop at the gate. Walking time from gate to tower is shown and kept on the phone. The sample walk has rules and a Day/Night switch. Tested with typed notices, one drawn notice read by the browser's reader, and pretend walks and rides. No real notice board, no phone. Rules travel in a shared file and with an uploaded trail; on the live server this passed 7 checks with 2 temporary users, then deleted |
-| 20 | Impact check-in (prototype) | 40% | Helps riders, does not replace 112. Off by default. In Ride mode it notices a hard knock with a tilt, waits 10 seconds to see if the ride goes on, then counts down 20 seconds. Without an answer it sends an SMS to the family and the store, calls the family (the store if that fails) and shows a help card with a 112 button. Tried with 5,600 pretend rides, a fake phone side and a browser. No real SMS, call or bike ride yet |
+| 20 | Impact check-in (prototype) | 40% | Helps riders, does not replace 112. Off by default. In Ride mode it notices a hard knock with a tilt, waits 10 seconds to see if the ride goes on, then counts down 20 seconds. Without an answer it opens the SMS app with a ready message for the family and the store, then the dialer with the family number, then a help card with a 112 button. A person must press send and call. Tried with 5,600 pretend rides, a fake phone side and a browser. Not on a bike or a real phone yet |
 | 21 | Search, rides to any place, quick tour | 45% | Search on the home screen: saved trails without internet, places from a free OpenStreetMap search (Photon). A picked place offers its saved trail, or a ride there with the same Ride mode. Five-step tour on the first launch. Tested with a pretend search service (slow, failing, empty, offline, Hindi letters), pretend rides and a browser; the real service answered by hand only, and it finds few places from Hindi letters. Not tried on a phone or a road |
 
 Website: built separately by Gaurav.
@@ -42,12 +42,11 @@ Prototype round ends 20 December 2026.
 
 ## Not tested yet
 
-- Impact check-in on a real phone: sending an SMS, placing a call, two SIM cards, the permission questions, the loud voice and the vibration
+- Impact check-in on a real phone: the SMS app and the dialer opening with the right numbers, the loud voice and the vibration
 - Impact check-in on a real bike. The sizes of bumps and falls in the pretend rides are guesses, not measurements, and some phones cannot measure a knock above 2 to 4 g
 - Known limit: the impact check-in works only while TRAILMARK is on the screen in Ride mode, not while Google Maps is open
 - Known limit: it misses soft falls (about 6 of 100 pretend falls), and a phone that falls off its holder starts the countdown in about half of the pretend rides
-- Known limit: the app cannot tell whether a call was answered
-- Google Play allows automatic SMS and calls only for a few kinds of app, so a Play Store release needs its own check
+- Known limit: the impact check-in cannot send or call by itself, so a rider who is alone and cannot move gets no help from it. The app also cannot tell whether the SMS was sent
 - The street map on a real phone: speed, battery, data use, and switching to the offline map when the signal drops
 - The new off-path limits and the wrong-way warning on a real walk
 - The walking direction from a real phone's GPS, and the route back to the path
@@ -102,3 +101,4 @@ Prototype round ends 20 December 2026.
 | 20 Dec | Uploaded trails are private to the maker and the checker, a maker can never check their own trail from another phone with the same account, unfinished walks are kept, Ask again and My uploaded trails. Three APKs. Live server test passed; app side in a browser only |
 | 20 Dec | Search for places and trails, rides to any place, map credits behind a small i button, quick tour, press feedback and short transitions, saves written to the disk at once (a sudden power cut lost later saves on an emulator; the fix itself was not tested with a power cut). Browser only |
 | 20 Dec | The phone's Back button had done nothing in the app since 18 Dec: the plugin used for sign-in took every press. Fixed, and Back now also closes an open camera first. Tried on an Android 14 emulator, not on a phone |
+| 20 Dec | Play Protect blocked the install on real phones, so the SMS and call permissions are gone. After a possible crash the app now prepares the SMS and the call, and a person presses send and call. Not tried on a phone yet |
