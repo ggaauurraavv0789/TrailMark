@@ -2,7 +2,7 @@
 // The anon key is the public one Supabase makes for apps; the row rules in supabase/migrations protect the data.
 // Secret keys (service role, AI model) live only on the server. File sharing works with or without the server.
 import { Capacitor } from '@capacitor/core';
-import { getMedia, putMedia, saveTrail, getTrail, me, setAccount } from './trails.js';
+import { getMedia, putMedia, saveTrail, getTrail, me, account, setAccount } from './trails.js';
 import { mergeReports } from './reports.js';
 import { LIMITS } from './limits.js';
 import { cleanRules } from './rules.js';
@@ -93,14 +93,17 @@ const toBlob = async (v) => (typeof v === 'string' ? (await fetch(v)).blob() : v
 export async function uploadTrail(t) {
   const c = await sb(), u = await user(); if (!u) throw new Error('Sign in first');
   const row = { id: t.id, place: t.place, gate: t.gate, tower: t.tower, line: t.line, stops: t.stops || [], inside: t.inside || [], rules: cleanRules(t.rules),
+    source_tag: t.sourceTag || 'rider', maker_phone: await phoneMark(t.id),
     proof: t.proof ? { gate: t.proof.gate ?? null, startedAt: t.proof.startedAt, endedAt: t.proof.endedAt, steps: t.proof.steps, secs: t.proof.secs, checks: t.proof.checks, wifi: t.wifi ?? null } : null };
   const existing = must(await c.from('trails').select('id, owner, status').eq('id', t.id).maybeSingle());
   if (existing && existing.owner !== u.id) throw new Error('Someone else already shared this trail');
   if (existing && existing.status !== 'new') throw new Error('This trail is being checked or is checked, so it cannot be changed. To change it, share a new trail.');
-  const send = (r) => (existing ? c.from('trails').update({ place: r.place, gate: r.gate, tower: r.tower, stops: r.stops, inside: r.inside, ...('rules' in r && { rules: r.rules }) }).eq('id', t.id) : c.from('trails').insert(r));
-  // A server without the rules column (PGRST204) still takes the trail, and the rider is told the rules stayed here.
-  let sent = await send(row); const noRules = sent.error?.code === 'PGRST204' && /rules/.test(sent.error.message);
-  if (noRules) { const { rules: _, ...rest } = row; sent = await send(rest); }
+  const send = ({ id, line, proof, ...change }) => (existing ? c.from('trails').update(change).eq('id', t.id) : c.from('trails').insert({ id, line, proof, ...change }));
+  // A server without one of the newer columns (PGRST204) still takes the trail, and the rider is told when the rules stayed here.
+  let sent = await send(row), rest = row, noRules = false;
+  for (let gone; (gone = sent.error?.code === 'PGRST204' && ['rules', 'source_tag', 'maker_phone'].find((k) => k in rest && sent.error.message.includes(`'${k}'`)));) {
+    const { [gone]: _, ...less } = rest; rest = less; noRules ||= gone === 'rules'; sent = await send(rest);
+  }
   if (sent.error?.code === '23505') throw new Error('Someone else already shared this trail');   // the server does not show us other people's trails
   must(sent);
   for (const id of [...row.stops.map((s) => s.photo), ...row.inside.map((x) => x.media)].filter(Boolean)) {
@@ -112,16 +115,43 @@ export async function uploadTrail(t) {
   return noRules && row.rules ? { ...r, rulesLeft: true } : r;
 }
 
+/** A mark of this phone for one trail. It cannot be turned back into the phone's id or matched between trails. */
+export async function phoneMark(trailId) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${await me()}:${trailId}`));
+  return [...new Uint8Array(h)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+/** Would a good walk by this person on this phone check the trail? Asked when following starts. Not sure means no. */
+export async function canVerify(t) {
+  if (!serverReady || t?.demo || !(await account())) return false;
+  const { data } = await (await sb()).rpc('can_verify', { p_trail: t.id, p_phone: await phoneMark(t.id) });
+  return data === 'yes';
+}
+/**
+ * Sends a walk of a new trail by someone who is not the maker. The server runs every check again and decides.
+ * Returns { ok, points, cover }, { reason, error } when it may not count, or { offline: true } when no answer came.
+ */
+export async function verifyWalk(trailId, { raw, steps, wifi }, wait = 20000) {
+  if (navigator.onLine === false) return { offline: true };
+  try {
+    const sent = (await sb()).functions.invoke('verify-walk', { body: { trail_id: trailId, raw, steps, wifi, phone: await phoneMark(trailId) } });
+    const { data, error } = await Promise.race([sent, new Promise((done) => { setTimeout(() => done({ error: {} }), wait); })]);
+    if (!error) return data;
+    const status = error.context?.status; if (status === 404) return { reason: 'missing' };      // a server without this function
+    if (!(status >= 400 && status < 500) || status === 401) return { offline: true };
+    const why = await error.context.json().catch(() => ({})); return { reason: why.reason || 'refused', error: why.error || error.message };
+  } catch { return { offline: true }; }
+}
+
 /** Asks the server again for a second person, when nobody was free or the last check failed or ran out of time. */
 export const askChecker = (trailId) => call('assign-checker', { trail_id: trailId });
 
-/** How the check of a trail you uploaded stands: 'new' (nobody has it), 'checking' or 'checked'. Null when it is not yours or not there. */
+/** How the check of a trail you uploaded stands: { status: 'new' (nobody has it), 'checking' or 'checked', gateOk: the guard's code was right }. Null when it is not yours or not there. */
 export async function trailStatus(trailId) {
   const c = await sb(), u = await user(); if (!u) return null;
-  const t = must(await c.from('trails').select('owner, status, check_assignments(state, expires_at)').eq('id', trailId).eq('owner', u.id).maybeSingle());
+  const t = must(await c.from('trails').select('owner, status, gate_code_ok, check_assignments(state, expires_at)').eq('id', trailId).eq('owner', u.id).maybeSingle());
   if (!t) return null;
   const late = (t.check_assignments || []).some((a) => a.state === 'open' && new Date(a.expires_at) < new Date());
-  return t.status === 'checking' && late ? 'new' : t.status;
+  return { status: t.status === 'checking' && late ? 'new' : t.status, gateOk: t.gate_code_ok === true };
 }
 
 /** Trails you uploaded, newest first, without their paths. */
@@ -149,7 +179,7 @@ export async function downloadTrail(row, assignmentId = null) {
   const c = await sb(), u = await user();
   for (const s of row.stops || []) if (s.photo) await getOrFetch(c, row.id, s.photo, false);
   for (const x of row.inside || []) if (x.media) await getOrFetch(c, row.id, x.media, x.kind === 'clip');
-  const t = { id: row.id, place: row.place, gate: row.gate, tower: row.tower, line: row.line, stops: row.stops, inside: row.inside, rules: cleanRules(row.rules),
+  const t = { id: row.id, place: row.place, gate: row.gate, tower: row.tower, line: row.line, stops: row.stops, inside: row.inside, rules: cleanRules(row.rules), sourceTag: row.source_tag ?? undefined, gateOk: row.gate_code_ok === true,
     createdBy: row.owner === u?.id ? await me() : row.owner, makerAccount: row.owner, ...(row.owner === u?.id && { onServer: true, serverStatus: row.status }), createdAt: Date.parse(row.created_at) || Date.now(), checks: [], wifi: row.proof?.wifi ?? null, fromServer: true, checkAssignment: assignmentId };
   return saveTrail(t);
 }

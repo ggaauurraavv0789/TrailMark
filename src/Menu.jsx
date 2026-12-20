@@ -39,7 +39,7 @@ export default function Menu({ onClose, onSample, onTour, go }) {
           <p>{T('TRAILMARK guides riders from the society gate to the right tower, along a path someone has walked.')}</p>
           <p>{T('This is a student prototype. Follow signs and the guard over the app.')}</p>
           <p>{T('When you ride to the gate, or leave the path with internet on, your position is sent to a free route service (FOSSGIS) to find the way.')}</p>
-          <p>{T('Impact check-in prepares an SMS and a call for you after a possible crash. It never sends or calls by itself: you press send and call. It does not replace 112.')}</p>
+          <p>{T('After a possible crash, Impact check-in opens a help card with buttons to alert or call people. It never sends or calls by itself. It does not replace 112.')}</p>
           <p>{T('What you type in the search goes to a free OpenStreetMap search service (Photon), with your rough area so near places come first. Your trail names are only searched on this phone.')}</p>
           <p className="muted small"><b>{T('Map data credits')}.</b> <MapCredits /></p>
           <p className="muted small">Team Cyprus · iQOO Builders Cup 2026</p>

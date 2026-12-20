@@ -4,7 +4,7 @@ import { ensureDemoTrail } from '../lib/demo.js';
 import { importTrail } from '../lib/share.js';
 import { draftLength } from '../lib/draft.js';
 import { Sheet } from '../Sheet.jsx';
-import { trailLength, metresText, isChecked } from '../lib/format.js';
+import { trailLength, metresText, isChecked, sourceText } from '../lib/format.js';
 import { T, Tn, Tmade } from '../lib/i18n.js';
 import Menu from '../Menu.jsx';
 import { HouseMark, Wordmark } from '../brand/Logo.jsx';
@@ -65,7 +65,7 @@ export default function Home({ go, quiet, onTour }) {
           <button key={t.id} className="trail-card" onClick={() => go('trail', t.id)}>
             <span className="tc-top"><b>{t.demo ? Tmade(t.place) : t.place}</b>{t.demo ? <span className="badge">{T('DEMO')}</span> : <span className={`tag ${isChecked(t) ? 'tag-ok' : ''}`}>{isChecked(t) ? T('Checked') : T('New')}</span>}</span>
             <span className="tc-route"><span>{t.gate}</span><i aria-hidden="true" /><span>{t.tower}</span></span>
-            <span className="muted small">{metresText(trailLength(t))} · {Tn((t.stops || []).length, '{n} photo', '{n} photos')}</span>
+            <span className="muted small">{metresText(trailLength(t))} · {Tn((t.stops || []).length, '{n} photo', '{n} photos')}{sourceText(t) && ` · ${sourceText(t)}`}</span>
           </button>
         ))}
       </section>

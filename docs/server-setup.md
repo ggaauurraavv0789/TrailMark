@@ -29,9 +29,9 @@ supabase functions deploy
 - If any step asks for the database password, type it into Terminal only.
 - `--dry-run` only lists the files that would be loaded. Check the list, then run the real one.
 - `supabase db push --remote` creates the tables, access rules and the photo store from `supabase/migrations/`. Without `--remote`, newer versions of the tool look for a database on your Mac instead.
-- `supabase functions deploy` uploads the seven server functions: `assign-checker`, `submit-check`, `gate-register`, `gate-verify`, `clip-check`, `report-add`, `report-answer`.
+- `supabase functions deploy` uploads the eight server functions: `assign-checker`, `submit-check`, `verify-walk`, `gate-register`, `gate-verify`, `clip-check`, `report-add`, `report-answer`.
 
-Check: in the Supabase dashboard, **Table Editor** shows `trails`, `points_ledger`, `gates` and others, and **Edge Functions** lists seven functions.
+Check: in the Supabase dashboard, **Table Editor** shows `trails`, `points_ledger`, `gates` and others, and **Edge Functions** lists eight functions.
 
 ### Later changes to the tables
 

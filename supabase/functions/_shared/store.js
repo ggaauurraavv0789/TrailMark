@@ -15,6 +15,9 @@ export function makeStore(admin) {
       return [...shared, ...checked];
     },
     recordCheck: (id, ok, result) => one(admin.rpc('record_check', { p_assignment: id, p_ok: ok, p_result: result })),
+    /** 'yes', or why this person's walk cannot count on this trail now. */
+    verifyState: (trailId, userId, phone) => one(admin.rpc('verify_state', { p_trail: trailId, p_user: userId, p_phone: phone })),
+    recordVerification: (trailId, userId, phone, pay, result) => one(admin.rpc('record_verification', { p_trail: trailId, p_user: userId, p_phone: phone, p_pay: pay, p_result: result })),
     expireChecks: () => one(admin.rpc('expire_checks')),
     gatesFor: (place, gate) => one(admin.from('gates').select('id, owner, place, gate, secret').ilike('place', place).ilike('gate', gate)),
     insertGate: (g) => one(admin.from('gates').insert(g).select('id').single()),

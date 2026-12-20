@@ -3,6 +3,7 @@ import { onLang, getLang } from './lib/i18n.js';
 import Splash from './Splash.jsx';
 import QuickTour, { tourDone } from './components/QuickTour.jsx';
 import { ensureDemoTrail } from './lib/demo.js';
+import { sendWaiting } from './lib/verify.js';
 import Home from './screens/Home.jsx';
 import GpsTest from './screens/GpsTest.jsx';
 import TrailDetails from './screens/TrailDetails.jsx';
@@ -22,6 +23,10 @@ export default function App() {
   const [intro, setIntro] = useState(true);
   const [, setLang] = useState(getLang);              // a new language redraws every screen
   useEffect(() => onLang(setLang), []);
+  useEffect(() => {                                   // walks that could not reach the server yet
+    const send = () => sendWaiting().catch((e) => console.warn('walks still waiting', e.message));
+    send(); window.addEventListener('online', send); return () => window.removeEventListener('online', send);
+  }, []);
   return <>{intro && <Splash onDone={() => setIntro(false)} />}<Screens ready={!intro} /></>;
 }
 

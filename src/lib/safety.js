@@ -42,28 +42,3 @@ export async function messageFor({ pos, profile, trail, lang, test, now = Date.n
   const place = await nearestPlace(pos, trail).catch(() => null);
   return buildEmergencyPayload({ lat: pos?.lat, lng: pos?.lng, accuracy: pos?.acc, gpsAgeSec: pos ? Math.max(0, (now - pos.seen) / 1000) : null, trailName: place, batteryPct: await battery(), profile, time: new Date(now), lang, test });
 }
-
-/** Ends when the rider is back from the app that was just opened, or after a moment when no other app came up. */
-export const comeBack = (doc = document, wait = 3000) => new Promise((ok) => {
-  let left = doc.hidden; const end = () => { clearTimeout(timer); doc.removeEventListener('visibilitychange', look); ok(); };
-  const look = () => { if (doc.hidden) { left = true; clearTimeout(timer); } else if (left) end(); }, timer = setTimeout(() => { if (!left) end(); }, wait);
-  doc.addEventListener('visibilitychange', look);
-});
-
-/**
- * Prepares help: the SMS app opens with the message for family and store, and when the rider is back from it, the dialer with the family's number.
- * The help card is under both. A person presses send and call. onChange gets { sms, call } each time something changes:
- * 'waiting', 'opened', 'failed', or 'test' (dry: nothing is opened).
- */
-export async function alertPeople({ profile, text, via = phone, dry = false, onChange = () => {}, back = comeBack }) {
-  let s = { sms: dry ? 'test' : 'waiting', call: dry ? 'test' : 'waiting' }, gone = false;
-  const tell = (change) => { s = { ...s, ...change }; if (!gone) onChange(s); }, stop = () => { gone = true; };
-  tell({}); if (dry) return { state: () => s, stop };
-  (async () => {
-    const sms = await via.openSms([profile.family, profile.store].filter(Boolean), text); tell({ sms: sms.ok ? 'opened' : 'failed' });
-    if (sms.ok) await back();
-    if (gone) return;                                                                  // "I'm safe" was pressed
-    const call = await via.dial(profile.family); tell({ call: call.ok ? 'opened' : 'failed' });
-  })().catch((e) => console.warn('safety', e));
-  return { state: () => s, stop };
-}

@@ -57,3 +57,14 @@ test('the sample trail has rules, also when an older version saved it without th
 test('a notice with a phone number is never saved', async () => {
   await expect(saveTrail(trail({ rules: { liftRule: 'Any Lift', rawNote: 'call 9876543210' } }))).rejects.toThrow(/phone number/);
 });
+
+test('who recorded a trail is only a label, and a file cannot claim a verified gate', async () => {
+  const { sourceText, isChecked } = await import('../src/lib/format.js'), { importTrail, exportTrail } = await import('../src/lib/share.js');
+  const t = { id: 'src-1', place: 'Green Park', gate: 'Gate 2', tower: 'Tower B', line: [{ lat: 1, lng: 2 }, { lat: 1, lng: 2.001 }], stops: [], inside: [], createdBy: 'someone', createdAt: 1, checks: [] };
+  const open = (more) => importTrail({ format: 'trailmark-trail', version: 1, trail: { ...t, ...more }, media: {} });
+  const seeded = await open({ sourceTag: 'store-seeded', gateOk: true });
+  expect(sourceText(seeded)).toBe('Recorded by a store'); expect(seeded.gateOk).toBeUndefined(); expect(isChecked(seeded)).toBe(false);
+  expect(sourceText(await open({ id: 'src-2', sourceTag: 'police' }))).toBe(null); expect(sourceText(t)).toBe(null); expect(sourceText({ demo: true, sourceTag: 'rider' })).toBe(null);
+  await saveTrail({ ...seeded, gateOk: true }); expect((await exportTrail('src-1')).trail.gateOk).toBeUndefined();
+  expect((await open({})).gateOk).toBe(true);                       // what the server said earlier stays
+});

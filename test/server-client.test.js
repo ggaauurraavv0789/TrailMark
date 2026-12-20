@@ -118,10 +118,11 @@ test('the clip check is a server call; the app never holds the AI key', async ()
 });
 
 test('how a check stands: waiting, done, or free to ask again', async () => {
-  const late = new Date(Date.now() - 1000).toISOString(), soon = new Date(Date.now() + 1e6).toISOString(), at = async (status, a = []) => { onServer = { owner: 'u1', status, check_assignments: a }; return server.trailStatus('trail-c001'); };
+  const late = new Date(Date.now() - 1000).toISOString(), soon = new Date(Date.now() + 1e6).toISOString(), at = async (status, a = []) => { onServer = { owner: 'u1', status, check_assignments: a }; return (await server.trailStatus('trail-c001')).status; };
   expect(await at('new')).toBe('new'); expect(await at('checked')).toBe('checked');
   expect(await at('checking', [{ state: 'open', expires_at: soon }])).toBe('checking');
   expect(await at('checking', [{ state: 'open', expires_at: late }])).toBe('new');      // ran out of time
+  onServer = { owner: 'u1', status: 'new', gate_code_ok: true }; expect((await server.trailStatus('trail-c001')).gateOk).toBe(true);
   onServer = null; expect(await server.trailStatus('trail-c001')).toBe(null);
   await server.askChecker('trail-c001'); expect(calls.at(-1)).toEqual(['invoke', 'assign-checker', { trail_id: 'trail-c001' }]);
 });
@@ -137,4 +138,26 @@ test('your own uploaded trail comes back as yours, and never over a copy already
 
 test('an id taken by a trail we cannot see gives a clear message', async () => {
   duplicate = true; await expect(server.uploadTrail({ id: 'trail-c030', place: 'a', gate: 'b', tower: 'c', line: [{ lat: 1, lng: 2 }, { lat: 1, lng: 3 }] })).rejects.toThrow('Someone else already shared this trail'); duplicate = false;
+});
+
+test('an upload says how it was recorded, with a mark of the phone that is not its id', async () => {
+  const t = { id: 'trail-c9', place: 'Green Park', gate: 'Gate 2', tower: 'Tower B', line: [{ lat: 1, lng: 2 }, { lat: 1, lng: 3 }], stops: [], inside: [] };
+  await server.uploadTrail({ ...t, sourceTag: 'guard-pinned' });
+  const row = calls.filter((c) => c[0] === 'insert' && c[1] === 'trails').at(-1)[2], mark = await server.phoneMark('trail-c9');
+  expect(row).toMatchObject({ source_tag: 'guard-pinned', maker_phone: mark }); expect(mark).toMatch(/^[0-9a-f]{16}$/);
+  expect(await server.phoneMark('another')).not.toBe(mark); expect(mark).not.toContain((await trails.me()).slice(0, 8));
+});
+
+test('a walk of a new trail: the answer, a refusal with its reason, and no internet', async () => {
+  const walk = { raw: [], steps: 5, wifi: null };
+  expect(await server.verifyWalk('t1', walk)).toMatchObject({ ok: true });
+  expect(calls.at(-1)[2]).toMatchObject({ trail_id: 't1', steps: 5, phone: await server.phoneMark('t1') });
+  const real = fake.functions.invoke, says = (status, body) => { fake.functions.invoke = async () => ({ data: null, error: { message: 'x', context: status && { status, json: async () => body } } }); };
+  try {
+    says(409, { error: 'You can check at most 3 trails a day', reason: 'day_limit' }); expect(await server.verifyWalk('t1', walk)).toEqual({ reason: 'day_limit', error: 'You can check at most 3 trails a day' });
+    says(404, {}); expect((await server.verifyWalk('t1', walk)).reason).toBe('missing');
+    says(503, {}); expect(await server.verifyWalk('t1', walk)).toEqual({ offline: true });
+    says(null); expect(await server.verifyWalk('t1', walk)).toEqual({ offline: true });
+    fake.functions.invoke = () => new Promise(() => {}); expect(await server.verifyWalk('t1', walk, 20)).toEqual({ offline: true });
+  } finally { fake.functions.invoke = real; }
 });

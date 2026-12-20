@@ -30,6 +30,7 @@ Update this file whenever a part is added, removed or works differently. "Planne
 | App language | `src/lib/i18n.js`, `src/lib/hindi.js` | Built |
 | Side menu | `src/Menu.jsx` | Built |
 | Second-person check | `src/lib/checks.js` | Built |
+| Walks sent to the server as a check, and waiting offline | `src/lib/verify.js` | Built, not yet tried on a phone |
 | Society rules: reading a notice, chips, night rule | `src/lib/rules.js`, `src/Rules.jsx` | Built, not yet tried on a real notice board |
 | Impact check-in: crash logic and message text | `src/lib/crashGuard.js` | Built, tried only with pretend rides |
 | Pretend rides, bumps and falls for it | `src/lib/crashSim.js` | Built |
@@ -158,6 +159,8 @@ While recording, `Record.jsx` saves a draft every 10 seconds, at every stop phot
 
 Each phone has a random id (`me()`), stored on the phone. `createdBy` on a trail is the maker's id. After following, `secondPersonCheck()` runs `confirms()` on the walk from the gate onwards. It never counts for the maker, the demo trail, or demo GPS. `isOwn()` finds the maker by phone id or by signed-in account (`makerAccount` on the trail, a random server id that also travels in a shared file), so a second phone does not help. A trail is Checked when someone other than the maker passed. Without sign-in a local check can still be fooled with a second phone or by reinstalling the app. Checks by the server go by account.
 
+`sourceTag` (rider, store-seeded, guard-pinned) is chosen by the person recording and is only a label; checks and points never read it. "Guard-verified gate" comes only from the server, when the code from a gate someone else registered was right, and is never taken from a shared file.
+
 A shared file (`trailmark-trail`, version 1) holds the trail, its photos and clip as data URLs, checks and reports. The maker's raw GPS stays on the phone. Opening a file for a trail already on the phone joins checks and reports by person.
 
 ## Reports
@@ -214,11 +217,11 @@ Steps: idle, armed, verifying, countdown, escalated.
 1. **Armed** only in Ride mode with the shield on. It reads the phone's motion sensor, joined into 20 readings a second that keep the hardest knock.
 2. **Verifying** starts when the speed was 3.3 m/s or more in the last 5 seconds, there was a knock of 3.2 g or more, and the phone turned 60 degrees or more within 3 seconds. It lasts 10 seconds. Riding on, walking or picking the phone up cancels it.
 3. **Countdown** of 20 seconds, full screen, with voice and vibration. "I'm safe" goes back to armed, with 2 minutes of rest. "Need help now" skips the wait.
-4. **Escalated** once per incident: the SMS app opens with the message for the family and the store. When the rider is back in the app, the dialer opens with the family number. The help card with the 112 button is under both.
+4. **Escalated** once per incident: the help card opens with the name, blood group, numbers, place and four buttons: alert family, alert store, call family, call 112. Each alert opens the SMS app for one number, so it stays a normal SMS.
 
 Two checks were added after the pretend rides. A knock does not count if GPS already showed the bike stopped for two readings before it (a phone tossed on a seat). A spin of 120 degrees or more also counts as the turn (a phone thrown away). Its limits are in `crashGuard.js`, not in `limits.js`.
 
-`SafetyPlugin.java` only opens the SMS app and the dialer, and turns up the volume for the countdown. A person must press send and call, so this does not help a rider who is alone and cannot move. `comeBack()` in `safety.js` waits until the app is on the screen again, because Android lets only the app on the screen open another one. The help card cannot know if an SMS was sent.
+`SafetyPlugin.java` only opens the SMS app and the dialer, and turns up the volume for the countdown. The app never switches to another app by itself. A person must tap, send and call, so this does not help a rider who is alone and cannot move. The card cannot know if an SMS was sent.
 
 Names, numbers and the history stay on this phone and nothing goes to the server. Tests in the menu open nothing unless "Live test" is switched on.
 
@@ -253,6 +256,7 @@ Supabase: Postgres with row-level security, Google sign-in, file storage and edg
 | `checked_paths` | Server only. Every path that passed a check, kept even after its trail is deleted |
 | storage `trail-media` | Read by whoever can read the trail. The owner adds, replaces or removes files only while the trail is new |
 | `check_assignments` | The chosen checker sees their own. Only server functions create or close them |
+| `verifications` | Nobody reads it. Who checked whose trail and when, for the weekly and daily limits |
 | `points_ledger`, view `my_points` | Each person reads their own. Only server functions write |
 | `reports`, `report_answers` | Riders read. Only server functions write them, after checking the person's GPS |
 | `gates` | The owner sees place and gate, never the secret |
@@ -264,12 +268,15 @@ SQL functions only the server may run: `pick_checker` (never the owner, prefers 
 |---|---|
 | `assign-checker` | Owner asks for a check; the server picks someone and never says who. A path that nearly matches one shared earlier, or one that ever passed a check (`samePath` in `geo.js`), is checked without points |
 | `submit-check` | Only the chosen checker; reruns the same second-person check on the server, then `record_check` |
+| `verify-walk` | Any signed-in rider who is not the maker sends a walk of a New trail. The server reruns the same check, and fake GPS, signal, speed, steps, cover and ends must all pass (`provesWalk` in `checks.js`), so a phone without a step counter cannot do it. Then `record_verification` marks the trail Checked and releases the points |
 | `gate-register`, `gate-verify` | Make a gate secret; check the code typed when recording started (not from the maker's own gate, only within the recording) |
 | `report-add` | A report with the rider's last GPS readings, which must be recent, accurate, not from a fake GPS app and within 40 m of the path. The server works out the place from the distance along the path. 20 a day |
 | `report-answer` | Someone else says still there or gone. Their last readings must be within 25 m of the place in the last 2 minutes (`nearby.js`) |
 | `clip-check` | Only for the maker and the picked checkers. Sends the tower clip to an AI model through an outside service. Which model and service, and what they may keep, is in `docs/server-setup.md`. Waits at most 20 seconds; a failed call is "not sure" and is not saved. Answers yes, no or not sure. Advice only, saved for the owner, 20 a day per person. The key is a server secret. |
 
 Shared code (`geo.js`, `limits.js`, `gatecode.js`, `privacy.js`, `checks.js`, `wifi.js`, `reportrules.js`, `nearby.js`) is copied into `supabase/functions/_shared/` by `npm run sync:server`; a test fails if the copies differ. Tests run every migration in order in PGlite (Postgres in memory) with fake users, and the functions with fake keys.
+
+**Limits on checks by any rider** (`verify_state` in the database): not the maker's account, not the phone the trail was made on (`maker_phone`, a scrambled mark that differs for every trail), the same two people once in 7 days in either direction, 3 a day for one person, and not while the server has picked a checker. Following a trail shows "This walk counts as a check" only when `can_verify` said yes and nothing in the walk so far rules it out. Without internet the walk waits on the phone (`src/lib/verify.js`) for up to 7 days. Two people with two accounts and two phones can still help each other once a week.
 
 Known limits: the server trusts the phone's raw GPS, so a determined cheat with a fake GPS app that hides itself is not stopped. The anon key is public by design; the access rules are what protect the data.
 
