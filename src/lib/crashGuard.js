@@ -153,7 +153,7 @@ export function buildEmergencyPayload({ lat, lng, accuracy, gpsAgeSec, trailName
     mapsUrl || (hi ? 'जगह पता नहीं' : 'Location not known'), facts,
     trailName ? (hi ? `पास में: ${trailName}` : `Near: ${trailName}`) : null,
     profile?.blood ? (hi ? `ब्लड ग्रुप: ${profile.blood}` : `Blood group: ${profile.blood}`) : null,
-    hi ? 'TRAILMARK ऐप से अपने आप भेजा गया' : 'Sent automatically by the TRAILMARK app',
+    hi ? 'TRAILMARK ऐप ने तैयार किया' : 'Prepared by the TRAILMARK app',
   ].filter(Boolean).join('\n');
   return { text, mapsUrl };
 }

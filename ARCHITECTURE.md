@@ -185,7 +185,7 @@ Nothing is asked at first launch. Each one is asked when its feature is first us
 | Location | Opening GPS in Follow, Record or the GPS test (`Permission.jsx`) | Those three need it and explain how to allow it. The sample walk, details, 3D view, sharing and the guard screen work |
 | Physical activity | Once, when steps first help (`useStepsAsk` in `Sheet.jsx`) | Walking is worked out from real movement of 10 m |
 | Camera | The first photo, clip or sign check (`CameraReason` in `Camera.jsx`) | Trails can be recorded and followed without photos |
-| SMS and calls | Only by a button in the impact check-in setup | The SMS app and the dialer open filled in |
+| SMS and calls | Never. The app has no SMS or call permission, because Play Protect blocks apps from outside the Play Store that ask for them | The SMS app and the dialer open filled in |
 
 ## Back button (`useBack.js`)
 
@@ -214,13 +214,13 @@ Steps: idle, armed, verifying, countdown, escalated.
 1. **Armed** only in Ride mode with the shield on. It reads the phone's motion sensor, joined into 20 readings a second that keep the hardest knock.
 2. **Verifying** starts when the speed was 3.3 m/s or more in the last 5 seconds, there was a knock of 3.2 g or more, and the phone turned 60 degrees or more within 3 seconds. It lasts 10 seconds. Riding on, walking or picking the phone up cancels it.
 3. **Countdown** of 20 seconds, full screen, with voice and vibration. "I'm safe" goes back to armed, with 2 minutes of rest. "Need help now" skips the wait.
-4. **Escalated** once per incident: SMS to the family and the store, a call to the family, or to the store if that call cannot be placed, then the help card.
+4. **Escalated** once per incident: the SMS app opens with the message for the family and the store. When the rider is back in the app, the dialer opens with the family number. The help card with the 112 button is under both.
 
 Two checks were added after the pretend rides. A knock does not count if GPS already showed the bike stopped for two readings before it (a phone tossed on a seat). A spin of 120 degrees or more also counts as the turn (a phone thrown away). Its limits are in `crashGuard.js`, not in `limits.js`.
 
-`SafetyPlugin.java` sends the SMS from the default SIM, tries once more after 30 seconds if it failed, and places the call. It never calls 112, 100, 101, 102 or 108 by itself; those only open in the dialer. Without permission or SIM, or in airplane mode, the help card offers the SMS app and the dialer instead.
+`SafetyPlugin.java` only opens the SMS app and the dialer, and turns up the volume for the countdown. A person must press send and call, so this does not help a rider who is alone and cannot move. `comeBack()` in `safety.js` waits until the app is on the screen again, because Android lets only the app on the screen open another one. The help card cannot know if an SMS was sent.
 
-Names, numbers and the history stay on this phone. The numbers are used only for the SMS and the call, and nothing goes to the server. Tests in the menu send nothing unless "Live test" is switched on.
+Names, numbers and the history stay on this phone and nothing goes to the server. Tests in the menu open nothing unless "Live test" is switched on.
 
 ## GPS test
 
